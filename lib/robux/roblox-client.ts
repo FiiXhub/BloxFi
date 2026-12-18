@@ -22,12 +22,14 @@ export interface AccountInfo {
 /**
  * Buat fetch agent berdasarkan proxy URL (opsional).
  * Support HTTP, HTTPS, dan SOCKS5 proxy.
- * Menggunakan async agar socks-proxy-agent bisa di-import dinamis (tidak di-bundle webpack).
  */
-async function makeAgent(proxyUrl?: string | null) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function makeAgent(proxyUrl?: string | null): Promise<any> {
   if (!proxyUrl) return undefined;
   if (proxyUrl.startsWith('socks')) {
-    const { SocksProxyAgent } = await import('socks-proxy-agent');
+    // require runtime-only — tidak di-bundle webpack
+    // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+    const { SocksProxyAgent } = require('socks-proxy-agent') as { SocksProxyAgent: new (url: string) => unknown };
     return new SocksProxyAgent(proxyUrl);
   }
   return new HttpsProxyAgent(proxyUrl);

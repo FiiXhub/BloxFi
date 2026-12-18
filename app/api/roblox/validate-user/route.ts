@@ -4,13 +4,14 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { lookupRobloxUser } from '@/lib/robux/roblox-client';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   // Rate limit: max 20 request per menit per IP
-  const rl = checkRateLimit(req, 'roblox-validate', 20, 60);
+  const ip = getClientIp(req);
+  const rl = checkRateLimit('roblox-validate', ip, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: 'Terlalu banyak permintaan. Coba lagi dalam 1 menit.' },
