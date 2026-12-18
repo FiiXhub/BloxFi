@@ -621,17 +621,28 @@ export function OrderTrackerView({
           </div>
 
           {whatsappUrl && (
-            <div className="border-t border-[#EEF2F7] pt-3.5">
+            <div className="border-t border-[#EEF2F7] pt-3.5 flex flex-col gap-2">
               <motion.a
                 whileTap={{ scale: 0.97 }}
                 transition={IOS_SPRING}
-                href={whatsappUrl}
+                href="https://wa.me/6285157736502"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0047FF] hover:text-[#0047FF]"
+                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#25D366] hover:text-[#25D366]"
               >
-                <MessageCircle className="h-4 w-4 text-[#0047FF]" />
-                <span>Kendala Pesanan? Chat CS WhatsApp</span>
+                <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                <span>Admin Robux Login</span>
+              </motion.a>
+              <motion.a
+                whileTap={{ scale: 0.97 }}
+                transition={IOS_SPRING}
+                href="https://wa.me/6281239327759"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#A855F7] hover:text-[#A855F7]"
+              >
+                <MessageCircle className="h-4 w-4 text-[#A855F7]" />
+                <span>Admin Gift Gamepass</span>
               </motion.a>
             </div>
           )}

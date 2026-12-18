@@ -123,18 +123,28 @@ export default function Footer({ data, onNavigate }: FooterProps) {
             <p className="mt-2.5 text-xs text-[#526075] leading-relaxed">
               {data.operatingHours}
             </p>
-            {data.whatsappUrl && (
+            <div className="mt-3 flex flex-col gap-2">
               <motion.a
                 whileTap={{ scale: 0.96 }}
-                href={data.whatsappUrl}
+                href="https://wa.me/6285157736502"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex h-9.5 items-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0047FF]/40 hover:text-[#0047FF]"
+                className="inline-flex h-9.5 items-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#25D366]/60 hover:text-[#25D366]"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#003EE0]" />
-                <span>Hubungi CS WhatsApp</span>
+                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                <span>Admin Robux Login</span>
               </motion.a>
-            )}
+              <motion.a
+                whileTap={{ scale: 0.96 }}
+                href="https://wa.me/6281239327759"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9.5 items-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#A855F7]/60 hover:text-[#A855F7]"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[#A855F7]" />
+                <span>Admin Gift Gamepass</span>
+              </motion.a>
+            </div>
           </div>
         </div>
 
