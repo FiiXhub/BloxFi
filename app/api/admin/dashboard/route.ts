@@ -40,6 +40,8 @@ export async function GET(req: NextRequest) {
       domain: s.domain,
       announcement: s.announcement,
       whatsappUrl: s.whatsappUrl,
+      whatsappAdminLogin: s.whatsappAdminLogin || 'https://wa.me/6285157736502',
+      whatsappAdminGamepass: s.whatsappAdminGamepass || 'https://wa.me/6281239327759',
       operatingHours: s.operatingHours,
       serviceAvailability: s.serviceAvailability,
       usernameRates: s.usernameRates,
