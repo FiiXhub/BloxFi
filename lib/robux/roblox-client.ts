@@ -3,7 +3,6 @@
  * Semua request ke Roblox dilakukan lewat sini (dengan support proxy per akun).
  */
 import { HttpsProxyAgent } from 'https-proxy-agent';
-import { SocksProxyAgent } from 'socks-proxy-agent';
 
 export interface RobloxUserInfo {
   userId: number;
@@ -23,10 +22,14 @@ export interface AccountInfo {
 /**
  * Buat fetch agent berdasarkan proxy URL (opsional).
  * Support HTTP, HTTPS, dan SOCKS5 proxy.
+ * Menggunakan async agar socks-proxy-agent bisa di-import dinamis (tidak di-bundle webpack).
  */
-function makeAgent(proxyUrl?: string | null) {
+async function makeAgent(proxyUrl?: string | null) {
   if (!proxyUrl) return undefined;
-  if (proxyUrl.startsWith('socks')) return new SocksProxyAgent(proxyUrl);
+  if (proxyUrl.startsWith('socks')) {
+    const { SocksProxyAgent } = await import('socks-proxy-agent');
+    return new SocksProxyAgent(proxyUrl);
+  }
   return new HttpsProxyAgent(proxyUrl);
 }
 
@@ -38,7 +41,7 @@ export async function fetchCsrfToken(
   cookie: string,
   proxyUrl?: string | null
 ): Promise<string> {
-  const agent = makeAgent(proxyUrl);
+  const agent = await makeAgent(proxyUrl);
   const res = await fetch('https://auth.roblox.com/v2/logout', {
     method: 'POST',
     headers: {
@@ -109,7 +112,7 @@ export async function validateSenderAccount(
   cookie: string,
   proxyUrl?: string | null
 ): Promise<AccountInfo> {
-  const agent = makeAgent(proxyUrl);
+  const agent = await makeAgent(proxyUrl);
 
   const headers = {
     Cookie: `.ROBLOSECURITY=${cookie}`,
@@ -207,7 +210,7 @@ export async function executeRobuxTransfer(
   //
   // Contoh kerangka yang sudah siap:
   //
-  // const agent = makeAgent(account.proxyUrl);
+  // const agent = await makeAgent(account.proxyUrl);
   // const res = await fetch('https://...endpoint-pengiriman-anda...', {
   //   method: 'POST',
   //   headers: {

@@ -47,11 +47,19 @@ const nextConfig: NextConfig = {
   },
   output: 'standalone',
   transpilePackages: ['motion'],
-  webpack: (config, { dev }) => {
+  webpack: (config, { dev, isServer }) => {
     if (dev && process.env.DISABLE_HMR === 'true') {
       config.watchOptions = {
         ignored: /.*/,
       };
+    }
+    // Paket Node.js-only yang tidak boleh di-bundle webpack (hanya jalan di server)
+    if (isServer) {
+      config.externals = [
+        ...(Array.isArray(config.externals) ? config.externals : []),
+        'socks-proxy-agent',
+        'pg-native',
+      ];
     }
     return config;
   },
