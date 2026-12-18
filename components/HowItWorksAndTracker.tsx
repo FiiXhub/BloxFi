@@ -1,0 +1,642 @@
+'use client';
+
+import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  CreditCard,
+  Gamepad2,
+  Gift,
+  KeyRound,
+  Link2,
+  Loader2,
+  Lock,
+  MessageCircle,
+  PackageCheck,
+  Search,
+  ShieldCheck,
+  UserCheck,
+  Zap,
+} from 'lucide-react';
+import { useState } from 'react';
+import { RobuxIcon } from '@/components/BrandIcons';
+import { formatIDR, formatRobux } from '@/lib/pricing';
+import type { OrderStatus, ServiceType } from '@/lib/types';
+
+const IOS_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const IOS_SPRING = {
+  type: 'spring' as const,
+  stiffness: 380,
+  damping: 32,
+  mass: 0.85,
+};
+
+interface GuideStep {
+  title: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const GUIDE_TABS: Array<{
+  id: ServiceType;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  note: string;
+  steps: GuideStep[];
+}> = [
+  {
+    id: 'robux_username',
+    label: 'Via Username',
+    icon: UserCheck,
+    note: 'Wajib baca aturan Roblox: akun anak/Select wajib punya email orang tua untuk klaim, akun 18+ langsung masuk, dan order di atas 500 Robux wajib aktifkan Verifikasi 2 Langkah (2FA).',
+    steps: [
+      {
+        title: 'Masukkan Username & Cek Akun',
+        desc: 'Ketik username Roblox tujuan lalu klik Cek Akun agar avatar dan User ID terverifikasi otomatis.',
+        icon: Search,
+      },
+      {
+        title: 'Pilih Nominal atau Custom Kelipatan 25',
+        desc: 'Tersedia paket 25 sampai 10.000 Robux, atau pakai kalkulator gabungan kelipatan 25, 50, 100, dan 500.',
+        icon: Calculator,
+      },
+      {
+        title: 'Bayar via Midtrans / Tripay',
+        desc: 'Selesaikan pembayaran QRIS, E-Wallet, Virtual Account, atau Gerai Retail secara instan.',
+        icon: CreditCard,
+      },
+      {
+        title: 'Pengiriman Otomatis dari Akun Premium',
+        desc: 'Begitu pembayaran lunas, sistem otomatis mengirim Robux ke akun Anda (estimasi 1-60 menit).',
+        icon: Zap,
+      },
+    ],
+  },
+  {
+    id: 'robux_5hari',
+    label: 'Pending 5 Hari',
+    icon: Clock,
+    note: 'Pastikan Gamepass berada di map publik dan fitur Regional Pricing dalam keadaan nonaktif agar nominal bersih yang diterima akurat.',
+    steps: [
+      {
+        title: 'Pilih Nominal & Lihat Harga Gamepass',
+        desc: 'Sistem menghitung otomatis harga Gamepass termasuk potongan pajak 30% dari Roblox.',
+        icon: Calculator,
+      },
+      {
+        title: 'Buat Gamepass di Map Publik',
+        desc: 'Atur harga Gamepass sesuai angka yang ditampilkan dan matikan Regional Pricing.',
+        icon: ShieldCheck,
+      },
+      {
+        title: 'Tempel Link Gamepass & Bayar',
+        desc: 'Masukkan link atau ID Gamepass Anda lalu bayar lewat Midtrans atau Tripay.',
+        icon: Link2,
+      },
+      {
+        title: 'Pending 5-8 Hari Masuk Saldo',
+        desc: 'Sistem membeli Gamepass Anda, dan Robux masuk status pending 5-8 hari sesuai kebijakan Roblox.',
+        icon: PackageCheck,
+      },
+    ],
+  },
+  {
+    id: 'robux_instan',
+    label: 'Via Login',
+    icon: KeyRound,
+    note: 'Melayani kelipatan 80, kelipatan 500, dan paket bundling. Kredensial disimpan terenkripsi dan sangat disarankan mengganti password setelah pesanan selesai.',
+    steps: [
+      {
+        title: 'Pilih Kelipatan 80, 500, atau Bundling',
+        desc: 'Tersedia nominal mulai 80 sampai 22.500 Robux serta paket bundling hemat 80 + 500.',
+        icon: Calculator,
+      },
+      {
+        title: 'Isi Username & Password Terenkripsi',
+        desc: 'Data login dienkripsi di server dan hanya digunakan untuk proses pengisian resmi.',
+        icon: Lock,
+      },
+      {
+        title: 'Selesaikan Pembayaran',
+        desc: 'Lakukan pembayaran melalui kanal Midtrans atau Tripay pilihan Anda.',
+        icon: CreditCard,
+      },
+      {
+        title: 'Masuk Langsung dalam 1-10 Menit',
+        desc: 'Robux langsung masuk ke saldo akun tanpa menunggu pending.',
+        icon: Zap,
+      },
+    ],
+  },
+  {
+    id: 'item_game',
+    label: 'Item Game',
+    icon: Gamepad2,
+    note: 'Pastikan nomor WhatsApp Anda aktif agar tim BloxFi dapat menghubungi Anda segera saat pengiriman gift di dalam game.',
+    steps: [
+      {
+        title: 'Filter Judul Game & Pilih Item',
+        desc: 'Pilih game seperti Blox Fruits, Dress To Impress, CDID, atau Fisch lalu pilih itemnya.',
+        icon: Gamepad2,
+      },
+      {
+        title: 'Verifikasi Username Roblox',
+        desc: 'Pastikan username Roblox yang dimasukkan sama persis dengan akun penerima gift.',
+        icon: UserCheck,
+      },
+      {
+        title: 'Selesaikan Pembayaran',
+        desc: 'Bayar dengan QRIS, E-Wallet, atau Virtual Account secara otomatis.',
+        icon: CreditCard,
+      },
+      {
+        title: 'Terima Gift di Dalam Game',
+        desc: 'Tim BloxFi mengirim gift langsung di server game sesuai antrean pesanan.',
+        icon: Gift,
+      },
+    ],
+  },
+];
+
+const STATUS_LABELS: Record<OrderStatus, { text: string; tone: string }> = {
+  pending_payment: {
+    text: 'Menunggu Pembayaran',
+    tone: 'text-[#B45309] bg-[#FEF3C7] border-[#FDE68A]',
+  },
+  paid: {
+    text: 'Dibayar',
+    tone: 'text-[#0369A1] bg-[#E0F2FE] border-[#BAE6FD]',
+  },
+  processing: {
+    text: 'Sedang Diproses',
+    tone: 'text-[#0047FF] bg-[#EEF4FF] border-[#BFDBFE]',
+  },
+  completed: {
+    text: 'Selesai Terkirim',
+    tone: 'text-[#15803D] bg-[#DCFCE7] border-[#BBF7D0]',
+  },
+  failed: {
+    text: 'Gagal',
+    tone: 'text-[#B91C1C] bg-[#FEE2E2] border-[#FECACA]',
+  },
+  cancelled: {
+    text: 'Dibatalkan',
+    tone: 'text-[#475569] bg-[#F1F5F9] border-[#E2E8F0]',
+  },
+};
+
+interface TrackedOrder {
+  invoiceCode: string;
+  serviceType: ServiceType;
+  status: OrderStatus;
+  robloxUsername: string;
+  robuxAmount: number;
+  itemName?: string;
+  gameName?: string;
+  totalAmount: number;
+  paymentChannelName: string;
+  createdAt: string;
+}
+
+export function GuidePageView({
+  onBackHome,
+  onStartOrder,
+}: {
+  onBackHome: () => void;
+  onStartOrder: (service: ServiceType) => void;
+}) {
+  const [guideTab, setGuideTab] = useState<ServiceType>('robux_username');
+  const activeGuide =
+    GUIDE_TABS.find((t) => t.id === guideTab) || GUIDE_TABS[0];
+
+  return (
+    <section
+      id="cara-beli"
+      className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-7 space-y-4"
+    >
+      {/* Dedicated Cara Beli Header */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: IOS_EASE }}
+        className="rounded-xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+      >
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] border border-[#BFDBFE] text-[#0047FF]">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={onBackHome}
+                className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#003EE0] hover:underline cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Kembali ke Beranda</span>
+              </button>
+              <h1 className="font-display text-[22px] sm:text-2xl font-bold tracking-tight text-[#0F172A]">
+                Cara Beli di BloxFi
+              </h1>
+              <p className="mt-0.5 text-xs sm:text-[13px] text-[#526075]">
+                Panduan singkat tiap metode pembelian agar transaksi berjalan
+                cepat dan aman.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:inline-flex gap-1 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] p-1">
+            {GUIDE_TABS.map((t) => {
+              const active = guideTab === t.id;
+              const Icon = t.icon;
+              return (
+                <motion.button
+                  key={t.id}
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  transition={IOS_SPRING}
+                  onClick={() => setGuideTab(t.id)}
+                  className={`relative flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 font-card text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'text-white'
+                      : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="guideTabActive"
+                      transition={IOS_SPRING}
+                      className="absolute inset-0 rounded-lg bg-[#0047FF] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t.label}</span>
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Interactive 4-Step Guide Grid */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={guideTab}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.24, ease: IOS_EASE }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {activeGuide.steps.map((step, index) => {
+              const StepIcon = step.icon;
+              return (
+                <motion.div
+                  key={step.title}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.28,
+                    delay: index * 0.05,
+                    ease: IOS_EASE,
+                  }}
+                  className="rounded-xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_8px_rgba(15,23,42,0.025)] transition-colors hover:border-[#94B5FF]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-[#E2EAF6] bg-[#F4F8FF] text-[#0047FF]">
+                      <StepIcon className="h-4 w-4" />
+                    </div>
+                    <span className="font-mono text-xs font-bold text-[#003EE0] bg-[#EEF4FF] px-2 py-0.5 rounded-md">
+                      0{index + 1}
+                    </span>
+                  </div>
+                  <h2 className="mt-2.5 font-display text-[15px] font-bold text-[#0F172A] leading-snug">
+                    {step.title}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#526075]">
+                    {step.desc}
+                  </p>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Important Rule & Quick Order CTA Card */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] p-3.5 sm:p-4">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#003EE0]" />
+              <div>
+                <p className="font-display text-xs font-bold text-[#0C4A6E]">
+                  Penting Sebelum Transaksi ({activeGuide.label})
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#075985]">
+                  {activeGuide.note}
+                </p>
+              </div>
+            </div>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={IOS_SPRING}
+              onClick={() => onStartOrder(activeGuide.id)}
+              className="inline-flex h-10.5 shrink-0 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-4.5 font-display text-xs sm:text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(0,46,184,0.22)] hover:brightness-105 cursor-pointer whitespace-nowrap"
+            >
+              <span>Mulai Order {activeGuide.label}</span>
+              <ArrowRight className="h-4 w-4" />
+            </motion.button>
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </section>
+  );
+}
+
+export function OrderTrackerView({
+  onBackHome,
+  whatsappUrl,
+}: {
+  onBackHome: () => void;
+  whatsappUrl?: string;
+}) {
+  const [invoiceQuery, setInvoiceQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [foundOrder, setFoundOrder] = useState<TrackedOrder | null>(null);
+
+  async function handleTrack(e: React.FormEvent) {
+    e.preventDefault();
+    const code = invoiceQuery.trim().toUpperCase();
+    if (!code) {
+      setError(
+        'Masukkan kode invoice terlebih dahulu (contoh: BF261216-XXXXXX).'
+      );
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setFoundOrder(null);
+
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(code)}`);
+      const json = (await res.json()) as {
+        order?: TrackedOrder;
+        error?: string;
+      };
+      if (!res.ok || !json.order) {
+        setError(json.error || 'Nomor invoice tidak ditemukan.');
+        return;
+      }
+      setFoundOrder(json.order);
+    } catch {
+      setError('Gagal menghubungi server. Coba lagi.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section
+      id="cek-pesanan"
+      className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-7 space-y-4"
+    >
+      {/* Dedicated Cek Pesanan Header */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: IOS_EASE }}
+        className="rounded-xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+      >
+        <div className="flex items-start gap-2.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] border border-[#BFDBFE] text-[#0047FF]">
+            <ClipboardCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="mb-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#003EE0] hover:underline cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Kembali ke Beranda</span>
+            </button>
+            <h1 className="font-display text-[22px] sm:text-2xl font-bold tracking-tight text-[#0F172A]">
+              Cek Status Pesanan
+            </h1>
+            <p className="mt-0.5 text-xs text-[#526075]">
+              Lacak pembayaran dan status pengiriman Robux atau Item Game Anda
+              secara real-time dengan nomor invoice.
+            </p>
+          </div>
+        </div>
+      </motion.div>
+
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 items-start">
+        {/* Left 7 Columns: Search Form & Live Result */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.05, ease: IOS_EASE }}
+          className="lg:col-span-7 rounded-xl border border-[#DCE4F0] bg-white p-4 sm:p-4.5 shadow-[0_2px_10px_rgba(15,23,42,0.025)]"
+        >
+          <div className="flex items-center gap-2">
+            <Search className="h-4.5 w-4.5 text-[#003EE0]" />
+            <h2 className="font-display text-base sm:text-[17px] font-bold text-[#0F172A]">
+              Cari Nomor Invoice
+            </h2>
+          </div>
+          <p className="mt-1 text-xs sm:text-[13px] text-[#526075]">
+            Masukkan kode invoice yang Anda terima saat checkout (format:
+            BFXXXXXX-XXXXXX).
+          </p>
+
+          <form onSubmit={handleTrack} className="mt-4 space-y-2.5">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#526075]" />
+              <input
+                type="text"
+                value={invoiceQuery}
+                onChange={(e) => setInvoiceQuery(e.target.value)}
+                placeholder="Kode invoice (contoh: BF261216-...)"
+                className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-10 pr-3.5 font-mono text-[13px] text-[#0F172A] placeholder:font-sans placeholder:text-[#5B6B82] transition-colors focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
+              />
+            </div>
+            <motion.button
+              type="submit"
+              whileTap={{ scale: 0.97 }}
+              transition={IOS_SPRING}
+              disabled={loading}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-5 font-display text-sm font-semibold text-white shadow-[0_4px_12px_rgba(0,46,184,0.22)] transition-all hover:brightness-105 disabled:opacity-60 cursor-pointer"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ClipboardCheck className="h-4 w-4" />
+              )}
+              <span>Lacak Pesanan Sekarang</span>
+            </motion.button>
+          </form>
+
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="mt-4 flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </motion.div>
+            )}
+
+            {foundOrder && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.24, ease: IOS_EASE }}
+                className="mt-4 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-4 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-sm font-bold text-[#0F172A]">
+                    {foundOrder.invoiceCode}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                      STATUS_LABELS[foundOrder.status].tone
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {STATUS_LABELS[foundOrder.status].text}
+                  </span>
+                </div>
+
+                <div className="text-xs sm:text-[13px] text-[#475569] space-y-1.5 border-t border-[#E8EEF7] pt-2.5">
+                  <p className="flex items-center justify-between gap-2">
+                    <span>Akun Roblox</span>
+                    <strong className="text-[#0F172A]">
+                      @{foundOrder.robloxUsername}
+                    </strong>
+                  </p>
+                  <p className="flex items-center justify-between gap-2">
+                    <span>Pesanan</span>
+                    <strong className="inline-flex items-center gap-1 text-[#0F172A]">
+                      {foundOrder.itemName ? (
+                        `${foundOrder.gameName}: ${foundOrder.itemName}`
+                      ) : (
+                        <>
+                          <RobuxIcon className="h-3.5 w-3.5 text-[#003EE0]" />
+                          {formatRobux(foundOrder.robuxAmount)} Robux
+                        </>
+                      )}
+                    </strong>
+                  </p>
+                  <p className="flex items-center justify-between gap-2">
+                    <span>Total Bayar</span>
+                    <strong className="text-[#003EE0] tabular-nums">
+                      {formatIDR(foundOrder.totalAmount)}
+                    </strong>
+                  </p>
+                </div>
+
+                <Link
+                  href={`/invoice/${encodeURIComponent(foundOrder.invoiceCode)}`}
+                  className="mt-2 inline-flex h-9.5 w-full items-center justify-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-white px-4 font-display text-xs font-semibold text-[#003EE0] transition-colors hover:bg-[#EEF4FF]"
+                >
+                  <span>Buka Halaman Invoice Lengkap</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+
+        {/* Right 5 Columns: Status Legend & CS Support */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.1, ease: IOS_EASE }}
+          className="lg:col-span-5 rounded-xl border border-[#DCE4F0] bg-white p-4 sm:p-4.5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] space-y-3.5"
+        >
+          <h2 className="font-display text-base sm:text-[17px] font-bold text-[#0F172A]">
+            Arti Status Transaksi
+          </h2>
+
+          <div className="space-y-3 text-xs">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
+                <Clock className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="font-display font-bold text-[#0F172A]">
+                  Menunggu Pembayaran
+                </p>
+                <p className="text-[#526075]">
+                  Invoice aktif, segera selesaikan transfer di kanal Midtrans
+                  atau Tripay.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] text-[#003EE0]">
+                <Zap className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="font-display font-bold text-[#0F172A]">
+                  Sedang Diproses Otomatis
+                </p>
+                <p className="text-[#526075]">
+                  Pembayaran diterima dan sistem sedang mengirim Robux / item ke
+                  akun tujuan.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#DCFCE7] text-[#15803D]">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="font-display font-bold text-[#0F172A]">
+                  Selesai Terkirim
+                </p>
+                <p className="text-[#526075]">
+                  Robux atau Item Game berhasil dikirim. Cek saldo atau pending
+                  Roblox Anda.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {whatsappUrl && (
+            <div className="border-t border-[#EEF2F7] pt-3.5">
+              <motion.a
+                whileTap={{ scale: 0.97 }}
+                transition={IOS_SPRING}
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0047FF] hover:text-[#0047FF]"
+              >
+                <MessageCircle className="h-4 w-4 text-[#0047FF]" />
+                <span>Kendala Pesanan? Chat CS WhatsApp</span>
+              </motion.a>
+            </div>
+          )}
+        </motion.div>
+      </div>
+    </section>
+  );
+}

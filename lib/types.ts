@@ -1,0 +1,241 @@
+export type ServiceType =
+  | 'robux_username'
+  | 'robux_5hari'
+  | 'robux_instan'
+  | 'item_game';
+
+export type PaymentGateway = 'midtrans' | 'tripay';
+
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'processing'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export interface RobuxPackage {
+  id: string;
+  robux: number;
+  price: number;
+  category?: 'standard' | 'bundling';
+  enabled: boolean;
+}
+
+export interface GameItem {
+  id: string;
+  game: string;
+  name: string;
+  description: string;
+  robuxValue: number;
+  price: number;
+  deliveryMethod: 'gift_ingame' | 'private_server' | 'trade';
+  inStock: boolean;
+  imageUrl?: string | null;
+}
+
+export interface UsernameBaseRates {
+  rate25: number;
+  rate50: number;
+  rate100: number;
+  rate500: number;
+}
+
+export interface InstanBaseRates {
+  rate80: number;
+  rate500: number;
+}
+
+export interface PaymentChannel {
+  code: string;
+  name: string;
+  group: 'QRIS & E-Wallet' | 'Virtual Account' | 'Gerai Retail';
+  gateway: PaymentGateway;
+  feeFlat: number;
+  feePercent: number;
+  enabled: boolean;
+}
+
+export interface RobloxAccountConfig {
+  encryptedCookie: string | null;
+  lastCheckedAt: string | null;
+  accountUsername: string | null;
+  accountUserId: number | null;
+  accountBalance: number | null;
+  isPremium: boolean;
+  autoDispatchOnPaid: boolean;
+  maxAutoDispatchRobux: number;
+  groupId: string;
+}
+
+export interface RobloxPoolAccount {
+  id: string;
+  label: string;
+  encryptedCookie: string;
+  groupId: string;
+  enabled: boolean;
+  accountUsername: string | null;
+  accountUserId: number | null;
+  accountBalance: number | null;
+  isPremium: boolean;
+  lastCheckedAt: string | null;
+  lastUsedAt: string | null;
+  lastError: string | null;
+}
+
+export interface GatewaySettings {
+  midtransEnabled: boolean;
+  midtransProduction: boolean;
+  encryptedMidtransServerKey: string | null;
+  midtransClientKey: string | null;
+  tripayEnabled: boolean;
+  tripayProduction: boolean;
+  encryptedTripayApiKey: string | null;
+  encryptedTripayPrivateKey: string | null;
+  tripayMerchantCode: string | null;
+}
+
+export interface StoreSettings {
+  storeName: string;
+  domain: string;
+  announcement: string;
+  whatsappUrl: string;
+  operatingHours: string;
+  serviceAvailability: Record<ServiceType, boolean>;
+  usernameRates: UsernameBaseRates;
+  gamepassRatePer100: number;
+  instanRates: InstanBaseRates;
+  packages: {
+    robux_username: RobuxPackage[];
+    robux_5hari: RobuxPackage[];
+    robux_instan: RobuxPackage[];
+  };
+  gameItems: GameItem[];
+  paymentChannels: PaymentChannel[];
+  robloxAccount: RobloxAccountConfig;
+  robloxPool: RobloxPoolAccount[];
+  gateways: GatewaySettings;
+  adminPasswordHash: string | null;
+  adminPasswordSalt: string | null;
+}
+
+export interface DispatchLogEntry {
+  id: string;
+  timestamp: string;
+  status: 'success' | 'failed' | 'queued' | 'skipped';
+  message: string;
+  providerResponse?: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  invoiceCode: string;
+  createdAt: string;
+  updatedAt: string;
+  serviceType: ServiceType;
+  status: OrderStatus;
+  robloxUsername: string;
+  robloxUserId: number | null;
+  robloxDisplayName: string | null;
+  robloxAvatarUrl: string | null;
+  robuxAmount: number;
+  gamepassPriceRequired?: number;
+  gamepassUrl?: string;
+  itemId?: string;
+  itemName?: string;
+  gameName?: string;
+  encryptedLoginPassword?: string | null;
+  backupCodeNote?: string;
+  ageConfirmation?: '18_plus' | 'under_18_parents_email';
+  twoFactorConfirmed?: boolean;
+  customerWhatsapp: string;
+  customerEmail?: string;
+  subtotal: number;
+  paymentFee: number;
+  totalAmount: number;
+  paymentGateway: PaymentGateway;
+  paymentChannelCode: string;
+  paymentChannelName: string;
+  paymentReference: string;
+  paymentUrl: string | null;
+  paymentInstruction: string;
+  paymentMode: 'live' | 'sandbox';
+  paidAt: string | null;
+  completedAt: string | null;
+  dispatchLogs: DispatchLogEntry[];
+}
+
+export interface PublicRecentOrder {
+  id: string;
+  maskedUsername: string;
+  avatarUrl: string | null;
+  serviceType: ServiceType;
+  robuxAmount: number;
+  itemName?: string;
+  gameName?: string;
+  status: OrderStatus;
+  createdAt: string;
+}
+
+export interface ReviewRecord {
+  id: string;
+  orderId: string;
+  invoiceCode: string;
+  robloxUsername: string;
+  robloxDisplayName: string | null;
+  robloxAvatarUrl: string | null;
+  serviceType: ServiceType;
+  robuxAmount: number;
+  itemName?: string;
+  gameName?: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface PublicReview {
+  id: string;
+  robloxUsername: string;
+  robloxDisplayName: string | null;
+  robloxAvatarUrl: string | null;
+  serviceType: ServiceType;
+  robuxAmount: number;
+  itemName?: string;
+  gameName?: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface ReviewSummary {
+  totalReviews: number;
+  averageRating: number;
+}
+
+export interface PublicStorefrontData {
+  storeName: string;
+  domain: string;
+  announcement: string;
+  whatsappUrl: string;
+  operatingHours: string;
+  serviceAvailability: Record<ServiceType, boolean>;
+  usernameRates: UsernameBaseRates;
+  gamepassRatePer100: number;
+  instanRates: InstanBaseRates;
+  packages: {
+    robux_username: RobuxPackage[];
+    robux_5hari: RobuxPackage[];
+    robux_instan: RobuxPackage[];
+  };
+  gameItems: GameItem[];
+  paymentChannels: PaymentChannel[];
+  robloxLiveStock: number | null;
+  orderSummary: {
+    completedOrders: number;
+    processingOrders: number;
+    totalRobuxDelivered: number;
+  };
+  recentOrders: PublicRecentOrder[];
+  reviews: PublicReview[];
+  reviewSummary: ReviewSummary;
+}

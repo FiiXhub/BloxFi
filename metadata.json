@@ -1,0 +1,6 @@
+{
+  "name": "Bloxfii",
+  "description": "Platform top up Robux Roblox via Username, 5 Hari Gamepass, Instan Login, dan Item Dalam Game otomatis di bloxfii.id.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

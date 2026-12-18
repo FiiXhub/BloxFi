@@ -1,0 +1,533 @@
+'use client';
+
+import Image from 'next/image';
+import { motion } from 'motion/react';
+import {
+  BadgeCheck,
+  Check,
+  Copy,
+  Eye,
+  Loader2,
+  Package,
+  Search,
+  Send,
+  Star,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
+import { useState } from 'react';
+import { RobuxIcon } from '@/components/BrandIcons';
+import { formatIDR, formatRobux } from '@/lib/pricing';
+import type { OrderStatus, ReviewRecord } from '@/lib/types';
+import {
+  ADMIN_EASE,
+  ORDER_STATUS_META,
+  SERVICE_NAMES,
+  type AdminOrder,
+} from './admin-types';
+
+interface AdminOrdersPanelProps {
+  orders: AdminOrder[];
+  statusFilter: string;
+  orderSearch: string;
+  busyOrderCode: string | null;
+  revealedPasswords: Record<string, string>;
+  onStatusFilterChange: (next: string) => void;
+  onOrderSearchChange: (next: string) => void;
+  onOrderAction: (
+    invoiceCode: string,
+    payload: Record<string, unknown>
+  ) => Promise<void>;
+}
+
+const STATUS_FILTERS: Array<{ id: string; label: string }> = [
+  { id: 'all', label: 'Semua' },
+  { id: 'pending_payment', label: 'Pending' },
+  { id: 'paid', label: 'Dibayar' },
+  { id: 'processing', label: 'Diproses' },
+  { id: 'completed', label: 'Selesai' },
+  { id: 'failed', label: 'Gagal' },
+  { id: 'cancelled', label: 'Batal' },
+];
+
+export function AdminOrdersPanel({
+  orders,
+  statusFilter,
+  orderSearch,
+  busyOrderCode,
+  revealedPasswords,
+  onStatusFilterChange,
+  onOrderSearchChange,
+  onOrderAction,
+}: AdminOrdersPanelProps) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const filteredOrders = orders.filter((order) => {
+    if (statusFilter !== 'all' && order.status !== statusFilter) return false;
+    if (orderSearch.trim()) {
+      const q = orderSearch.trim().toLowerCase();
+      return (
+        order.invoiceCode.toLowerCase().includes(q) ||
+        order.robloxUsername.toLowerCase().includes(q) ||
+        order.customerWhatsapp.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  async function handleCopy(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedId(key);
+      setTimeout(() => setCopiedId((prev) => (prev === key ? null : prev)), 1600);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  return (
+    <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
+      {/* Header + Search */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#0F172A]">
+            Daftar Transaksi Masuk
+          </h2>
+          <p className="text-xs text-[#526075]">
+            Kelola status pesanan, kirim otomatis via .ROBLOSECURITY, atau cek
+            kredensial order login.
+          </p>
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B6B82]" />
+          <input
+            type="text"
+            value={orderSearch}
+            onChange={(e) => onOrderSearchChange(e.target.value)}
+            placeholder="Cari invoice, username, WA..."
+            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] pl-9 pr-9 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/15"
+          />
+          {orderSearch && (
+            <button
+              type="button"
+              onClick={() => onOrderSearchChange('')}
+              aria-label="Hapus pencarian"
+              className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md text-[#526075] hover:bg-[#E8EEF6] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Status Filter Bar (wraps cleanly, zero ugly scrollbar) */}
+      <div className="mt-3.5 flex flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-3.5">
+        {STATUS_FILTERS.map((item) => {
+          const active = statusFilter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onStatusFilterChange(item.id)}
+              className={`h-9 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#0F172A] text-white'
+                  : 'border border-[#DCE4F0] bg-[#FAFBFD] text-[#475569] hover:border-[#0041E0]/40 hover:text-[#0F172A]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Orders Feed */}
+      {filteredOrders.length === 0 ? (
+        <div className="mt-5 rounded-xl border border-dashed border-[#CBD5E1] bg-[#FAFBFD] px-4 py-12 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#DCE4F0] bg-white text-[#0041E0]">
+            <Package className="h-5 w-5" />
+          </div>
+          <p className="mt-3 font-display text-sm font-bold text-[#0F172A]">
+            Belum Ada Pesanan Ditemukan
+          </p>
+          <p className="mt-1 text-xs text-[#526075]">
+            Transaksi baru dari toko BloxFi akan tampil otomatis secara real
+            time di sini.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {filteredOrders.map((order, idx) => {
+            const statusMeta = ORDER_STATUS_META[order.status];
+            const isBusy = busyOrderCode === order.invoiceCode;
+            return (
+              <motion.div
+                key={order.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.22,
+                  delay: Math.min(idx * 0.03, 0.18),
+                  ease: ADMIN_EASE,
+                }}
+                className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3.5 sm:p-4 transition-colors hover:border-[#BFDBFE] hover:bg-white"
+              >
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                  {/* Left: Buyer Avatar + Order Info */}
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-white">
+                      {order.robloxAvatarUrl ? (
+                        <Image
+                          src={order.robloxAvatarUrl}
+                          alt={order.robloxUsername}
+                          fill
+                          sizes="44px"
+                          className="object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[#0041E0]">
+                          <User className="h-5 w-5" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(`inv-${order.id}`, order.invoiceCode)
+                          }
+                          className="inline-flex items-center gap-1 rounded-md border border-[#DCE4F0] bg-white px-2 py-0.5 font-mono font-bold text-[#0F172A] hover:border-[#0041E0]/40 cursor-pointer"
+                          title="Salin kode invoice"
+                        >
+                          <span>{order.invoiceCode}</span>
+                          {copiedId === `inv-${order.id}` ? (
+                            <Check className="h-3 w-3 text-[#16A34A]" />
+                          ) : (
+                            <Copy className="h-3 w-3 text-[#526075]" />
+                          )}
+                        </button>
+
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+
+                        <span className="font-semibold text-[#003EE0]">
+                          {SERVICE_NAMES[order.serviceType]}
+                        </span>
+                      </div>
+
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <p className="font-display text-sm font-bold text-[#0F172A]">
+                          @{order.robloxUsername}
+                        </p>
+                        <span className="text-xs text-[#526075]">·</span>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#003EE0] tabular-nums">
+                          {order.itemName ? (
+                            <span className="text-[#0F172A]">
+                              {order.gameName}: {order.itemName}
+                            </span>
+                          ) : (
+                            <>
+                              <RobuxIcon className="h-3.5 w-3.5" />
+                              <span>{formatRobux(order.robuxAmount)} R$</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#526075]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(`wa-${order.id}`, order.customerWhatsapp)
+                          }
+                          className="inline-flex items-center gap-1 font-medium text-[#334155] hover:text-[#003EE0] cursor-pointer"
+                          title="Salin WhatsApp pembeli"
+                        >
+                          <span>WA: {order.customerWhatsapp}</span>
+                          {copiedId === `wa-${order.id}` ? (
+                            <Check className="h-3 w-3 text-[#16A34A]" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                        <span>·</span>
+                        <span>
+                          {order.paymentChannelName} (
+                          {order.paymentGateway.toUpperCase()} {order.paymentMode}
+                          )
+                        </span>
+                        <span>·</span>
+                        <strong className="font-mono font-bold text-[#0F172A] tabular-nums">
+                          {formatIDR(order.totalAmount)}
+                        </strong>
+                        <span>·</span>
+                        <span>
+                          {new Date(order.createdAt).toLocaleString('id-ID')}
+                        </span>
+                      </div>
+
+                      {order.gamepassPriceRequired && (
+                        <p className="mt-1.5 font-mono text-xs font-medium text-[#0369A1]">
+                          Wajib Gamepass:{' '}
+                          {formatRobux(order.gamepassPriceRequired)} R$
+                          {order.gamepassUrl
+                            ? ` · Link/ID: ${order.gamepassUrl}`
+                            : ''}
+                        </p>
+                      )}
+                      {order.backupCodeNote && (
+                        <p className="mt-1 text-xs text-[#475569]">
+                          Catatan 2FA/Backup: {order.backupCodeNote}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Actions */}
+                  <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                    <select
+                      aria-label={`Ubah status ${order.invoiceCode}`}
+                      value={order.status}
+                      disabled={isBusy}
+                      onChange={(e) =>
+                        onOrderAction(order.invoiceCode, {
+                          action: 'update_status',
+                          status: e.target.value as OrderStatus,
+                        })
+                      }
+                      className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:border-[#0041E0] focus:outline-none"
+                    >
+                      <option value="pending_payment">Menunggu Bayar</option>
+                      <option value="paid">Dibayar</option>
+                      <option value="processing">Diproses</option>
+                      <option value="completed">Selesai</option>
+                      <option value="failed">Gagal</option>
+                      <option value="cancelled">Dibatalkan</option>
+                    </select>
+
+                    {(order.serviceType === 'robux_username' ||
+                      order.serviceType === 'robux_5hari') && (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        disabled={isBusy}
+                        onClick={() =>
+                          onOrderAction(order.invoiceCode, {
+                            action: 'dispatch_roblox',
+                          })
+                        }
+                        className="blx-sheen-btn inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-3.5 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" />
+                        )}
+                        <span>Kirim Otomatis</span>
+                      </motion.button>
+                    )}
+
+                    {order.hasLoginPassword && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          onOrderAction(order.invoiceCode, {
+                            action: 'reveal_login_password',
+                          })
+                        }
+                        className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-[#0041E0] cursor-pointer"
+                      >
+                        <Eye className="h-3.5 w-3.5 text-[#0041E0]" />
+                        <span>
+                          {revealedPasswords[order.invoiceCode]
+                            ? `Pass: ${revealedPasswords[order.invoiceCode]}`
+                            : 'Lihat Password'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {order.dispatchLogs.length > 0 && (
+                  <div className="mt-3 border-t border-[#E8EEF6] pt-2.5 text-xs text-[#526075]">
+                    Log terakhir:{' '}
+                    <span className="font-medium text-[#334155]">
+                      {
+                        order.dispatchLogs[order.dispatchLogs.length - 1]
+                          ?.message
+                      }
+                    </span>
+                  </div>
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface AdminReviewsPanelProps {
+  reviews: ReviewRecord[];
+  busyReviewId: string | null;
+  onDeleteReview: (reviewId: string) => Promise<void>;
+}
+
+export function AdminReviewsPanel({
+  reviews,
+  busyReviewId,
+  onDeleteReview,
+}: AdminReviewsPanelProps) {
+  const avgRating =
+    reviews.length > 0
+      ? (
+          reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+        ).toFixed(1)
+      : null;
+
+  return (
+    <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2F7] pb-4">
+        <div>
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#0F172A]">
+            Moderasi Ulasan Pembeli
+          </h2>
+          <p className="text-xs text-[#526075]">
+            Ulasan terverifikasi dari pembeli yang telah menyelesaikan transaksi
+            di BloxFi.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] px-3 py-2 text-xs">
+          <Star className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]" />
+          <span className="font-mono font-bold text-[#0F172A] tabular-nums">
+            {avgRating ? `${avgRating} / 5.0` : 'Belum ada rating'}
+          </span>
+          <span className="text-[#526075]">· {reviews.length} ulasan</span>
+        </div>
+      </div>
+
+      {reviews.length === 0 ? (
+        <div className="mt-5 rounded-xl border border-dashed border-[#CBD5E1] bg-[#FAFBFD] px-4 py-12 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#DCE4F0] bg-white text-[#0041E0]">
+            <Star className="h-5 w-5" />
+          </div>
+          <p className="mt-3 font-display text-sm font-bold text-[#0F172A]">
+            Belum Ada Ulasan Masuk
+          </p>
+          <p className="mt-1 text-xs text-[#526075]">
+            Ulasan pembeli terverifikasi akan muncul otomatis di sini dan di
+            beranda toko.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {reviews.map((rev, idx) => (
+            <motion.div
+              key={rev.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.22,
+                delay: Math.min(idx * 0.03, 0.18),
+                ease: ADMIN_EASE,
+              }}
+              className="flex flex-col gap-3 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-4 sm:flex-row sm:items-start sm:justify-between"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-white">
+                  {rev.robloxAvatarUrl ? (
+                    <Image
+                      src={rev.robloxAvatarUrl}
+                      alt={rev.robloxUsername}
+                      fill
+                      sizes="44px"
+                      className="object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[#0041E0]">
+                      <User className="h-5 w-5" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#0F172A]">
+                      @{rev.robloxUsername}
+                      <BadgeCheck className="h-3.5 w-3.5 text-[#0041E0]" />
+                    </span>
+                    <span className="font-mono text-[#526075]">
+                      {rev.invoiceCode}
+                    </span>
+                    <span className="text-[#526075]">·</span>
+                    <span className="font-semibold text-[#003EE0]">
+                      {SERVICE_NAMES[rev.serviceType]}
+                    </span>
+                    <span className="text-[#526075]">·</span>
+                    <span className="text-[#334155]">
+                      {rev.itemName
+                        ? `${rev.gameName}: ${rev.itemName}`
+                        : `${formatRobux(rev.robuxAmount)} R$`}
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`h-3.5 w-3.5 ${
+                            star <= rev.rating
+                              ? 'fill-[#F59E0B] text-[#F59E0B]'
+                              : 'fill-[#E2E8F0] text-[#CBD5E1]'
+                          }`}
+                        />
+                      ))}
+                    </span>
+                    <span className="font-mono text-xs font-bold text-[#0F172A] tabular-nums">
+                      {rev.rating}.0
+                    </span>
+                    <span className="text-xs text-[#526075]">
+                      · {new Date(rev.createdAt).toLocaleString('id-ID')}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-sm leading-relaxed text-[#334155] whitespace-pre-line break-words">
+                    {rev.comment}
+                  </p>
+                </div>
+              </div>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                disabled={busyReviewId === rev.id}
+                onClick={() => onDeleteReview(rev.id)}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-white px-3.5 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+              >
+                {busyReviewId === rev.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                <span>Hapus</span>
+              </motion.button>
+            </motion.div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

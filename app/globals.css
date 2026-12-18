@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-card: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: auto;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  html,
+  body {
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    background-color: #F4F7FB;
+    background-image:
+      radial-gradient(ellipse 75% 420px at 50% -60px, rgba(0, 198, 255, 0.11), transparent 72%),
+      radial-gradient(ellipse 48% 360px at 94% 40px, rgba(0, 71, 255, 0.06), transparent 65%);
+    background-repeat: no-repeat;
+    color: #0F172A;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Keep inputs, textareas, and editable fields fully interactive & selectable */
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    user-select: text;
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  /* Prevent accidental image drag or iOS long-press save callout */
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Luxury BloxFi Royal Sapphire & Platinum architectural surface */
+.blx-luxury-card {
+  position: relative;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 100%);
+  border: 1px solid #DCE5F2;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 4px 18px -4px rgba(0, 58, 196, 0.055),
+    0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+/* GPU-composited satin sheen sweep for primary BloxFi CTAs */
+.blx-sheen-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.blx-sheen-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 46%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-20deg);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.blx-sheen-btn:hover::after {
+  transform: translateX(310%) skewX(-20deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blx-sheen-btn::after {
+    display: none;
+  }
+}
+

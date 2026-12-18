@@ -1,0 +1,1656 @@
+'use client';
+
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Calculator,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Eye,
+  EyeOff,
+  Gamepad2,
+  Gift,
+  KeyRound,
+  Link2,
+  Loader2,
+  Lock,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  User,
+  UserCheck,
+} from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { RobuxIcon } from '@/components/BrandIcons';
+import CheckoutStage, {
+  type CheckoutVerifiedUser,
+} from '@/components/CheckoutStage';
+import type { QuickPickTarget } from '@/components/HeroBento';
+import RobuxPackageCard, { RobuxCoin3D } from '@/components/RobuxPackageCard';
+import {
+  calculateRequiredGamepassPrice,
+  calculateUsernameRobuxPrice,
+  formatIDR,
+  formatRobux,
+} from '@/lib/pricing';
+import { smoothScrollToTop } from '@/lib/smooth-scroll';
+import type { PublicStorefrontData, ServiceType } from '@/lib/types';
+
+interface OrderWorkbenchProps {
+  mode: 'robux' | 'item';
+  data: PublicStorefrontData;
+  activeService: ServiceType;
+  onSelectService: (service: ServiceType) => void;
+  onBackHome?: () => void;
+  quickPick?: (QuickPickTarget & { nonce: number }) | null;
+}
+
+const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
+
+const ROBUX_TYPE_TABS: Array<{
+  id: ServiceType;
+  label: string;
+  shortDesc: string;
+  badge?: string;
+  renderIcon: (active: boolean) => React.ReactNode;
+}> = [
+  {
+    id: 'robux_username',
+    label: 'Via Username',
+    shortDesc: 'Tanpa password · 1-60 mnt',
+    badge: 'Otomatis',
+    renderIcon: () => (
+      <RobuxCoin3D className="h-4.5 w-4.5 shrink-0" sizes="18px" />
+    ),
+  },
+  {
+    id: 'robux_5hari',
+    label: 'Pending 5 Hari',
+    shortDesc: 'Via Gamepass · Hemat',
+    renderIcon: (active) => (
+      <Clock
+        className={`h-4 w-4 shrink-0 transition-colors ${
+          active ? 'text-[#0047FF]' : 'text-[#64748B]'
+        }`}
+      />
+    ),
+  },
+  {
+    id: 'robux_instan',
+    label: 'Via Login',
+    shortDesc: 'Instan 1-10 mnt',
+    renderIcon: (active) => (
+      <KeyRound
+        className={`h-4 w-4 shrink-0 transition-colors ${
+          active ? 'text-[#0047FF]' : 'text-[#64748B]'
+        }`}
+      />
+    ),
+  },
+];
+
+const IOS_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const IOS_SPRING = {
+  type: 'spring' as const,
+  stiffness: 380,
+  damping: 32,
+  mass: 0.85,
+};
+
+export default function OrderWorkbench({
+  mode,
+  data,
+  activeService,
+  onSelectService,
+  onBackHome,
+  quickPick,
+}: OrderWorkbenchProps) {
+  const router = useRouter();
+  const usernameInputRef = useRef<HTMLInputElement>(null);
+  const step1CardRef = useRef<HTMLDivElement>(null);
+
+  const [stage, setStage] = useState<'configure' | 'checkout'>('configure');
+  const [appliedQuickNonce, setAppliedQuickNonce] = useState<number>(0);
+
+  // Step 1: Account validation & service-specific state
+  const [robloxUsername, setRobloxUsername] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [verifiedUser, setVerifiedUser] =
+    useState<CheckoutVerifiedUser | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [networkFallbackAllowed, setNetworkFallbackAllowed] = useState(false);
+  const [highlightStep1, setHighlightStep1] = useState(false);
+  const [validationNotice, setValidationNotice] = useState<string | null>(null);
+
+  const [ageConfirmation, setAgeConfirmation] = useState<
+    '18_plus' | 'under_18_parents_email'
+  >('18_plus');
+  const [twoFactorConfirmed, setTwoFactorConfirmed] = useState(false);
+  const [gamepassUrl, setGamepassUrl] = useState('');
+  const [copiedGp, setCopiedGp] = useState(false);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [backupCodeNote, setBackupCodeNote] = useState('');
+
+  // Step 2: Nominal / Package / Item selection
+  const [selectedUsernamePkgId, setSelectedUsernamePkgId] = useState<string>(
+    data.packages.robux_username[3]?.id ||
+      data.packages.robux_username[0]?.id ||
+      ''
+  );
+  const [useCustomUsernameAmount, setUseCustomUsernameAmount] = useState(false);
+  const [customUsernameRobux, setCustomUsernameRobux] = useState('625');
+
+  const [selected5HariPkgId, setSelected5HariPkgId] = useState<string>(
+    data.packages.robux_5hari[4]?.id || data.packages.robux_5hari[0]?.id || ''
+  );
+
+  const [instanCategory, setInstanCategory] = useState<'standard' | 'bundling'>(
+    'standard'
+  );
+  const [selectedInstanPkgId, setSelectedInstanPkgId] = useState<string>(
+    data.packages.robux_instan[4]?.id || data.packages.robux_instan[0]?.id || ''
+  );
+
+  const [selectedGameFilter, setSelectedGameFilter] = useState<string>('Semua');
+  const [selectedItemId, setSelectedItemId] = useState<string>(
+    data.gameItems.find((i) => i.inStock)?.id || ''
+  );
+
+  // Sync quick-pick selection from Beranda using render-time nonce guard
+  if (quickPick && quickPick.nonce !== appliedQuickNonce) {
+    setAppliedQuickNonce(quickPick.nonce);
+    setStage('configure');
+    if (quickPick.service === 'robux_username' && quickPick.packageId) {
+      setUseCustomUsernameAmount(false);
+      setSelectedUsernamePkgId(quickPick.packageId);
+    } else if (quickPick.service === 'robux_5hari' && quickPick.packageId) {
+      setSelected5HariPkgId(quickPick.packageId);
+    } else if (quickPick.service === 'robux_instan' && quickPick.packageId) {
+      const targetPkg = data.packages.robux_instan.find(
+        (p) => p.id === quickPick.packageId
+      );
+      if (targetPkg) {
+        setInstanCategory(
+          targetPkg.category === 'bundling' ? 'bundling' : 'standard'
+        );
+      }
+      setSelectedInstanPkgId(quickPick.packageId);
+    } else if (quickPick.service === 'item_game' && quickPick.itemId) {
+      setSelectedGameFilter('Semua');
+      setSelectedItemId(quickPick.itemId);
+    }
+  }
+
+  // Stage 2 (Checkout) payment & contact state
+  const [selectedChannelCode, setSelectedChannelCode] = useState<string>(
+    data.paymentChannels[0]?.code || ''
+  );
+  const [customerWhatsapp, setCustomerWhatsapp] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+
+  // Validation & submit state
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const trimmedUsername = robloxUsername.trim();
+  const isAccountValidated =
+    Boolean(verifiedUser) ||
+    (networkFallbackAllowed && USERNAME_REGEX.test(trimmedUsername));
+
+  const uniqueGames = useMemo(() => {
+    const set = new Set(data.gameItems.map((i) => i.game));
+    return ['Semua', ...Array.from(set)];
+  }, [data.gameItems]);
+
+  const filteredGameItems = useMemo(() => {
+    if (selectedGameFilter === 'Semua') return data.gameItems;
+    return data.gameItems.filter((i) => i.game === selectedGameFilter);
+  }, [data.gameItems, selectedGameFilter]);
+
+  const customCalculation = useMemo(() => {
+    const parsed = parseInt(customUsernameRobux, 10);
+    if (Number.isNaN(parsed)) return null;
+    return calculateUsernameRobuxPrice(parsed, data.usernameRates);
+  }, [customUsernameRobux, data.usernameRates]);
+
+  const selectedSummary = useMemo(() => {
+    if (activeService === 'robux_username') {
+      if (useCustomUsernameAmount) {
+        const parsed = parseInt(customUsernameRobux, 10);
+        if (customCalculation && parsed >= 25) {
+          return {
+            title: `${formatRobux(parsed)} Robux Via Username (Custom)`,
+            robux: parsed,
+            subtotal: customCalculation.price,
+            valid: true,
+          };
+        }
+        return {
+          title: 'Nominal custom belum valid',
+          robux: 0,
+          subtotal: 0,
+          valid: false,
+        };
+      }
+      const pkg = data.packages.robux_username.find(
+        (p) => p.id === selectedUsernamePkgId
+      );
+      if (pkg) {
+        return {
+          title: `${formatRobux(pkg.robux)} Robux Via Username`,
+          robux: pkg.robux,
+          subtotal: pkg.price,
+          valid: true,
+        };
+      }
+    }
+
+    if (activeService === 'robux_5hari') {
+      const pkg = data.packages.robux_5hari.find(
+        (p) => p.id === selected5HariPkgId
+      );
+      if (pkg) {
+        return {
+          title: `${formatRobux(pkg.robux)} Robux Pending 5 Hari`,
+          robux: pkg.robux,
+          subtotal: pkg.price,
+          gamepassRequired: calculateRequiredGamepassPrice(pkg.robux),
+          valid: true,
+        };
+      }
+    }
+
+    if (activeService === 'robux_instan') {
+      const pkg = data.packages.robux_instan.find(
+        (p) => p.id === selectedInstanPkgId
+      );
+      if (pkg) {
+        return {
+          title: `${formatRobux(pkg.robux)} Robux Via Login`,
+          robux: pkg.robux,
+          subtotal: pkg.price,
+          valid: true,
+        };
+      }
+    }
+
+    if (activeService === 'item_game') {
+      const item = data.gameItems.find((i) => i.id === selectedItemId);
+      if (item && item.inStock) {
+        return {
+          title: `${item.game}: ${item.name}`,
+          robux: item.robuxValue,
+          subtotal: item.price,
+          valid: true,
+        };
+      }
+    }
+
+    return {
+      title: 'Belum ada paket dipilih',
+      robux: 0,
+      subtotal: 0,
+      valid: false,
+    };
+  }, [
+    activeService,
+    useCustomUsernameAmount,
+    customUsernameRobux,
+    customCalculation,
+    selectedUsernamePkgId,
+    selected5HariPkgId,
+    selectedInstanPkgId,
+    selectedItemId,
+    data,
+  ]);
+
+  const activeChannel = useMemo(
+    () =>
+      data.paymentChannels.find((c) => c.code === selectedChannelCode) ||
+      data.paymentChannels[0],
+    [data.paymentChannels, selectedChannelCode]
+  );
+
+  function triggerStep1Focus(message: string) {
+    setValidationNotice(message);
+    setHighlightStep1(true);
+    setTimeout(() => setHighlightStep1(false), 1200);
+    step1CardRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
+    setTimeout(() => {
+      usernameInputRef.current?.focus();
+    }, 180);
+  }
+
+  async function handleLookupRoblox() {
+    const trimmed = robloxUsername.trim();
+    if (!trimmed) {
+      setLookupError('Masukkan username Roblox terlebih dahulu.');
+      usernameInputRef.current?.focus();
+      return;
+    }
+    if (!USERNAME_REGEX.test(trimmed)) {
+      setLookupError(
+        'Format username Roblox tidak valid (3-20 karakter: huruf, angka, atau underscore).'
+      );
+      usernameInputRef.current?.focus();
+      return;
+    }
+
+    setLookupLoading(true);
+    setLookupError(null);
+    setValidationNotice(null);
+    setStageError(null);
+    setVerifiedUser(null);
+    setNetworkFallbackAllowed(false);
+
+    try {
+      const res = await fetch(
+        `/api/roblox/lookup?username=${encodeURIComponent(trimmed)}`
+      );
+      const json = (await res.json()) as {
+        found?: boolean;
+        userId?: number;
+        username?: string;
+        displayName?: string;
+        avatarUrl?: string;
+        error?: string;
+      };
+      if (json.found && json.userId && json.username) {
+        setVerifiedUser({
+          userId: json.userId,
+          username: json.username,
+          displayName: json.displayName || json.username,
+          avatarUrl: json.avatarUrl,
+        });
+        setRobloxUsername(json.username);
+      } else if (res.status >= 500) {
+        setNetworkFallbackAllowed(true);
+        setLookupError(
+          'Server Roblox sedang sibuk. Anda tetap dapat melanjutkan dengan username yang sudah diketik.'
+        );
+      } else {
+        setLookupError(
+          json.error ||
+            'Username Roblox tidak ditemukan. Periksa ejaan lalu klik Cek Akun lagi.'
+        );
+      }
+    } catch {
+      setNetworkFallbackAllowed(true);
+      setLookupError(
+        'Koneksi ke Roblox sedang lambat. Pastikan ejaan username benar untuk melanjutkan.'
+      );
+    } finally {
+      setLookupLoading(false);
+    }
+  }
+
+  function handleGuardedSelect(applySelection: () => void) {
+    if (!isAccountValidated) {
+      applySelection();
+      if (USERNAME_REGEX.test(trimmedUsername)) {
+        void handleLookupRoblox();
+        triggerStep1Focus(
+          'Memvalidasi akun Roblox Anda terlebih dahulu sebelum melanjutkan...'
+        );
+      } else {
+        triggerStep1Focus(
+          'Validasi akun Roblox pada Langkah 1 terlebih dahulu sebelum memilih nominal.'
+        );
+      }
+      return;
+    }
+    setValidationNotice(null);
+    setStageError(null);
+    applySelection();
+  }
+
+  async function handleCopyGamepassPrice(val: number) {
+    try {
+      await navigator.clipboard.writeText(String(val));
+      setCopiedGp(true);
+      setTimeout(() => setCopiedGp(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  function handleProceedToCheckout() {
+    setStageError(null);
+
+    if (!data.serviceAvailability[activeService]) {
+      setStageError('Layanan ini sedang ditutup sementara oleh admin BloxFi.');
+      return;
+    }
+
+    if (!USERNAME_REGEX.test(trimmedUsername)) {
+      triggerStep1Focus(
+        'Masukkan username Roblox yang valid (3-20 karakter) lalu klik Cek Akun.'
+      );
+      setStageError(
+        'Masukkan username Roblox yang valid lalu klik Cek Akun terlebih dahulu.'
+      );
+      return;
+    }
+
+    if (!isAccountValidated) {
+      triggerStep1Focus(
+        'Klik tombol Cek Akun pada Langkah 1 untuk memastikan akun Roblox Anda ditemukan.'
+      );
+      setStageError(
+        'Validasi akun Roblox Anda dengan tombol Cek Akun sebelum lanjut ke Checkout.'
+      );
+      return;
+    }
+
+    if (!selectedSummary.valid) {
+      setStageError('Pilih nominal paket atau item yang tersedia terlebih dahulu.');
+      return;
+    }
+
+    if (
+      activeService === 'robux_username' &&
+      selectedSummary.robux > 500 &&
+      !twoFactorConfirmed
+    ) {
+      setStageError(
+        'Order di atas 500 Robux Via Username wajib mengaktifkan Verifikasi 2 Langkah (2FA) dan mencentang konfirmasi.'
+      );
+      return;
+    }
+
+    if (activeService === 'robux_instan' && loginPassword.trim().length < 4) {
+      setStageError(
+        'Masukkan Password akun Roblox Anda untuk layanan Robux Via Login.'
+      );
+      return;
+    }
+
+    setCheckoutError(null);
+    setStage('checkout');
+    smoothScrollToTop();
+  }
+
+  async function handleSubmitOrder(e: React.FormEvent) {
+    e.preventDefault();
+    setCheckoutError(null);
+
+    const cleanWa = customerWhatsapp.replace(/[^\d+]/g, '').trim();
+    if (cleanWa.length < 9 || cleanWa.length > 16) {
+      setCheckoutError(
+        'Masukkan nomor WhatsApp aktif yang valid (contoh: 081234567890).'
+      );
+      return;
+    }
+
+    if (!activeChannel) {
+      setCheckoutError('Pilih metode pembayaran Midtrans atau Tripay.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        serviceType: activeService,
+        robloxUsername: robloxUsername.trim(),
+        packageId:
+          activeService === 'robux_username'
+            ? useCustomUsernameAmount
+              ? undefined
+              : selectedUsernamePkgId
+            : activeService === 'robux_5hari'
+              ? selected5HariPkgId
+              : activeService === 'robux_instan'
+                ? selectedInstanPkgId
+                : undefined,
+        customRobux:
+          activeService === 'robux_username' && useCustomUsernameAmount
+            ? parseInt(customUsernameRobux, 10)
+            : undefined,
+        gamepassUrl:
+          activeService === 'robux_5hari' ? gamepassUrl.trim() : undefined,
+        itemId: activeService === 'item_game' ? selectedItemId : undefined,
+        loginPassword:
+          activeService === 'robux_instan' ? loginPassword : undefined,
+        backupCodeNote:
+          activeService === 'robux_instan' ? backupCodeNote.trim() : undefined,
+        ageConfirmation:
+          activeService === 'robux_username' ? ageConfirmation : undefined,
+        twoFactorConfirmed:
+          activeService === 'robux_username' ? twoFactorConfirmed : undefined,
+        customerWhatsapp: customerWhatsapp.trim(),
+        customerEmail: customerEmail.trim() || undefined,
+        paymentChannelCode: activeChannel.code,
+      };
+
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const json = (await res.json()) as {
+        order?: { invoiceCode: string };
+        error?: string;
+      };
+
+      if (!res.ok || !json.order) {
+        setCheckoutError(
+          json.error || 'Gagal membuat pesanan. Periksa kembali data Anda.'
+        );
+        return;
+      }
+
+      router.push(`/invoice/${encodeURIComponent(json.order.invoiceCode)}`);
+    } catch {
+      setCheckoutError('Koneksi ke server terputus. Coba klik bayar sekali lagi.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const readyItemsCount = data.gameItems.filter((i) => i.inStock).length;
+
+  return (
+    <AnimatePresence mode="wait">
+      {stage === 'checkout' ? (
+        <motion.div
+          key="stage-checkout"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.24, ease: IOS_EASE }}
+        >
+          <CheckoutStage
+            activeService={activeService}
+            robloxUsername={robloxUsername}
+            verifiedUser={verifiedUser}
+            selectedSummary={selectedSummary}
+            paymentChannels={data.paymentChannels}
+            selectedChannelCode={selectedChannelCode}
+            onSelectChannel={setSelectedChannelCode}
+            customerWhatsapp={customerWhatsapp}
+            onChangeWhatsapp={setCustomerWhatsapp}
+            customerEmail={customerEmail}
+            onChangeEmail={setCustomerEmail}
+            submitting={submitting}
+            formError={checkoutError}
+            onBackToEdit={() => {
+              setStage('configure');
+              smoothScrollToTop();
+            }}
+            onSubmitOrder={handleSubmitOrder}
+          />
+        </motion.div>
+      ) : (
+        <motion.section
+          key="stage-configure"
+          id="order-workbench"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.24, ease: IOS_EASE }}
+          className="mx-auto max-w-5xl scroll-mt-20 px-3.5 py-3.5 sm:px-5 sm:py-5"
+        >
+          {/* Slim Top Breadcrumb Row (zero bloated full-width card stretch) */}
+          <div className="mb-3 flex items-center justify-between gap-2">
+            {onBackHome ? (
+              <button
+                type="button"
+                onClick={onBackHome}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0047FF] transition-colors hover:text-[#0031B8] cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Kembali ke Beranda</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#003EE0]" />
+              <span>Legal & Akurat 100%</span>
+            </span>
+          </div>
+
+          {/* Balanced 12-Col Luxury Layout: Left 8 Cols (Compact Type Tabs -> Step 1 Validate -> Step 2 Nominal), Right 4 Cols (Sticky Summary) */}
+          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 items-start">
+            <div className="space-y-3.5 lg:col-span-8">
+              {/* COMPACT LUXURY "Pilih Jenis Robux" (scoped cleanly to left column) */}
+              {mode === 'robux' ? (
+                <div className="blx-luxury-card overflow-hidden rounded-xl">
+                  <div
+                    aria-hidden="true"
+                    className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"
+                  />
+                  <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2.5 sm:px-4">
+                    <h1 className="font-display text-[22px] sm:text-2xl font-bold tracking-tight text-[#0F172A]">
+                      Pilih Jenis Robux
+                    </h1>
+                    <span className="text-xs font-medium text-[#526075]">
+                      3 Metode Tersedia
+                    </span>
+                  </div>
+
+                  {/* Tight 3-Column Underline Tabs */}
+                  <div
+                    role="tablist"
+                    aria-label="Pilih Jenis Robux"
+                    className="grid grid-cols-3 divide-x divide-[#EAF0F7] border-t border-[#EAF0F7]"
+                  >
+                    {ROBUX_TYPE_TABS.map((tab) => {
+                      const active = activeService === tab.id;
+                      return (
+                        <motion.button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          whileTap={{ scale: 0.98 }}
+                          transition={IOS_SPRING}
+                          aria-selected={active}
+                          onClick={() => {
+                            onSelectService(tab.id);
+                            setStageError(null);
+                          }}
+                          className={`relative flex flex-col items-center justify-center gap-0.5 px-2 py-2.5 sm:px-3 sm:py-2.5 text-center transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-gradient-to-t from-[#0047FF]/[0.1] via-[#00B8F5]/[0.035] to-white text-[#0F172A]'
+                              : 'bg-white text-[#475569] hover:bg-[#F8FAFE] hover:text-[#0F172A]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-center gap-1.5">
+                            {tab.renderIcon(active)}
+                            <span
+                              className={`font-display text-xs sm:text-[13.5px] leading-tight whitespace-nowrap ${
+                                active
+                                  ? 'font-bold text-[#0F172A]'
+                                  : 'font-semibold'
+                              }`}
+                            >
+                              {tab.label}
+                            </span>
+                          </div>
+                          <span className="hidden sm:block text-xs text-[#526075] truncate max-w-full">
+                            {tab.shortDesc}
+                          </span>
+
+                          {active && (
+                            <motion.span
+                              layoutId="robuxTypeUnderline"
+                              transition={IOS_SPRING}
+                              className="absolute inset-x-0 bottom-0 h-[2.5px] bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0070E0] shadow-[0_-2px_10px_rgba(0,65,224,0.45)]"
+                            />
+                          )}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="blx-luxury-card overflow-hidden rounded-xl">
+                  <div
+                    aria-hidden="true"
+                    className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3 sm:px-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] border border-[#BFDBFE] text-[#003EE0]">
+                        <Gift className="h-4.5 w-4.5" />
+                      </div>
+                      <div>
+                        <h1 className="font-display text-[22px] sm:text-2xl font-bold tracking-tight text-[#0F172A]">
+                          Item Dalam Game & Gift Gamepass
+                        </h1>
+                        <p className="text-xs text-[#526075]">
+                          Validasi akun tujuan dahulu lalu pilih item gift.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#003EE0]">
+                      <Gamepad2 className="h-3.5 w-3.5" />
+                      <span>{readyItemsCount} Item Ready</span>
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 01 (NOW FIRST ON TOP!): Validasi Akun Roblox Tujuan */}
+              <div
+                ref={step1CardRef}
+                className={`blx-luxury-card rounded-xl p-3.5 sm:p-4 transition-[box-shadow,border-color] duration-300 ${
+                  highlightStep1
+                    ? 'border-[#0041E0] ring-2 ring-[#0041E0]/25 shadow-[0_8px_28px_rgba(0,65,224,0.16)]'
+                    : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`flex h-6.5 w-6.5 items-center justify-center rounded-md transition-colors ${
+                        isAccountValidated
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : 'bg-gradient-to-br from-[#002EB8] to-[#0052D4] text-white shadow-[0_2px_8px_rgba(0,46,184,0.28)]'
+                      }`}
+                    >
+                      {isAccountValidated ? (
+                        <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                      ) : (
+                        <UserCheck className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                    <div>
+                      <h2 className="font-display text-base sm:text-[17px] font-bold text-[#0F172A]">
+                        1. Validasi Akun Roblox Tujuan
+                      </h2>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#526075]">
+                    {activeService === 'robux_instan' ? (
+                      <>
+                        <KeyRound className="h-3.5 w-3.5 text-[#003EE0]" />
+                        <span>Username + Password</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#003EE0]" />
+                        <span>Tanpa Password</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                {/* Username input + Cek Akun CTA */}
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <div className="relative flex-1">
+                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                    <input
+                      ref={usernameInputRef}
+                      type="text"
+                      value={robloxUsername}
+                      onChange={(e) => {
+                        setRobloxUsername(e.target.value);
+                        setVerifiedUser(null);
+                        setNetworkFallbackAllowed(false);
+                        setLookupError(null);
+                        setValidationNotice(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleLookupRoblox();
+                        }
+                      }}
+                      placeholder="Masukkan username Roblox (contoh: Builderman)"
+                      autoComplete="off"
+                      className="h-10.5 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-9.5 pr-3 text-[13px] font-medium text-[#0F172A] placeholder:text-[#5B6B82] transition-colors focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/14"
+                    />
+                  </div>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    transition={IOS_SPRING}
+                    onClick={() => void handleLookupRoblox()}
+                    disabled={lookupLoading}
+                    className="blx-sheen-btn inline-flex h-10.5 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-4 font-display text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(0,46,184,0.26)] transition-all hover:brightness-105 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {lookupLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" />
+                    )}
+                    <span>{lookupLoading ? 'Mengecek...' : 'Cek Akun'}</span>
+                  </motion.button>
+                </div>
+
+                {/* Verified Roblox Profile Preview */}
+                <AnimatePresence>
+                  {verifiedUser && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.22, ease: IOS_EASE }}
+                      className="mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-[#BAE6FD] bg-gradient-to-r from-[#F0F9FF] via-[#F7FBFF] to-white px-3 py-2.5 shadow-[0_2px_10px_rgba(0,71,255,0.06)]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="relative h-9.5 w-9.5 shrink-0 overflow-hidden rounded-lg border border-[#93C5FD] bg-white shadow-xs">
+                          {verifiedUser.avatarUrl ? (
+                            <Image
+                              src={verifiedUser.avatarUrl}
+                              alt={`Avatar ${verifiedUser.username}`}
+                              fill
+                              sizes="38px"
+                              className="object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[#0047FF]">
+                              <User className="h-4.5 w-4.5" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#0F172A]">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
+                            <span className="truncate">
+                              {verifiedUser.displayName}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#475569] tabular-nums truncate">
+                            @{verifiedUser.username} · ID {verifiedUser.userId}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="hidden sm:inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#15803D]">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Terverifikasi</span>
+                      </span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <AnimatePresence>
+                  {(lookupError || validationNotice) && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      className={`mt-2.5 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
+                        lookupError
+                          ? 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                          : 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E3A8A]'
+                      }`}
+                    >
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>{lookupError || validationNotice}</span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Service-Specific Rules & Additional Fields (compact & crisp) */}
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`step1-fields-${activeService}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: IOS_EASE }}
+                  >
+                    {activeService === 'robux_username' && (
+                      <div className="mt-3 space-y-2.5 border-t border-[#EEF2F7] pt-3">
+                        <div className="rounded-lg bg-[#F8FAFD] px-3 py-2.5 border border-[#E5ECF6]">
+                          <p className="text-xs font-semibold text-[#0F172A]">
+                            Aturan Roblox Sebelum Order (Wajib Dibaca)
+                          </p>
+                          <ul className="mt-1 space-y-0.5 text-xs leading-relaxed text-[#475569]">
+                            <li>
+                              1. Akun Roblox Kids & Select wajib memiliki email
+                              orang tua (parents) untuk claim.
+                            </li>
+                            <li>
+                              2. Akun usia 18+ langsung masuk tanpa verifikasi
+                              tambahan.
+                            </li>
+                            <li>
+                              3. Order di atas 500 Robux wajib aktif Verifikasi
+                              2 Langkah (2FA). Estimasi 1-60 menit, legal 100%.
+                            </li>
+                          </ul>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.985 }}
+                            onClick={() => setAgeConfirmation('18_plus')}
+                            className={`flex min-h-9.5 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                              ageConfirmation === '18_plus'
+                                ? 'border-[#0041E0] bg-[#F5F9FF] text-[#0F172A] ring-1 ring-[#0041E0]/14'
+                                : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#94B5FF]'
+                            }`}
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003EE0]" />
+                            <span>Akun Usia 18+ (Langsung masuk)</span>
+                          </motion.button>
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.985 }}
+                            onClick={() =>
+                              setAgeConfirmation('under_18_parents_email')
+                            }
+                            className={`flex min-h-9.5 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                              ageConfirmation === 'under_18_parents_email'
+                                ? 'border-[#0041E0] bg-[#F5F9FF] text-[#0F172A] ring-1 ring-[#0041E0]/14'
+                                : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#94B5FF]'
+                            }`}
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003EE0]" />
+                            <span>
+                              Akun Kids / Select (Email parents aktif)
+                            </span>
+                          </motion.button>
+                        </div>
+
+                        {selectedSummary.robux > 500 && (
+                          <label className="flex items-start gap-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2.5 text-xs text-[#1E3A8A] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={twoFactorConfirmed}
+                              onChange={(e) =>
+                                setTwoFactorConfirmed(e.target.checked)
+                              }
+                              className="mt-0.5 h-4 w-4 rounded border-[#0041E0] accent-[#0041E0]"
+                            />
+                            <span className="font-medium">
+                              Saya konfirmasi Verifikasi 2 Langkah (2FA) pada
+                              akun Roblox saya sudah aktif (wajib untuk order di
+                              atas 500 Robux).
+                            </span>
+                          </label>
+                        )}
+                      </div>
+                    )}
+
+                    {activeService === 'robux_5hari' && (
+                      <div className="mt-3 space-y-2.5 border-t border-[#EEF2F7] pt-3">
+                        <div className="rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-[#0F172A]">
+                              Harga Gamepass Wajib (Pajak 30% Roblox)
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#003EE0] tabular-nums">
+                                <RobuxIcon className="h-3.5 w-3.5" />
+                                <span>
+                                  Set{' '}
+                                  {formatRobux(
+                                    selectedSummary.gamepassRequired ||
+                                      calculateRequiredGamepassPrice(100)
+                                  )}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyGamepassPrice(
+                                    selectedSummary.gamepassRequired ||
+                                      calculateRequiredGamepassPrice(100)
+                                  )
+                                }
+                                className="inline-flex h-7 items-center gap-1 rounded-md border border-[#93C5FD] bg-white px-2.5 text-xs font-semibold text-[#003EE0] hover:bg-[#EFF6FF] cursor-pointer"
+                              >
+                                {copiedGp ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                                    <span className="text-[#16A34A]">
+                                      Tersalin
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3.5 w-3.5" />
+                                    <span>Salin</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[#334155]">
+                            Buat Gamepass di map publik sesuai nominal di atas,
+                            matikan Regional Pricing. Robux masuk pending 5-8
+                            hari sesuai sistem Roblox.
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155] mb-1">
+                            <Link2 className="h-3.5 w-3.5 text-[#003EE0]" />
+                            <span>Link atau ID Gamepass (Opsional)</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={gamepassUrl}
+                            onChange={(e) => setGamepassUrl(e.target.value)}
+                            placeholder="https://www.roblox.com/game-pass/12345678 atau 12345678"
+                            className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {activeService === 'robux_instan' && (
+                      <div className="mt-3 space-y-2.5 border-t border-[#EEF2F7] pt-3">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <div>
+                            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155] mb-1">
+                              <Lock className="h-3.5 w-3.5 text-[#003EE0]" />
+                              <span>Password Akun Roblox (Terenkripsi)</span>
+                            </label>
+                            <div className="relative">
+                              <input
+                                type={showPassword ? 'text' : 'password'}
+                                value={loginPassword}
+                                onChange={(e) =>
+                                  setLoginPassword(e.target.value)
+                                }
+                                placeholder="Masukkan password akun"
+                                autoComplete="new-password"
+                                className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-3 pr-9 text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword((prev) => !prev)}
+                                aria-label={
+                                  showPassword
+                                    ? 'Sembunyikan password'
+                                    : 'Lihat password'
+                                }
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#526075] hover:text-[#0F172A] cursor-pointer"
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155] mb-1">
+                              <KeyRound className="h-3.5 w-3.5 text-[#003EE0]" />
+                              <span>Backup Code (Opsional)</span>
+                            </label>
+                            <input
+                              type="text"
+                              value={backupCodeNote}
+                              onChange={(e) =>
+                                setBackupCodeNote(e.target.value)
+                              }
+                              placeholder="Opsional jika aktif 2FA"
+                              className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
+                            />
+                          </div>
+                        </div>
+
+                        <p className="rounded-lg border border-[#E5ECF6] bg-[#F8FAFD] px-3 py-2 text-xs leading-relaxed text-[#475569]">
+                          <strong className="text-[#0F172A]">
+                            Via Login:{' '}
+                          </strong>
+                          Kelipatan 80 ({formatIDR(data.instanRates.rate80)}),
+                          500 ({formatIDR(data.instanRates.rate500)}), atau
+                          bundling. Kredensial terenkripsi AES-256-GCM, masuk
+                          instan 1-10 menit tanpa pending.
+                        </p>
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* STEP 02 (BELOW ACCOUNT VALIDATION): Select Nominal / Package / Item */}
+              <div className="blx-luxury-card rounded-xl p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`flex h-6.5 w-6.5 items-center justify-center rounded-md transition-colors ${
+                        isAccountValidated
+                          ? 'bg-gradient-to-br from-[#003BFF] to-[#0099FF] text-white shadow-[0_2px_8px_rgba(0,71,255,0.28)]'
+                          : 'bg-[#EEF4FF] text-[#0047FF]'
+                      }`}
+                    >
+                      {activeService === 'item_game' ? (
+                        <Gamepad2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <RobuxIcon className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                    <h2 className="font-display text-base sm:text-[17px] font-bold text-[#0F172A]">
+                      {activeService === 'robux_username' &&
+                        '2. Pilih Nominal Robux Via Username'}
+                      {activeService === 'robux_5hari' &&
+                        '2. Pilih Nominal Robux Pending 5 Hari'}
+                      {activeService === 'robux_instan' &&
+                        '2. Pilih Nominal Robux Via Login'}
+                      {activeService === 'item_game' &&
+                        '2. Pilih Item Dalam Game'}
+                    </h2>
+                  </div>
+
+                  {activeService === 'robux_username' && (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      transition={IOS_SPRING}
+                      onClick={() =>
+                        handleGuardedSelect(() =>
+                          setUseCustomUsernameAmount((prev) => !prev)
+                        )
+                      }
+                      className={`inline-flex h-8.5 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                        useCustomUsernameAmount
+                          ? 'border-[#0041E0] bg-[#0041E0] text-white'
+                          : 'border-[#CBD5E1] bg-[#F8FAFD] text-[#0F172A] hover:border-[#0041E0]/50'
+                      }`}
+                    >
+                      <Calculator className="h-3.5 w-3.5" />
+                      <span>
+                        {useCustomUsernameAmount
+                          ? 'Daftar Paket'
+                          : 'Custom Kelipatan 25'}
+                      </span>
+                    </motion.button>
+                  )}
+
+                  {activeService === 'robux_instan' && (
+                    <div className="inline-flex rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInstanCategory('standard');
+                          const firstStd = data.packages.robux_instan.find(
+                            (p) => p.category !== 'bundling'
+                          );
+                          if (firstStd) setSelectedInstanPkgId(firstStd.id);
+                        }}
+                        className={`h-7.5 rounded-md px-2.5 font-display text-xs font-semibold transition-colors cursor-pointer ${
+                          instanCategory === 'standard'
+                            ? 'bg-white text-[#003EE0] shadow-xs'
+                            : 'text-[#526075]'
+                        }`}
+                      >
+                        Reguler (80 / 500)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInstanCategory('bundling');
+                          const firstBun = data.packages.robux_instan.find(
+                            (p) => p.category === 'bundling'
+                          );
+                          if (firstBun) setSelectedInstanPkgId(firstBun.id);
+                        }}
+                        className={`h-7.5 rounded-md px-2.5 font-display text-xs font-semibold transition-colors cursor-pointer ${
+                          instanCategory === 'bundling'
+                            ? 'bg-white text-[#003EE0] shadow-xs'
+                            : 'text-[#526075]'
+                        }`}
+                      >
+                        Bundling (80+500)
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Live Validation Gate Banner */}
+                {!isAccountValidated ? (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#DCE7FB] bg-[#F5F9FF] px-3 py-2 text-xs text-[#1E40AF]">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-[#003EE0]" />
+                      <span>
+                        Validasi akun Roblox di Langkah 1 (klik Cek Akun) dulu
+                        sebelum memilih harga.
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerStep1Focus(
+                          'Ketik username Roblox lalu klik tombol Cek Akun.'
+                        )
+                      }
+                      className="shrink-0 font-semibold text-[#003EE0] hover:underline cursor-pointer"
+                    >
+                      Cek Sekarang
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-[#15803D]">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Akun @{verifiedUser?.username || trimmedUsername}{' '}
+                      tervalidasi · Silakan pilih nominal di bawah.
+                    </span>
+                  </div>
+                )}
+
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`step2-grid-${activeService}-${useCustomUsernameAmount ? 'custom' : 'list'}-${instanCategory}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18, ease: IOS_EASE }}
+                  >
+                    {/* ROBUX VIA USERNAME */}
+                    {activeService === 'robux_username' && (
+                      <div className="mt-3">
+                        {useCustomUsernameAmount ? (
+                          <div className="rounded-lg border border-[#DCE4F0] bg-[#FAFBFD] p-3.5 space-y-2.5">
+                            <div>
+                              <label className="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                                Masukkan Jumlah Robux Custom (Kelipatan 25)
+                              </label>
+                              <input
+                                type="number"
+                                min={25}
+                                max={50000}
+                                step={25}
+                                value={customUsernameRobux}
+                                onChange={(e) =>
+                                  setCustomUsernameRobux(e.target.value)
+                                }
+                                className="h-10.5 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-sm font-bold text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
+                              />
+                              <p className="mt-1.5 text-xs text-[#526075]">
+                                Base kelipatan: 25 ={' '}
+                                {formatIDR(data.usernameRates.rate25)}, 50 ={' '}
+                                {formatIDR(data.usernameRates.rate50)}, 100 ={' '}
+                                {formatIDR(data.usernameRates.rate100)}, 500 ={' '}
+                                {formatIDR(data.usernameRates.rate500)}.
+                              </p>
+                            </div>
+
+                            {customCalculation ? (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2.5">
+                                <span className="text-xs font-medium text-[#1E3A8A]">
+                                  Kombinasi: {customCalculation.breakdown}
+                                </span>
+                                <span className="text-sm font-bold text-[#0047FF] tabular-nums">
+                                  {formatIDR(customCalculation.price)}
+                                </span>
+                              </div>
+                            ) : (
+                              <p className="text-xs font-medium text-[#DC2626]">
+                                Jumlah harus kelipatan 25 (minimal 25 dan
+                                maksimal 50.000 Robux).
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                            {data.packages.robux_username.map((pkg) => (
+                              <RobuxPackageCard
+                                key={pkg.id}
+                                robuxLabel={formatRobux(pkg.robux)}
+                                priceLabel={formatIDR(pkg.price)}
+                                selected={
+                                  isAccountValidated &&
+                                  selectedUsernamePkgId === pkg.id
+                                }
+                                locked={!isAccountValidated}
+                                onSelect={() =>
+                                  handleGuardedSelect(() =>
+                                    setSelectedUsernamePkgId(pkg.id)
+                                  )
+                                }
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* ROBUX PENDING 5 HARI (GAMEPASS) */}
+                    {activeService === 'robux_5hari' && (
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                        {data.packages.robux_5hari.map((pkg) => {
+                          const gpReq = calculateRequiredGamepassPrice(
+                            pkg.robux
+                          );
+                          return (
+                            <RobuxPackageCard
+                              key={pkg.id}
+                              robuxLabel={formatRobux(pkg.robux)}
+                              metaLabel={`Set GP ${formatRobux(gpReq)}`}
+                              priceLabel={formatIDR(pkg.price)}
+                              selected={
+                                isAccountValidated &&
+                                selected5HariPkgId === pkg.id
+                              }
+                              locked={!isAccountValidated}
+                              onSelect={() =>
+                                handleGuardedSelect(() =>
+                                  setSelected5HariPkgId(pkg.id)
+                                )
+                              }
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* ROBUX VIA LOGIN (INSTAN) */}
+                    {activeService === 'robux_instan' && (
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                        {data.packages.robux_instan
+                          .filter((p) =>
+                            instanCategory === 'bundling'
+                              ? p.category === 'bundling'
+                              : p.category !== 'bundling'
+                          )
+                          .map((pkg) => (
+                            <RobuxPackageCard
+                              key={pkg.id}
+                              robuxLabel={formatRobux(pkg.robux)}
+                              metaLabel={
+                                pkg.category === 'bundling'
+                                  ? 'Bundling'
+                                  : undefined
+                              }
+                              metaAccent={pkg.category === 'bundling'}
+                              priceLabel={formatIDR(pkg.price)}
+                              selected={
+                                isAccountValidated &&
+                                selectedInstanPkgId === pkg.id
+                              }
+                              locked={!isAccountValidated}
+                              onSelect={() =>
+                                handleGuardedSelect(() =>
+                                  setSelectedInstanPkgId(pkg.id)
+                                )
+                              }
+                            />
+                          ))}
+                      </div>
+                    )}
+
+                    {/* ITEM DALAM GAME */}
+                    {activeService === 'item_game' && (
+                      <div className="mt-3 space-y-2.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {uniqueGames.map((game) => (
+                            <motion.button
+                              key={game}
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              transition={IOS_SPRING}
+                              onClick={() => setSelectedGameFilter(game)}
+                              className={`h-8 rounded-lg border px-3 font-display text-xs font-semibold transition-colors cursor-pointer ${
+                                selectedGameFilter === game
+                                  ? 'border-[#0041E0] bg-[#0041E0] text-white'
+                                  : 'border-[#DCE4F0] bg-[#F8FAFD] text-[#475569] hover:border-[#94B5FF]'
+                              }`}
+                            >
+                              {game}
+                            </motion.button>
+                          ))}
+                        </div>
+
+                        {filteredGameItems.length === 0 ? (
+                          <div className="rounded-lg border border-[#E2E8F0] bg-[#FAFBFD] p-5 text-center text-xs text-[#526075]">
+                            Belum ada item tersedia untuk kategori game ini.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                            {filteredGameItems.map((item) => {
+                              const selected =
+                                isAccountValidated &&
+                                selectedItemId === item.id;
+                              const deliveryLabel =
+                                item.deliveryMethod === 'private_server'
+                                  ? 'Private Server'
+                                  : item.deliveryMethod === 'trade'
+                                    ? 'Via Trade'
+                                    : 'Gift In-Game';
+                              return (
+                                <motion.button
+                                  key={item.id}
+                                  type="button"
+                                  disabled={!item.inStock}
+                                  whileHover={
+                                    item.inStock && isAccountValidated
+                                      ? { y: -2 }
+                                      : undefined
+                                  }
+                                  whileTap={
+                                    item.inStock ? { scale: 0.98 } : undefined
+                                  }
+                                  transition={IOS_SPRING}
+                                  onClick={() =>
+                                    handleGuardedSelect(() =>
+                                      setSelectedItemId(item.id)
+                                    )
+                                  }
+                                  className={`group relative flex flex-col overflow-hidden rounded-xl border text-left transition-[border-color,background-color,box-shadow,opacity] duration-150 ${
+                                    !item.inStock
+                                      ? 'opacity-55 border-[#E2E8F0] bg-[#F8FAFD] cursor-not-allowed'
+                                      : !isAccountValidated
+                                        ? 'border-[#DCE5F2] bg-white opacity-90 hover:border-[#6EA0FF] hover:opacity-100 cursor-pointer'
+                                        : selected
+                                          ? 'border-[#0041E0] bg-gradient-to-b from-white via-[#F7FAFF] to-[#EAF2FF] ring-2 ring-[#0041E0]/20 shadow-[0_10px_24px_rgba(0,65,224,0.14)] cursor-pointer'
+                                          : 'border-[#DCE5F2] bg-white hover:border-[#6EA0FF] hover:shadow-[0_6px_18px_rgba(15,23,42,0.06)] cursor-pointer'
+                                  }`}
+                                >
+                                  {/* 16:10 Rounded Top Banner Image */}
+                                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br from-[#0D1E4A] via-[#0033B8] to-[#0057E7]">
+                                    {item.imageUrl ? (
+                                      <Image
+                                        src={item.imageUrl}
+                                        alt={`${item.game} - ${item.name}`}
+                                        fill
+                                        sizes="(max-width: 640px) 46vw, 240px"
+                                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                                        referrerPolicy="no-referrer"
+                                      />
+                                    ) : (
+                                      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-white">
+                                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 backdrop-blur-xs border border-white/20">
+                                          <Gamepad2 className="h-5 w-5 text-white" />
+                                        </span>
+                                        <span className="font-display text-xs font-bold tracking-wide text-white/95 line-clamp-1">
+                                          {item.game}
+                                        </span>
+                                      </div>
+                                    )}
+
+                                    {/* Subtle bottom scrim for visual polish */}
+                                    <div
+                                      aria-hidden="true"
+                                      className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0F172A]/45 to-transparent"
+                                    />
+
+                                    {/* Selected check badge */}
+                                    {selected && (
+                                      <motion.span
+                                        initial={{ scale: 0.4, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        transition={IOS_SPRING}
+                                        className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#0041E0] text-white shadow-[0_2px_8px_rgba(0,46,184,0.45)] ring-2 ring-white"
+                                      >
+                                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                                      </motion.span>
+                                    )}
+
+                                    {!item.inStock && (
+                                      <div className="absolute inset-0 flex items-center justify-center bg-[#0F172A]/55">
+                                        <span className="rounded-md bg-[#0F172A]/90 px-2.5 py-1 text-xs font-bold text-white">
+                                          Stok Habis
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Crisp Card Content Below Banner */}
+                                  <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3">
+                                    <div>
+                                      <p className="text-xs font-semibold text-[#003EE0] truncate">
+                                        {item.game}
+                                      </p>
+                                      <h3 className="mt-0.5 font-display text-[13.5px] sm:text-sm font-bold text-[#0F172A] leading-snug line-clamp-2">
+                                        {item.name}
+                                      </h3>
+                                      <p className="mt-0.5 text-xs text-[#526075] truncate">
+                                        {deliveryLabel}
+                                      </p>
+                                    </div>
+
+                                    <div className="mt-2.5 border-t border-[#EEF2F7] pt-2">
+                                      <p className="text-xs text-[#526075]">
+                                        Harga
+                                      </p>
+                                      <div className="mt-0.5 flex items-center justify-between gap-1.5">
+                                        <p className="font-mono text-[13px] sm:text-sm font-bold text-[#003EE0] tabular-nums truncate">
+                                          {formatIDR(item.price)}
+                                        </p>
+                                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#526075] tabular-nums">
+                                          <RobuxCoin3D
+                                            className="h-3.5 w-3.5"
+                                            sizes="14px"
+                                          />
+                                          <span>
+                                            {formatRobux(item.robuxValue)}
+                                          </span>
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </motion.button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Right 4 Columns: Sticky Luxury Ringkasan Pesanan -> Lanjut ke Checkout */}
+            <div className="lg:col-span-4 lg:sticky lg:top-20">
+              <div className="blx-luxury-card overflow-hidden rounded-xl">
+                <div
+                  aria-hidden="true"
+                  className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"
+                />
+                <div className="p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-[15px] font-bold text-[#0F172A]">
+                      Ringkasan Pesanan
+                    </h3>
+                    <ShoppingBag className="h-4 w-4 text-[#003EE0]" />
+                  </div>
+
+                  <div className="mt-3 space-y-2 border-y border-[#EEF2F7] py-3 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[#526075]">Akun Roblox</span>
+                      {verifiedUser ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#15803D] truncate">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">
+                            @{verifiedUser.username}
+                          </span>
+                        </span>
+                      ) : trimmedUsername ? (
+                        <span className="font-medium text-[#B45309] truncate">
+                          @{trimmedUsername} (belum cek)
+                        </span>
+                      ) : (
+                        <span className="text-[#526075]">Belum divalidasi</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-[#526075]">Produk</span>
+                      <span className="text-right font-semibold text-[#0F172A]">
+                        {selectedSummary.title}
+                      </span>
+                    </div>
+
+                    {activeService === 'robux_5hari' &&
+                      selectedSummary.gamepassRequired && (
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-[#526075]">Set Gamepass</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#003EE0] tabular-nums">
+                            <RobuxIcon className="h-3.5 w-3.5" />
+                            {formatRobux(selectedSummary.gamepassRequired)}
+                          </span>
+                        </div>
+                      )}
+                  </div>
+
+                  <div className="mt-3 flex items-baseline justify-between">
+                    <span className="text-[13px] font-semibold text-[#0F172A]">
+                      Subtotal
+                    </span>
+                    <motion.span
+                      key={selectedSummary.subtotal}
+                      initial={{ opacity: 0.6, y: -3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.18, ease: IOS_EASE }}
+                      className="font-display text-lg font-bold text-[#003EE0] tabular-nums"
+                    >
+                      {formatIDR(selectedSummary.subtotal)}
+                    </motion.span>
+                  </div>
+
+                  <AnimatePresence>
+                    {stageError && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="mt-3 flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-2.5 text-xs text-[#991B1B]"
+                      >
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{stageError}</span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {isAccountValidated ? (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      transition={IOS_SPRING}
+                      disabled={!selectedSummary.valid}
+                      onClick={handleProceedToCheckout}
+                      className="blx-sheen-btn mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-4 font-display text-sm font-semibold text-white shadow-[0_6px_18px_rgba(0,46,184,0.28)] hover:brightness-105 disabled:opacity-55 cursor-pointer"
+                    >
+                      <span>Lanjut ke Checkout</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </motion.button>
+                  ) : (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      transition={IOS_SPRING}
+                      onClick={() => {
+                        if (USERNAME_REGEX.test(trimmedUsername)) {
+                          void handleLookupRoblox();
+                        } else {
+                          triggerStep1Focus(
+                            'Masukkan username Roblox pada Langkah 1 lalu klik Cek Akun.'
+                          );
+                        }
+                      }}
+                      className="mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#B6CEFA] bg-[#E8F0FE] px-4 font-display text-sm font-semibold text-[#0034BD] transition-colors hover:bg-[#DCE8FD] cursor-pointer"
+                    >
+                      <Search className="h-4 w-4" />
+                      <span>Validasi Akun Dulu</span>
+                    </motion.button>
+                  )}
+
+                  <p className="mt-2.5 text-center text-xs leading-relaxed text-[#526075]">
+                    Metode pembayaran Midtrans & Tripay serta nomor WhatsApp
+                    dipilih pada langkah Checkout berikutnya.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.section>
+      )}
+    </AnimatePresence>
+  );
+}

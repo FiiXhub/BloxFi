@@ -1,0 +1,733 @@
+'use client';
+
+import Image from 'next/image';
+import { motion } from 'motion/react';
+import {
+  Clock,
+  Gamepad2,
+  ImagePlus,
+  KeyRound,
+  Loader2,
+  Plus,
+  Save,
+  Trash2,
+  Upload,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useState } from 'react';
+import { RobuxIcon } from '@/components/BrandIcons';
+import { formatRobux } from '@/lib/pricing';
+import type {
+  GameItem,
+  InstanBaseRates,
+  RobuxPackage,
+  UsernameBaseRates,
+} from '@/lib/types';
+import { ADMIN_EASE } from './admin-types';
+
+type PackageGroupKey = 'robux_username' | 'robux_5hari' | 'robux_instan';
+
+interface AdminPricingPanelProps {
+  usernameRates: UsernameBaseRates;
+  gamepassRate: number;
+  instanRates: InstanBaseRates;
+  packagesState: Record<PackageGroupKey, RobuxPackage[]>;
+  saving: boolean;
+  onUsernameRatesChange: (next: UsernameBaseRates) => void;
+  onGamepassRateChange: (next: number) => void;
+  onInstanRatesChange: (next: InstanBaseRates) => void;
+  onPackagesChange: (next: Record<PackageGroupKey, RobuxPackage[]>) => void;
+  onPatchSettings: (
+    payload: Record<string, unknown>,
+    successMsg: string
+  ) => Promise<void>;
+}
+
+const PACKAGE_TABS: Array<{ id: PackageGroupKey; label: string }> = [
+  { id: 'robux_username', label: 'Via Username' },
+  { id: 'robux_5hari', label: 'Pending 5 Hari' },
+  { id: 'robux_instan', label: 'Via Login' },
+];
+
+export function AdminPricingPanel({
+  usernameRates,
+  gamepassRate,
+  instanRates,
+  packagesState,
+  saving,
+  onUsernameRatesChange,
+  onGamepassRateChange,
+  onInstanRatesChange,
+  onPackagesChange,
+  onPatchSettings,
+}: AdminPricingPanelProps) {
+  const [pkgTab, setPkgTab] = useState<PackageGroupKey>('robux_username');
+
+  return (
+    <div className="space-y-4">
+      {/* 3 Base Rate Control Cards */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Via Username */}
+        <motion.div
+          whileHover={{ y: -2 }}
+          transition={{ duration: 0.2, ease: ADMIN_EASE }}
+          className="flex flex-col justify-between rounded-2xl blx-luxury-card p-4 sm:p-5"
+        >
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                <Zap className="h-4 w-4" />
+              </span>
+              <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
+                Rate Via Username
+              </h3>
+            </div>
+            <p className="mt-1.5 text-xs text-[#526075]">
+              Ubah base kelipatan lalu hitung ulang semua paket otomatis.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              {(
+                [
+                  ['rate25', '25 R$'],
+                  ['rate50', '50 R$'],
+                  ['rate100', '100 R$'],
+                  ['rate500', '500 R$'],
+                ] as const
+              ).map(([field, label]) => (
+                <div key={field}>
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    {label}
+                  </label>
+                  <input
+                    type="number"
+                    value={usernameRates[field]}
+                    onChange={(e) =>
+                      onUsernameRatesChange({
+                        ...usernameRates,
+                        [field]: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            disabled={saving}
+            onClick={() =>
+              onPatchSettings(
+                { usernameRates, recalcUsernamePackages: true },
+                'Rate Robux Via Username dan seluruh paket berhasil diperbarui.'
+              )
+            }
+            className="blx-sheen-btn mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Terapkan & Hitung Ulang</span>
+          </motion.button>
+        </motion.div>
+
+        {/* Pending 5 Hari */}
+        <motion.div
+          whileHover={{ y: -2 }}
+          transition={{ duration: 0.2, ease: ADMIN_EASE }}
+          className="flex flex-col justify-between rounded-2xl blx-luxury-card p-4 sm:p-5"
+        >
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                <Clock className="h-4 w-4" />
+              </span>
+              <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
+                Rate Pending 5 Hari
+              </h3>
+            </div>
+            <p className="mt-1.5 text-xs text-[#526075]">
+              Harga per 100 Robux bersih (pajak 30% Gamepass dihitung otomatis).
+            </p>
+            <div className="mt-4">
+              <label className="block text-xs font-semibold text-[#334155]">
+                Harga per 100 R$ (IDR)
+              </label>
+              <input
+                type="number"
+                value={gamepassRate}
+                onChange={(e) => onGamepassRateChange(Number(e.target.value))}
+                className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            disabled={saving}
+            onClick={() =>
+              onPatchSettings(
+                {
+                  gamepassRatePer100: gamepassRate,
+                  recalcGamepassPackages: true,
+                },
+                'Rate Robux Pending 5 Hari berhasil diperbarui.'
+              )
+            }
+            className="blx-sheen-btn mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Terapkan & Hitung Ulang</span>
+          </motion.button>
+        </motion.div>
+
+        {/* Via Login */}
+        <motion.div
+          whileHover={{ y: -2 }}
+          transition={{ duration: 0.2, ease: ADMIN_EASE }}
+          className="flex flex-col justify-between rounded-2xl blx-luxury-card p-4 sm:p-5"
+        >
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                <KeyRound className="h-4 w-4" />
+              </span>
+              <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
+                Rate Via Login
+              </h3>
+            </div>
+            <p className="mt-1.5 text-xs text-[#526075]">
+              Atur kelipatan 80 dan 500 R$ (otomatis menghitung paket bundling).
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155]">
+                  80 R$
+                </label>
+                <input
+                  type="number"
+                  value={instanRates.rate80}
+                  onChange={(e) =>
+                    onInstanRatesChange({
+                      ...instanRates,
+                      rate80: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155]">
+                  500 R$
+                </label>
+                <input
+                  type="number"
+                  value={instanRates.rate500}
+                  onChange={(e) =>
+                    onInstanRatesChange({
+                      ...instanRates,
+                      rate500: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            disabled={saving}
+            onClick={() =>
+              onPatchSettings(
+                { instanRates, recalcInstanPackages: true },
+                'Rate Robux Via Login dan paket bundling berhasil diperbarui.'
+              )
+            }
+            className="blx-sheen-btn mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Terapkan & Hitung Ulang</span>
+          </motion.button>
+        </motion.div>
+      </div>
+
+      {/* Fine-tune Individual Packages with Clean Animated Sub-Tabs */}
+      <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="font-display text-base font-bold text-[#0F172A]">
+              Penyesuaian Harga Paket Satuan
+            </h3>
+            <p className="text-xs text-[#526075]">
+              Edit nominal spesifik atau aktif/nonaktifkan paket per kategori.
+            </p>
+          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            disabled={saving}
+            onClick={() =>
+              onPatchSettings(
+                { packages: packagesState },
+                'Daftar harga satuan semua layanan berhasil disimpan.'
+              )
+            }
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Simpan Semua Paket</span>
+          </motion.button>
+        </div>
+
+        {/* Sub-Tabs */}
+        <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-[#DCE4F0] bg-[#F4F7FB] p-1">
+          {PACKAGE_TABS.map((tab) => {
+            const active = pkgTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setPkgTab(tab.id)}
+                className={`relative h-9 rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  active ? 'text-white' : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="admin-pkg-subtab"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4]"
+                  />
+                )}
+                <span className="relative z-10 truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Package Grid */}
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {packagesState[pkgTab].map((pkg, idx) => (
+            <div
+              key={pkg.id}
+              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-colors ${
+                pkg.enabled
+                  ? 'border-[#DCE4F0] bg-[#FAFBFD]'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] opacity-70'
+              }`}
+            >
+              <label className="flex items-center gap-2 text-xs font-mono font-bold text-[#0F172A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pkg.enabled}
+                  onChange={(e) => {
+                    const next = { ...packagesState };
+                    next[pkgTab] = next[pkgTab].map((item, i) =>
+                      i === idx ? { ...item, enabled: e.target.checked } : item
+                    );
+                    onPackagesChange(next);
+                  }}
+                  className="h-4 w-4 accent-[#0041E0]"
+                />
+                <RobuxIcon className="h-3.5 w-3.5 text-[#0041E0]" />
+                <span className="tabular-nums">{formatRobux(pkg.robux)}</span>
+              </label>
+              <input
+                type="number"
+                aria-label={`Harga ${pkg.robux} Robux`}
+                value={pkg.price}
+                onChange={(e) => {
+                  const next = { ...packagesState };
+                  next[pkgTab] = next[pkgTab].map((item, i) =>
+                    i === idx
+                      ? { ...item, price: Number(e.target.value) }
+                      : item
+                  );
+                  onPackagesChange(next);
+                }}
+                className="h-9 w-28 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-right font-mono text-xs text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:outline-none"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface AdminItemsPanelProps {
+  itemsState: GameItem[];
+  newItem: {
+    game: string;
+    name: string;
+    description: string;
+    robuxValue: string;
+    price: string;
+    deliveryMethod: GameItem['deliveryMethod'];
+    imageUrl: string;
+  };
+  saving: boolean;
+  uploadingTarget: string | null;
+  onNewItemChange: (next: AdminItemsPanelProps['newItem']) => void;
+  onItemsChange: (next: GameItem[]) => void;
+  onUploadImage: (file: File, target: 'new' | string) => Promise<void>;
+  onAddGameItem: () => void;
+  onSaveCatalog: () => Promise<void>;
+}
+
+export function AdminItemsPanel({
+  itemsState,
+  newItem,
+  saving,
+  uploadingTarget,
+  onNewItemChange,
+  onItemsChange,
+  onUploadImage,
+  onAddGameItem,
+  onSaveCatalog,
+}: AdminItemsPanelProps) {
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Add New Item Form */}
+      <div className="lg:col-span-4 rounded-2xl blx-luxury-card p-4 sm:p-5 h-fit">
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+            <Gamepad2 className="h-4 w-4" />
+          </span>
+          <h3 className="font-display text-base font-bold text-[#0F172A]">
+            Tambah Item Game Baru
+          </h3>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {/* Banner Image Uploader for New Item */}
+          <div>
+            <label className="block text-xs font-semibold text-[#334155]">
+              Gambar Banner Item (PNG / JPG / WebP, maks 3 MB)
+            </label>
+            <div className="mt-1.5 overflow-hidden rounded-xl border border-dashed border-[#94B5FF] bg-[#F8FAFD]">
+              {newItem.imageUrl ? (
+                <div className="relative aspect-[16/10] w-full bg-[#0F172A]">
+                  <Image
+                    src={newItem.imageUrl}
+                    alt="Preview gambar item baru"
+                    fill
+                    sizes="360px"
+                    className="object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onNewItemChange({ ...newItem, imageUrl: '' })}
+                    aria-label="Hapus preview gambar"
+                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F172A]/80 text-white hover:bg-[#DC2626] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <label className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 px-4 text-center cursor-pointer hover:bg-[#EFF6FF]/60 transition-colors">
+                  {uploadingTarget === 'new' ? (
+                    <>
+                      <Loader2 className="h-6 w-6 animate-spin text-[#0041E0]" />
+                      <span className="text-xs font-semibold text-[#003EE0]">
+                        Mengunggah gambar...
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#0041E0]">
+                        <ImagePlus className="h-5 w-5" />
+                      </span>
+                      <span className="text-xs font-semibold text-[#0F172A]">
+                        Klik untuk unggah gambar item
+                      </span>
+                      <span className="text-xs text-[#526075]">
+                        Rasio 16:10 direkomendasikan
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={uploadingTarget !== null}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) {
+                        void onUploadImage(file, 'new');
+                      }
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#334155]">
+              Nama Game Roblox
+            </label>
+            <input
+              type="text"
+              value={newItem.game}
+              onChange={(e) =>
+                onNewItemChange({ ...newItem, game: e.target.value })
+              }
+              placeholder="Contoh: Blox Fruits"
+              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#334155]">
+              Nama Item / Gamepass
+            </label>
+            <input
+              type="text"
+              value={newItem.name}
+              onChange={(e) =>
+                onNewItemChange({ ...newItem, name: e.target.value })
+              }
+              placeholder="Contoh: Permanent Buddha"
+              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#334155]">
+              Deskripsi Singkat
+            </label>
+            <input
+              type="text"
+              value={newItem.description}
+              onChange={(e) =>
+                onNewItemChange({ ...newItem, description: e.target.value })
+              }
+              placeholder="Gift langsung in-game"
+              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#334155]">
+              Metode Pengiriman
+            </label>
+            <select
+              value={newItem.deliveryMethod}
+              onChange={(e) =>
+                onNewItemChange({
+                  ...newItem,
+                  deliveryMethod: e.target.value as GameItem['deliveryMethod'],
+                })
+              }
+              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+            >
+              <option value="gift_ingame">Gift In-Game</option>
+              <option value="trade">Via Trade</option>
+              <option value="private_server">Private Server</option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-xs font-semibold text-[#334155]">
+                Nilai Robux
+              </label>
+              <input
+                type="number"
+                value={newItem.robuxValue}
+                onChange={(e) =>
+                  onNewItemChange({ ...newItem, robuxValue: e.target.value })
+                }
+                className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#334155]">
+                Harga (IDR)
+              </label>
+              <input
+                type="number"
+                value={newItem.price}
+                onChange={(e) =>
+                  onNewItemChange({ ...newItem, price: e.target.value })
+                }
+                className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            disabled={saving || uploadingTarget !== null}
+            onClick={onAddGameItem}
+            className="blx-sheen-btn flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Tambahkan ke Katalog</span>
+          </motion.button>
+        </div>
+      </div>
+
+      {/* Active Catalog List */}
+      <div className="lg:col-span-8 rounded-2xl blx-luxury-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF2F7] pb-3.5">
+          <div>
+            <h3 className="font-display text-base font-bold text-[#0F172A]">
+              Katalog Item Aktif ({itemsState.length})
+            </h3>
+            <p className="text-xs text-[#526075]">
+              Unggah gambar banner item, atur harga IDR, kontrol stok, lalu klik
+              Simpan Katalog.
+            </p>
+          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            disabled={saving || uploadingTarget !== null}
+            onClick={onSaveCatalog}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Simpan Katalog</span>
+          </motion.button>
+        </div>
+
+        <div className="mt-3.5 space-y-2.5">
+          {itemsState.map((item, idx) => {
+            const isUploadingThis = uploadingTarget === item.id;
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col gap-3 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* 16:10 Thumbnail Preview */}
+                  <div className="relative h-14 w-22 shrink-0 overflow-hidden rounded-lg border border-[#DCE4F0] bg-gradient-to-br from-[#0D1E4A] via-[#0033B8] to-[#0057E7]">
+                    {item.imageUrl ? (
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.name}
+                        fill
+                        sizes="88px"
+                        className="object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-white/90">
+                        <Gamepad2 className="h-5 w-5" />
+                      </div>
+                    )}
+                    {isUploadingThis && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-[#0F172A]/60">
+                        <Loader2 className="h-4 w-4 animate-spin text-white" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#003EE0] truncate">
+                      {item.game} · {formatRobux(item.robuxValue)} R$
+                    </p>
+                    <p className="font-display text-sm font-bold text-[#0F172A] truncate">
+                      {item.name}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <label className="inline-flex h-7 items-center gap-1 rounded-md border border-[#BFDBFE] bg-white px-2 text-xs font-semibold text-[#003EE0] hover:bg-[#EFF6FF] cursor-pointer">
+                        <Upload className="h-3 w-3" />
+                        <span>
+                          {item.imageUrl ? 'Ganti Gambar' : 'Upload Gambar'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          disabled={uploadingTarget !== null}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file) {
+                              void onUploadImage(file, item.id);
+                            }
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                      {item.imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onItemsChange(
+                              itemsState.map((x, i) =>
+                                i === idx ? { ...x, imageUrl: null } : x
+                              )
+                            )
+                          }
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-[#DCE4F0] bg-white px-2 text-xs font-medium text-[#526075] hover:border-[#FECACA] hover:text-[#DC2626] cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                          <span>Hapus Foto</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    type="number"
+                    aria-label={`Harga ${item.name}`}
+                    value={item.price}
+                    onChange={(e) =>
+                      onItemsChange(
+                        itemsState.map((x, i) =>
+                          i === idx
+                            ? { ...x, price: Number(e.target.value) }
+                            : x
+                        )
+                      )
+                    }
+                    className="h-10 w-28 rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-right font-mono text-xs text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onItemsChange(
+                        itemsState.map((x, i) =>
+                          i === idx ? { ...x, inStock: !x.inStock } : x
+                        )
+                      )
+                    }
+                    className={`h-10 rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                      item.inStock
+                        ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
+                        : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+                    }`}
+                  >
+                    {item.inStock ? 'Stok Ada' : 'Habis'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Hapus ${item.name}`}
+                    onClick={() =>
+                      onItemsChange(itemsState.filter((_, i) => i !== idx))
+                    }
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
