@@ -185,11 +185,6 @@ const worker = new Worker<RobuxTransferJob>(
   {
     connection,
     concurrency: 3,          // proses max 3 order bersamaan
-    attempts: MAX_ATTEMPTS,
-    backoff: {
-      type: 'exponential',
-      delay: 15_000,         // retry pertama 15 detik, berikutnya 30, 60...
-    },
   }
 );
 
