@@ -12,6 +12,7 @@ import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/600.css';
 import './globals.css';
 import IOSExperienceProvider from '@/components/IOSExperienceProvider';
+import AnnouncementPopup from '@/components/AnnouncementPopup';
 
 export const metadata: Metadata = {
   title: 'BloxFi (bloxfi.id) | Top Up Robux & Item Roblox Otomatis',
@@ -50,6 +51,7 @@ export default function RootLayout({
         className="font-sans antialiased bg-[#F4F7FB] text-[#0F172A] selection:bg-[#0047FF]/12 selection:text-[#0036CC] overflow-x-hidden"
       >
         <IOSExperienceProvider />
+        <AnnouncementPopup />
         {children}
       </body>
     </html>
