@@ -43,6 +43,8 @@ export async function PATCH(req: NextRequest) {
       storeInfo?: {
         announcement?: string;
         whatsappUrl?: string;
+        whatsappAdminLogin?: string;
+        whatsappAdminGamepass?: string;
         operatingHours?: string;
         serviceAvailability?: Record<ServiceType, boolean>;
       };
@@ -95,6 +97,28 @@ export async function PATCH(req: NextRequest) {
         } else {
           return NextResponse.json(
             { error: 'URL WhatsApp harus diawali https:// atau http:// yang valid.' },
+            { status: 400 }
+          );
+        }
+      }
+      if (typeof body.storeInfo.whatsappAdminLogin === 'string') {
+        const cleaned = body.storeInfo.whatsappAdminLogin.trim();
+        if (cleaned === '' || isValidHttpUrl(cleaned)) {
+          s.whatsappAdminLogin = cleaned;
+        } else {
+          return NextResponse.json(
+            { error: 'URL WA Admin Login harus diawali https:// atau http:// yang valid.' },
+            { status: 400 }
+          );
+        }
+      }
+      if (typeof body.storeInfo.whatsappAdminGamepass === 'string') {
+        const cleaned = body.storeInfo.whatsappAdminGamepass.trim();
+        if (cleaned === '' || isValidHttpUrl(cleaned)) {
+          s.whatsappAdminGamepass = cleaned;
+        } else {
+          return NextResponse.json(
+            { error: 'URL WA Admin Gamepass harus diawali https:// atau http:// yang valid.' },
             { status: 400 }
           );
         }

@@ -651,6 +651,8 @@ interface AdminGatewaysPanelProps {
   tripayMerchantCode: string;
   storeAnnouncement: string;
   storeWhatsapp: string;
+  storeWhatsappAdminLogin: string;
+  storeWhatsappAdminGamepass: string;
   storeHours: string;
   serviceAvail: Record<ServiceType, boolean>;
   channelsState: PaymentChannel[];
@@ -670,6 +672,8 @@ interface AdminGatewaysPanelProps {
   onTripayMerchantCodeChange: (v: string) => void;
   onStoreAnnouncementChange: (v: string) => void;
   onStoreWhatsappChange: (v: string) => void;
+  onStoreWhatsappAdminLoginChange: (v: string) => void;
+  onStoreWhatsappAdminGamepassChange: (v: string) => void;
   onStoreHoursChange: (v: string) => void;
   onServiceAvailChange: (v: Record<ServiceType, boolean>) => void;
   onChannelsChange: (v: PaymentChannel[]) => void;
@@ -699,6 +703,8 @@ export function AdminGatewaysPanel({
   tripayMerchantCode,
   storeAnnouncement,
   storeWhatsapp,
+  storeWhatsappAdminLogin,
+  storeWhatsappAdminGamepass,
   storeHours,
   serviceAvail,
   channelsState,
@@ -716,6 +722,8 @@ export function AdminGatewaysPanel({
   onTripayMerchantCodeChange,
   onStoreAnnouncementChange,
   onStoreWhatsappChange,
+  onStoreWhatsappAdminLoginChange,
+  onStoreWhatsappAdminGamepassChange,
   onStoreHoursChange,
   onServiceAvailChange,
   onChannelsChange,
@@ -1101,6 +1109,30 @@ export function AdminGatewaysPanel({
               value={storeWhatsapp}
               onChange={(e) => onStoreWhatsappChange(e.target.value)}
               className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 text-sm text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#334155]">
+              WA Admin Robux Login
+            </label>
+            <input
+              type="url"
+              value={storeWhatsappAdminLogin}
+              onChange={(e) => onStoreWhatsappAdminLoginChange(e.target.value)}
+              placeholder="https://wa.me/628..."
+              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 text-sm text-[#0F172A] focus:border-[#25D366] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#334155]">
+              WA Admin Gift Gamepass
+            </label>
+            <input
+              type="url"
+              value={storeWhatsappAdminGamepass}
+              onChange={(e) => onStoreWhatsappAdminGamepassChange(e.target.value)}
+              placeholder="https://wa.me/628..."
+              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 text-sm text-[#0F172A] focus:border-[#A855F7] focus:bg-white focus:outline-none"
             />
           </div>
           <div>

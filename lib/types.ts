@@ -100,6 +100,8 @@ export interface StoreSettings {
   domain: string;
   announcement: string;
   whatsappUrl: string;
+  whatsappAdminLogin: string;
+  whatsappAdminGamepass: string;
   operatingHours: string;
   serviceAvailability: Record<ServiceType, boolean>;
   usernameRates: UsernameBaseRates;
@@ -217,6 +219,8 @@ export interface PublicStorefrontData {
   domain: string;
   announcement: string;
   whatsappUrl: string;
+  whatsappAdminLogin: string;
+  whatsappAdminGamepass: string;
   operatingHours: string;
   serviceAvailability: Record<ServiceType, boolean>;
   usernameRates: UsernameBaseRates;

@@ -1,5 +1,17 @@
 import fs from 'fs';
 import path from 'path';
+
+// ─── Write lock sederhana untuk mencegah race condition ───────────────────────
+// Karena Next.js App Router berjalan single-process, Mutex berbasis Promise
+// cukup untuk menghindari dua request menulis bersamaan.
+let _writeLock: Promise<void> = Promise.resolve();
+
+function withWriteLock(fn: () => void): void {
+  _writeLock = _writeLock.then(() => {
+    fn();
+  });
+}
+// ──────────────────────────────────────────────────────────────────────────────
 import {
   DEFAULT_GAMEPASS_PACKAGES,
   DEFAULT_GAMEPASS_RATE_PER_100,
@@ -45,6 +57,8 @@ function createDefaultDatabase(): PersistedDatabase {
       announcement:
         'Pengiriman Robux Via Username otomatis dari akun Roblox Premium 24/7 setelah pembayaran terkonfirmasi.',
       whatsappUrl: 'https://wa.me/6281200000000',
+      whatsappAdminLogin: 'https://wa.me/6285157736502',
+      whatsappAdminGamepass: 'https://wa.me/6281239327759',
       operatingHours: 'Otomatis 24 Jam (CS 08.00 - 23.00 WIB)',
       serviceAvailability: {
         robux_username: true,
@@ -163,18 +177,51 @@ export function readDatabase(): PersistedDatabase {
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
     };
-  } catch {
-    const fallback = createDefaultDatabase();
-    writeDatabase(fallback);
-    return fallback;
+  } catch (err) {
+    // Jangan hapus data secara diam-diam — log error dan lempar exception
+    // agar operator tahu ada masalah. Silent data loss lebih berbahaya
+    // daripada server error yang terlihat.
+    console.error('[BloxFi] CRITICAL: readDatabase failed, database may be corrupted.', err);
+    throw new Error(
+      'Database corrupted or unreadable. Check server logs immediately.'
+    );
   }
 }
 
 export function writeDatabase(db: PersistedDatabase): void {
-  const filePath = getSafeDataFilePath();
-  const tempPath = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tempPath, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tempPath, filePath);
+  withWriteLock(() => {
+    const filePath = getSafeDataFilePath();
+    const tempPath = `${filePath}.${process.pid}.tmp`;
+
+    // Tulis ke temp file dulu (atomic write)
+    fs.writeFileSync(tempPath, JSON.stringify(db, null, 2), 'utf8');
+    fs.renameSync(tempPath, filePath);
+
+    // Backup otomatis — simpan 1 backup rolling per hari
+    try {
+      const baseDir = path.dirname(filePath);
+      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+      const backupPath = path.join(baseDir, `bloxfii-store.backup-${today}.json`);
+      // Hanya tulis backup sekali per hari (jika sudah ada hari ini, skip)
+      if (!fs.existsSync(backupPath)) {
+        fs.copyFileSync(filePath, backupPath);
+        // Hapus backup lebih dari 7 hari
+        const files = fs.readdirSync(baseDir);
+        const backupFiles = files
+          .filter((f) => f.startsWith('bloxfii-store.backup-') && f.endsWith('.json'))
+          .sort();
+        if (backupFiles.length > 7) {
+          const toDelete = backupFiles.slice(0, backupFiles.length - 7);
+          for (const f of toDelete) {
+            fs.unlinkSync(path.join(baseDir, f));
+          }
+        }
+      }
+    } catch (backupErr) {
+      // Backup gagal tidak boleh menghentikan operasi utama
+      console.warn('[BloxFi] Backup failed (non-critical):', backupErr);
+    }
+  });
 }
 
 function maskUsername(username: string): string {
@@ -249,6 +296,8 @@ export function getPublicStorefrontData(): PublicStorefrontData {
     domain: s.domain,
     announcement: s.announcement,
     whatsappUrl: s.whatsappUrl,
+    whatsappAdminLogin: s.whatsappAdminLogin || 'https://wa.me/6285157736502',
+    whatsappAdminGamepass: s.whatsappAdminGamepass || 'https://wa.me/6281239327759',
     operatingHours: s.operatingHours,
     serviceAvailability: s.serviceAvailability,
     usernameRates: s.usernameRates,

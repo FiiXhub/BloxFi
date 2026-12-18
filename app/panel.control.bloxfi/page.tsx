@@ -158,6 +158,8 @@ export default function HiddenAdminPage() {
 
   const [storeAnnouncement, setStoreAnnouncement] = useState('');
   const [storeWhatsapp, setStoreWhatsapp] = useState('');
+  const [storeWhatsappAdminLogin, setStoreWhatsappAdminLogin] = useState('');
+  const [storeWhatsappAdminGamepass, setStoreWhatsappAdminGamepass] = useState('');
   const [storeHours, setStoreHours] = useState('');
   const [serviceAvail, setServiceAvail] = useState<
     Record<ServiceType, boolean>
@@ -231,6 +233,8 @@ export default function HiddenAdminPage() {
       setChannelsState(json.settings.paymentChannels);
       setStoreAnnouncement(json.settings.announcement);
       setStoreWhatsapp(json.settings.whatsappUrl);
+      setStoreWhatsappAdminLogin(json.settings.whatsappAdminLogin || 'https://wa.me/6285157736502');
+      setStoreWhatsappAdminGamepass(json.settings.whatsappAdminGamepass || 'https://wa.me/6281239327759');
       setStoreHours(json.settings.operatingHours);
       setServiceAvail(json.settings.serviceAvailability);
     } catch {
@@ -1189,6 +1193,8 @@ export default function HiddenAdminPage() {
                     tripayMerchantCode={tripayMerchantCode}
                     storeAnnouncement={storeAnnouncement}
                     storeWhatsapp={storeWhatsapp}
+                    storeWhatsappAdminLogin={storeWhatsappAdminLogin}
+                    storeWhatsappAdminGamepass={storeWhatsappAdminGamepass}
                     storeHours={storeHours}
                     serviceAvail={serviceAvail}
                     channelsState={channelsState}
@@ -1206,6 +1212,8 @@ export default function HiddenAdminPage() {
                     onTripayMerchantCodeChange={setTripayMerchantCode}
                     onStoreAnnouncementChange={setStoreAnnouncement}
                     onStoreWhatsappChange={setStoreWhatsapp}
+                    onStoreWhatsappAdminLoginChange={setStoreWhatsappAdminLogin}
+                    onStoreWhatsappAdminGamepassChange={setStoreWhatsappAdminGamepass}
                     onStoreHoursChange={setStoreHours}
                     onServiceAvailChange={setServiceAvail}
                     onChannelsChange={setChannelsState}
@@ -1250,6 +1258,8 @@ export default function HiddenAdminPage() {
                           storeInfo: {
                             announcement: storeAnnouncement,
                             whatsappUrl: storeWhatsapp,
+                            whatsappAdminLogin: storeWhatsappAdminLogin,
+                            whatsappAdminGamepass: storeWhatsappAdminGamepass,
                             operatingHours: storeHours,
                             serviceAvailability: serviceAvail,
                           },

@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getTripayCredentials, verifyTripaySignature } from '@/lib/payments';
 import { executeAutoRobuxDispatch } from '@/lib/roblox-fulfillment';
@@ -79,16 +78,36 @@ export async function POST(req: NextRequest) {
         message: 'Webhook Tripay menerima status PAID. Memulai pengiriman otomatis.',
       });
 
-      if (db.settings.robloxAccount.autoDispatchOnPaid) {
-        const dispatch = await executeAutoRobuxDispatch(order, db.settings);
-        order.status = dispatch.nextStatus;
-        order.dispatchLogs.push(dispatch.log);
-        if (dispatch.delivered) {
-          order.completedAt = new Date().toISOString();
-        }
-        order.updatedAt = new Date().toISOString();
-      }
+      // Simpan status paid dulu — balas Tripay dengan 200 OK segera
       writeDatabase(db);
+
+      // Jalankan dispatch secara async (tidak blocking response)
+      // Ini mencegah Tripay retry karena timeout dispatch ke Roblox API
+      if (db.settings.robloxAccount.autoDispatchOnPaid) {
+        setImmediate(async () => {
+          try {
+            const freshDb = readDatabase();
+            const freshOrder = freshDb.orders.find(
+              (o) => o.invoiceCode === payload.merchant_ref
+            );
+            if (!freshOrder || freshOrder.status !== 'paid') return;
+
+            const dispatch = await executeAutoRobuxDispatch(freshOrder, freshDb.settings);
+            freshOrder.status = dispatch.nextStatus;
+            freshOrder.dispatchLogs.push(dispatch.log);
+            if (dispatch.delivered) {
+              freshOrder.completedAt = new Date().toISOString();
+            }
+            freshOrder.updatedAt = new Date().toISOString();
+            writeDatabase(freshDb);
+          } catch (dispatchErr) {
+            console.error('[BloxFi] Async dispatch (Tripay) failed:', dispatchErr);
+          }
+        });
+      }
+
+      return NextResponse.json({ success: true });
+
     } else if (
       order.status === 'pending_payment' &&
       (payload.status === 'EXPIRED' || payload.status === 'FAILED')

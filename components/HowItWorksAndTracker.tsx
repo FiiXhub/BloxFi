@@ -364,9 +364,13 @@ export function GuidePageView({
 export function OrderTrackerView({
   onBackHome,
   whatsappUrl,
+  whatsappAdminLogin,
+  whatsappAdminGamepass,
 }: {
   onBackHome: () => void;
   whatsappUrl?: string;
+  whatsappAdminLogin?: string;
+  whatsappAdminGamepass?: string;
 }) {
   const [invoiceQuery, setInvoiceQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -625,7 +629,7 @@ export function OrderTrackerView({
               <motion.a
                 whileTap={{ scale: 0.97 }}
                 transition={IOS_SPRING}
-                href="https://wa.me/6285157736502"
+                href={whatsappAdminLogin || whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#25D366] hover:text-[#25D366]"
@@ -636,7 +640,7 @@ export function OrderTrackerView({
               <motion.a
                 whileTap={{ scale: 0.97 }}
                 transition={IOS_SPRING}
-                href="https://wa.me/6281239327759"
+                href={whatsappAdminGamepass || whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#A855F7] hover:text-[#A855F7]"

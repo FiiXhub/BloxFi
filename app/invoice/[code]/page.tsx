@@ -122,9 +122,12 @@ export default function InvoicePage() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
 
-  const loadOrder = useCallback(async () => {
+  // Ref untuk silent background poll (tidak trigger loading spinner)
+  const isMounted = useCallback(() => true, []);
+
+  const loadOrder = useCallback(async (silent = false) => {
     if (!code) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/orders/${encodeURIComponent(code)}`);
@@ -142,52 +145,36 @@ export default function InvoicePage() {
         setReview(json.review || null);
       }
     } catch {
-      setError('Gagal memuat data invoice.');
+      if (!silent) setError('Gagal memuat data invoice.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [code]);
 
+  // Load pertama kali
   useEffect(() => {
     if (!code) return;
-    let active = true;
-    fetch(`/api/orders/${encodeURIComponent(code)}`)
-      .then((res) =>
-        res.json().then(
-          (json: {
-            order?: PublicOrder;
-            review?: PublicReview | null;
-            error?: string;
-          }) => ({
-            ok: res.ok,
-            json,
-          })
-        )
-      )
-      .then(({ ok, json }) => {
-        if (!active) return;
-        if (!ok || !json.order) {
-          setError(json.error || 'Invoice tidak ditemukan.');
-          setOrder(null);
-          setReview(null);
-        } else {
-          setOrder(json.order);
-          setReview(json.review || null);
-          setError(null);
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setError('Gagal memuat data invoice.');
-      })
-      .finally(() => {
-        if (!active) return;
-        setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [code]);
+    void loadOrder(false);
+  }, [code, loadOrder]);
+
+  // Auto-polling: aktif hanya saat status belum final (pending_payment, paid, processing)
+  useEffect(() => {
+    const FINAL_STATUSES: OrderStatus[] = ['completed', 'failed', 'cancelled'];
+    if (!order || FINAL_STATUSES.includes(order.status)) return;
+
+    // Interval berbeda berdasarkan status:
+    // pending_payment → 15 detik (tunggu user bayar)
+    // paid / processing → 6 detik (dispatch sedang berjalan)
+    const intervalMs = order.status === 'pending_payment' ? 15_000 : 6_000;
+
+    const timer = setInterval(() => {
+      void loadOrder(true); // silent: tidak tampilkan loading spinner
+    }, intervalMs);
+
+    return () => clearInterval(timer);
+  }, [order?.status, loadOrder]);
+
+  void isMounted; // suppress unused warning
 
   async function handleCopyValue(field: string, value: string) {
     try {
@@ -295,7 +282,7 @@ export default function InvoicePage() {
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
-            onClick={loadOrder}
+            onClick={() => void loadOrder(false)}
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#DCE4F0] bg-white px-3.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />

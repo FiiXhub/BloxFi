@@ -159,6 +159,8 @@ export default function StorefrontClient({
                 <OrderTrackerView
                   onBackHome={() => handleNavigate('beranda')}
                   whatsappUrl={initialData.whatsappUrl}
+                  whatsappAdminLogin={initialData.whatsappAdminLogin}
+                  whatsappAdminGamepass={initialData.whatsappAdminGamepass}
                 />
               </motion.div>
             )}
