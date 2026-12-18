@@ -1,5 +1,5 @@
 /**
- * PATCH /api/admin/stock-accounts/[id]  — Update status akun (ACTIVE/PAUSED/NEED_RELOGIN)
+ * PATCH /api/admin/stock-accounts/[id]  — Update status akun
  * DELETE /api/admin/stock-accounts/[id] — Hapus akun pengirim
  */
 import { NextRequest, NextResponse } from 'next/server';
@@ -9,16 +9,16 @@ import type { AccountStatus } from '@/lib/robux/db';
 
 export const dynamic = 'force-dynamic';
 
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+type RouteContext = { params: Promise<{ id: string }> };
+
+export async function PATCH(req: NextRequest, ctx: RouteContext) {
   const token = extractBearerToken(req);
   if (!verifyAdminToken(token)) {
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
   }
 
-  const id = parseInt(params.id);
+  const { id: rawId } = await ctx.params;
+  const id = parseInt(rawId);
   if (isNaN(id)) {
     return NextResponse.json({ error: 'ID tidak valid.' }, { status: 400 });
   }
@@ -60,16 +60,14 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function DELETE(req: NextRequest, ctx: RouteContext) {
   const token = extractBearerToken(req);
   if (!verifyAdminToken(token)) {
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
   }
 
-  const id = parseInt(params.id);
+  const { id: rawId } = await ctx.params;
+  const id = parseInt(rawId);
   if (isNaN(id)) {
     return NextResponse.json({ error: 'ID tidak valid.' }, { status: 400 });
   }
