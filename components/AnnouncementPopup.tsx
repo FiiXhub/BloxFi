@@ -53,10 +53,10 @@ export default function AnnouncementPopup() {
               </svg>
             </button>
 
-            {/* Banner image — menggunakan img biasa agar tidak ada masalah optimasi */}
+            {/* Banner image — pakai versi kecil (93KB) untuk loading cepat */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/popup-banner.png"
+              src="/popup-banner-sm.jpg"
               alt="Join Saluran WhatsApp Bloxfi.id"
               className="w-full h-auto block"
               style={{ maxHeight: '80vh', objectFit: 'cover', objectPosition: 'top' }}
