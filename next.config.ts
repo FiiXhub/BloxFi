@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
     if (isServer) {
       config.externals = [
         ...(Array.isArray(config.externals) ? config.externals : []),
+        'bullmq',
+        'ioredis',
         'socks-proxy-agent',
         'pg-native',
       ];
