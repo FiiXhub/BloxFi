@@ -38,6 +38,8 @@ export async function executeRobuxTransfer(
     proxyUrl: string | null;
     userId: number | null;
     username: string;
+    dailySent: number;
+    monthlySent: number;
   },
   order: {
     id: number;
@@ -51,6 +53,23 @@ export async function executeRobuxTransfer(
 ): Promise<{ success: boolean; reason?: string }> {
 
   const mode = process.env.ROBUX_TRANSFER_MODE ?? 'dry_run';
+  const autoSendEnabled = process.env.AUTO_SEND_ENABLED === 'true';
+
+  // ── Guard: mode belum aktif ──────────────────────────────────────────────
+  if (!autoSendEnabled) {
+    console.log(`[Worker] PENDING_MANUAL_REVIEW — AUTO_SEND_ENABLED=false. Invoice: ${order.invoiceCode}`);
+    throw new Error('PENDING_MANUAL_REVIEW');
+  }
+
+  // ── Guard: cek limit harian dan bulanan ──────────────────────────────────
+  if (account.dailySent + order.amountRobux > 5000) {
+    console.warn(`[Worker] LIMIT_DAILY — @${account.username} daily: ${account.dailySent}R$`);
+    throw new Error('LIMIT_DAILY');
+  }
+  if (account.monthlySent + order.amountRobux > 10000) {
+    console.warn(`[Worker] LIMIT_MONTHLY — @${account.username} monthly: ${account.monthlySent}R$`);
+    throw new Error('LIMIT_MONTHLY');
+  }
 
   // ── DRY-RUN MODE ────────────────────────────────────────────────────────────
   if (mode === 'dry_run') {
