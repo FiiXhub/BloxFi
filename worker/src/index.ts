@@ -9,23 +9,26 @@ import {
   markOrderProcessing,
   markOrderCompleted,
   markOrderFailed,
+  markOrderPendingReview,
   requeueOrder,
   setAccountCooldown,
-  deductBalance,
+  deductAndUpdateLimits,
   setAccountStatus,
+  setAccountChallenged,
+  checkIdempotency,
 } from './db';
 import { decryptCookie } from './crypto';
 import { fetchCsrfToken, executeRobuxTransfer } from './roblox-client';
 
 // ─── Konfigurasi ──────────────────────────────────────────────────────────────
 
-const REDIS_URL = process.env.ROBUX_REDIS_URL || 'redis://bloxfi-redis:6379';
-const QUEUE_NAME = 'robux-transfer';
-const MAX_ATTEMPTS = 3;
-const COOLDOWN_AFTER_SUCCESS_SECONDS = 30;    // jeda 30 detik antar pengiriman per akun
-const COOLDOWN_AFTER_RATE_LIMIT_SECONDS = 300; // jeda 5 menit jika rate limit
-const COOLDOWN_AFTER_CHALLENGE_SECONDS = 600;  // jeda 10 menit jika captcha challenge
-const ALERT_WEBHOOK_URL = process.env.ALERT_WEBHOOK_URL || '';
+const REDIS_URL                      = process.env.ROBUX_REDIS_URL || 'redis://bloxfi-redis:6379';
+const QUEUE_NAME                     = 'robux-transfer';
+const MAX_ATTEMPTS                   = 3;
+const COOLDOWN_AFTER_SUCCESS_SECONDS = 30;
+const COOLDOWN_AFTER_RATE_LIMIT_SECONDS  = 300;  // 5 menit
+const COOLDOWN_AFTER_CHALLENGE_SECONDS   = 600;  // 10 menit
+const ALERT_WEBHOOK_URL              = process.env.ALERT_WEBHOOK_URL || '';
 
 // ─── Queue & Connection ───────────────────────────────────────────────────────
 
@@ -46,9 +49,7 @@ async function sendAlert(message: string): Promise<void> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: `🚨 BloxFi Worker: ${message}` }),
     });
-  } catch {
-    // Alert gagal tidak critical
-  }
+  } catch { /* alert tidak critical */ }
 }
 
 // ─── Job payload type ─────────────────────────────────────────────────────────
@@ -65,91 +66,97 @@ export interface RobuxTransferJob {
 // ─── Worker processor ─────────────────────────────────────────────────────────
 
 async function processRobuxTransfer(job: Job<RobuxTransferJob>): Promise<void> {
-  const { orderId, invoiceCode, targetUserId, targetUsername, amountRobux, accountType } =
-    job.data;
+  const { orderId, invoiceCode, targetUserId, targetUsername, amountRobux, accountType } = job.data;
 
   console.log(
-    `[Worker] Memproses job #${job.id} — ` +
-    `Invoice ${invoiceCode}: ${amountRobux}R$ → @${targetUsername}`
+    `[Worker] Job #${job.id} — Invoice ${invoiceCode}: ${amountRobux}R$ → @${targetUsername}`
   );
 
-  // 1. Pilih akun pengirim terbaik (LRU, balance cukup, tidak cooldown)
+  // ── 1. Idempotency check: cegah double-send ──────────────────────────────
+  const alreadyProcessed = await checkIdempotency(invoiceCode);
+  if (alreadyProcessed) {
+    console.log(`[Worker] Invoice ${invoiceCode} sudah diproses sebelumnya, skip.`);
+    return;
+  }
+
+  // ── 2. Pilih akun pengirim terbaik (LRU + limit check atomik) ────────────
   const account = await pickBestAccount(amountRobux);
 
   if (!account) {
-    // Tidak ada akun tersedia saat ini — requeue dan coba lagi nanti
-    console.warn(`[Worker] Tidak ada akun aktif untuk ${amountRobux}R$. Requeue...`);
+    console.warn(`[Worker] Tidak ada akun aktif yang tersedia untuk ${amountRobux}R$.`);
     await requeueOrder(orderId, 'Tidak ada akun pengirim aktif yang tersedia.');
     throw new Error('NO_ACCOUNT_AVAILABLE');
   }
 
-  // 2. Tandai order sedang diproses
+  // ── 3. Tandai order sedang diproses ──────────────────────────────────────
   await markOrderProcessing(orderId, account.id);
 
-  // 3. Dekripsi cookie akun pengirim
+  // ── 4. Dekripsi cookie — TIDAK PERNAH di-log ────────────────────────────
   let cookie: string;
   try {
     cookie = decryptCookie(account.encrypted_cookie);
   } catch {
-    await setAccountStatus(account.id, 'NEED_RELOGIN');
+    await setAccountStatus(account.id, 'NEED_RELOGIN', 'Gagal dekripsi cookie');
     await requeueOrder(orderId, 'Gagal dekripsi cookie akun pengirim.');
     throw new Error('DECRYPT_FAILED');
   }
 
-  // 4. Ambil X-CSRF-TOKEN
+  // ── 5. Ambil X-CSRF-TOKEN ────────────────────────────────────────────────
   let csrfToken: string;
   try {
     csrfToken = await fetchCsrfToken(cookie, account.proxy_url);
   } catch {
-    await setAccountStatus(account.id, 'NEED_RELOGIN');
+    await setAccountStatus(account.id, 'NEED_RELOGIN', 'Gagal ambil CSRF token');
     await sendAlert(`Akun @${account.username} gagal ambil CSRF token — kemungkinan cookie mati.`);
-    await requeueOrder(orderId, 'Gagal ambil CSRF token dari Roblox.');
+    await requeueOrder(orderId, 'Gagal ambil CSRF token.');
     throw new Error('CSRF_FAILED');
   }
 
-  // 5. Eksekusi pengiriman dengan circuit breaker
+  // ── 6. Eksekusi transfer dengan circuit breaker ──────────────────────────
   try {
     const result = await executeRobuxTransfer(
       {
-        id: account.id,
+        id:           account.id,
         cookie,
-        proxyUrl: account.proxy_url,
-        userId: account.user_id,
-        username: account.username,
+        proxyUrl:     account.proxy_url,
+        userId:       account.user_id,
+        username:     account.username,
+        dailySent:    account.daily_sent,
+        monthlySent:  account.monthly_sent,
       },
-      {
-        id: orderId,
-        invoiceCode,
-        targetUserId,
-        targetUsername,
-        amountRobux,
-        accountType,
-      },
+      { id: orderId, invoiceCode, targetUserId, targetUsername, amountRobux, accountType },
       csrfToken
     );
 
     if (!result.success) {
-      // Gagal non-fatal — tandai failed
       await markOrderFailed(orderId, result.reason ?? 'Pengiriman gagal.');
       return;
     }
 
-    // 6. Sukses — update balance, cooldown, dan status order
-    await deductBalance(account.id, amountRobux);
+    // ── Sukses: deduct balance + update limit atomik + cooldown ─────────────
+    await deductAndUpdateLimits(account.id, amountRobux, orderId);
     await setAccountCooldown(account.id, COOLDOWN_AFTER_SUCCESS_SECONDS);
     await markOrderCompleted(orderId);
 
     console.log(
-      `[Worker] ✅ Sukses: ${amountRobux}R$ → @${targetUsername} ` +
-      `(via @${account.username}, invoice: ${invoiceCode})`
+      `[Worker] ✅ SUKSES — ${amountRobux}R$ → @${targetUsername} ` +
+      `via @${account.username} (invoice: ${invoiceCode})`
     );
 
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
 
     // ── Circuit breaker ──────────────────────────────────────────────────
+    if (msg === 'PENDING_MANUAL_REVIEW') {
+      await markOrderPendingReview(orderId,
+        'AUTO_SEND_ENABLED=false atau endpoint belum dikonfigurasi. Order menunggu review manual.'
+      );
+      console.log(`[Worker] 📋 PENDING_MANUAL_REVIEW — Invoice ${invoiceCode}`);
+      return; // Tidak throw — tidak dihitung sebagai failed job
+    }
+
     if (msg === 'COOKIE_INVALID') {
-      await setAccountStatus(account.id, 'NEED_RELOGIN');
+      await setAccountStatus(account.id, 'NEED_RELOGIN', 'Cookie tidak valid');
       await sendAlert(`Akun @${account.username} cookie mati — perlu re-login.`);
       await requeueOrder(orderId, `Cookie akun @${account.username} tidak valid.`);
       throw new Error('COOKIE_INVALID');
@@ -163,11 +170,24 @@ async function processRobuxTransfer(job: Job<RobuxTransferJob>): Promise<void> {
     }
 
     if (msg === 'CHALLENGE') {
-      await setAccountStatus(account.id, 'PAUSED');
+      await setAccountChallenged(account.id,
+        `Challenge/captcha terdeteksi saat transfer ke @${targetUsername}`
+      );
       await setAccountCooldown(account.id, COOLDOWN_AFTER_CHALLENGE_SECONDS);
-      await sendAlert(`Akun @${account.username} dapat captcha challenge — PAUSED 10 menit.`);
-      await requeueOrder(orderId, `Challenge/captcha pada akun @${account.username}.`);
+      await sendAlert(
+        `Akun @${account.username} dapat challenge — PAUSED 10 menit. ` +
+        `Invoice: ${invoiceCode}`
+      );
+      await requeueOrder(orderId, `Challenge pada akun @${account.username}.`);
       throw new Error('CHALLENGE');
+    }
+
+    if (msg === 'LIMIT_DAILY' || msg === 'LIMIT_MONTHLY') {
+      // Skip akun ini, requeue untuk dicoba akun lain
+      await requeueOrder(orderId,
+        `${msg} tercapai pada akun @${account.username}.`
+      );
+      throw new Error(msg);
     }
 
     // Error tidak dikenal
@@ -184,7 +204,7 @@ const worker = new Worker<RobuxTransferJob>(
   processRobuxTransfer,
   {
     connection,
-    concurrency: 3,          // proses max 3 order bersamaan
+    concurrency: 3,
   }
 );
 
@@ -193,25 +213,28 @@ worker.on('completed', (job) => {
 });
 
 worker.on('failed', (job, err) => {
-  console.error(`[Worker] Job #${job?.id} gagal: ${err.message}`);
+  // PENDING_MANUAL_REVIEW tidak dianggap gagal
+  if (err.message !== 'PENDING_MANUAL_REVIEW') {
+    console.error(`[Worker] Job #${job?.id} gagal: ${err.message}`);
+  }
 });
 
 worker.on('error', (err) => {
   console.error('[Worker] Worker error:', err.message);
 });
 
-console.log(`[Worker] 🚀 BloxFi Robux Worker aktif — Redis: ${REDIS_URL}`);
+console.log(`[Worker] 🚀 BloxFi Robux Worker aktif`);
 console.log(`[Worker] Queue: ${QUEUE_NAME} | Concurrency: 3`);
+console.log(`[Worker] AUTO_SEND_ENABLED: ${process.env.AUTO_SEND_ENABLED ?? 'false'}`);
 
 // Graceful shutdown
 process.on('SIGTERM', async () => {
-  console.log('[Worker] Menerima SIGTERM, shutdown...');
+  console.log('[Worker] SIGTERM — shutdown...');
   await worker.close();
   process.exit(0);
 });
-
 process.on('SIGINT', async () => {
-  console.log('[Worker] Menerima SIGINT, shutdown...');
+  console.log('[Worker] SIGINT — shutdown...');
   await worker.close();
   process.exit(0);
 });
