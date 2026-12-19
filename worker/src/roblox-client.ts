@@ -1,9 +1,17 @@
-import { HttpsProxyAgent } from 'https-proxy-agent';
-import { SocksProxyAgent } from 'socks-proxy-agent';
+/**
+ * BloxFi Worker — Roblox transfer adapter.
+ * Konfigurasi via environment variables — lihat penjelasan lengkap di lib/robux/roblox-client.ts
+ */
 
 function makeAgent(proxyUrl?: string | null) {
   if (!proxyUrl) return undefined;
-  if (proxyUrl.startsWith('socks')) return new SocksProxyAgent(proxyUrl);
+  if (proxyUrl.startsWith('socks')) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { SocksProxyAgent } = require('socks-proxy-agent') as { SocksProxyAgent: new (u: string) => unknown };
+    return new SocksProxyAgent(proxyUrl);
+  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { HttpsProxyAgent } = require('https-proxy-agent') as { HttpsProxyAgent: new (u: string) => unknown };
   return new HttpsProxyAgent(proxyUrl);
 }
 
@@ -23,18 +31,6 @@ export async function fetchCsrfToken(cookie: string, proxyUrl?: string | null): 
   return csrf;
 }
 
-/**
- * ============================================================
- * executeRobuxTransfer — STUB / PLACEHOLDER
- * ============================================================
- * Hubungkan logika pengiriman Robux Anda di sini.
- *
- * Error yang dikenali oleh circuit breaker:
- *   throw new Error('COOKIE_INVALID') → akun jadi NEED_RELOGIN
- *   throw new Error('RATE_LIMITED')   → akun jadi PAUSED (cooldown)
- *   throw new Error('CHALLENGE')      → akun jadi PAUSED (cooldown)
- * ============================================================
- */
 export async function executeRobuxTransfer(
   account: {
     id: number;
@@ -53,34 +49,71 @@ export async function executeRobuxTransfer(
   },
   csrfToken: string
 ): Promise<{ success: boolean; reason?: string }> {
-  // ── TODO: Hubungkan endpoint pengiriman Robux Anda di sini ──────────────
-  //
-  // const agent = makeAgent(account.proxyUrl);
-  // const res = await fetch('https://...endpoint...', {
-  //   method: 'POST',
-  //   headers: {
-  //     'Cookie': `.ROBLOSECURITY=${account.cookie}`,
-  //     'X-CSRF-TOKEN': csrfToken,
-  //     'Content-Type': 'application/json',
-  //   },
-  //   body: JSON.stringify({ ... }),
-  //   agent,
-  // });
-  //
-  // if (res.status === 401) throw new Error('COOKIE_INVALID');
-  // if (res.status === 429) throw new Error('RATE_LIMITED');
-  // if (res.status === 403) {
-  //   const body = await res.json();
-  //   if (body.errors?.[0]?.code === 2) throw new Error('CHALLENGE');
-  // }
-  // return { success: res.ok };
-  // ────────────────────────────────────────────────────────────────────────
 
-  console.log(
-    `[Worker STUB] Simulasi kirim ${order.amountRobux}R$ ` +
-    `dari @${account.username} ke @${order.targetUsername} ` +
-    `(invoice: ${order.invoiceCode})`
-  );
-  await new Promise((r) => setTimeout(r, 1500));
-  return { success: true };
+  const mode = process.env.ROBUX_TRANSFER_MODE ?? 'dry_run';
+
+  // ── DRY-RUN MODE ────────────────────────────────────────────────────────────
+  if (mode === 'dry_run') {
+    console.log(
+      `[Worker DRY-RUN] SIMULASI ${order.amountRobux}R$ ` +
+      `dari @${account.username} → @${order.targetUsername} ` +
+      `(invoice: ${order.invoiceCode})`
+    );
+    await new Promise((r) => setTimeout(r, 800));
+    return { success: true };
+  }
+
+  // ── LIVE MODE ────────────────────────────────────────────────────────────────
+  const endpoint = process.env.ROBUX_TRANSFER_ENDPOINT;
+  if (!endpoint) {
+    throw new Error('[Worker] ROBUX_TRANSFER_ENDPOINT belum diset. Gunakan ROBUX_TRANSFER_MODE=dry_run untuk testing.');
+  }
+
+  const method  = process.env.ROBUX_TRANSFER_METHOD ?? 'POST';
+  const successStatus = parseInt(process.env.ROBUX_TRANSFER_SUCCESS_STATUS ?? '200');
+  const bodyTemplate  = process.env.ROBUX_TRANSFER_BODY_TEMPLATE;
+
+  let body: string | undefined;
+  if (bodyTemplate) {
+    body = bodyTemplate
+      .replace(/\{\{targetUserId\}\}/g,   String(order.targetUserId))
+      .replace(/\{\{amountRobux\}\}/g,    String(order.amountRobux))
+      .replace(/\{\{targetUsername\}\}/g, order.targetUsername)
+      .replace(/\{\{invoiceCode\}\}/g,    order.invoiceCode)
+      .replace(/\{\{accountType\}\}/g,    order.accountType);
+  }
+
+  const agent = makeAgent(account.proxyUrl);
+
+  console.log(`[Worker LIVE] ${order.amountRobux}R$ @${account.username} → @${order.targetUsername} via ${method} ${endpoint}`);
+
+  const res = await fetch(endpoint, {
+    method,
+    headers: {
+      'Cookie':        `.ROBLOSECURITY=${account.cookie}`,
+      'X-CSRF-TOKEN':  csrfToken,
+      'Content-Type':  'application/json',
+      'Accept':        'application/json',
+    },
+    body,
+    // @ts-expect-error
+    agent,
+  });
+
+  if (res.status === 401) throw new Error('COOKIE_INVALID');
+  if (res.status === 429) throw new Error('RATE_LIMITED');
+  if (res.status === 403) {
+    let errBody: { errors?: Array<{ code: number }> } = {};
+    try { errBody = await res.json() as typeof errBody; } catch { /**/ }
+    if (errBody.errors?.[0]?.code === 2) throw new Error('CHALLENGE');
+  }
+
+  if (res.status === successStatus || res.ok) {
+    console.log(`[Worker LIVE] ✅ Sukses ${order.amountRobux}R$ → @${order.targetUsername}`);
+    return { success: true };
+  }
+
+  let errText = '';
+  try { errText = await res.text(); } catch { /**/ }
+  return { success: false, reason: `HTTP ${res.status}: ${errText.slice(0, 100)}` };
 }

@@ -37,7 +37,6 @@ async function makeAgent(proxyUrl?: string | null): Promise<any> {
 
 /**
  * Ambil X-CSRF-TOKEN dari Roblox.
- * Caranya: POST ke endpoint logout (teknik umum), ambil header csrf dari response 403.
  */
 export async function fetchCsrfToken(
   cookie: string,
@@ -53,7 +52,6 @@ export async function fetchCsrfToken(
     // @ts-expect-error — node-fetch agent type
     agent,
   });
-
   const csrf = res.headers.get('x-csrf-token');
   if (!csrf) {
     throw new Error('[BloxFi] Gagal mendapatkan X-CSRF-TOKEN dari Roblox.');
@@ -63,7 +61,6 @@ export async function fetchCsrfToken(
 
 /**
  * Validasi username Roblox dan ambil info akun tujuan.
- * Menggunakan API publik (tidak butuh cookie).
  */
 export async function lookupRobloxUser(
   username: string
@@ -73,16 +70,12 @@ export async function lookupRobloxUser(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ usernames: [username], excludeBannedUsers: false }),
   });
-
   if (!res.ok) return null;
-
   const data = (await res.json()) as {
     data: Array<{ id: number; name: string; displayName: string }>;
   };
   const user = data.data[0];
   if (!user) return null;
-
-  // Ambil avatar
   let avatarUrl: string | null = null;
   try {
     const avatarRes = await fetch(
@@ -97,7 +90,6 @@ export async function lookupRobloxUser(
   } catch {
     // avatar gagal tidak critical
   }
-
   return {
     userId: user.id,
     username: user.name,
@@ -115,48 +107,21 @@ export async function validateSenderAccount(
   proxyUrl?: string | null
 ): Promise<AccountInfo> {
   const agent = await makeAgent(proxyUrl);
-
   const headers = {
     Cookie: `.ROBLOSECURITY=${cookie}`,
     'Content-Type': 'application/json',
   };
-
-  // Ambil info akun
-  const userRes = await fetch(
-    'https://users.roblox.com/v1/users/authenticated',
-    // @ts-expect-error
-    { headers, agent }
-  );
-
-  if (userRes.status === 401) {
-    throw new Error('COOKIE_INVALID');
-  }
-  if (!userRes.ok) {
-    throw new Error(`Roblox API error: ${userRes.status}`);
-  }
-
+  // @ts-expect-error
+  const userRes = await fetch('https://users.roblox.com/v1/users/authenticated', { headers, agent });
+  if (userRes.status === 401) throw new Error('COOKIE_INVALID');
+  if (!userRes.ok) throw new Error(`Roblox API error: ${userRes.status}`);
   const user = (await userRes.json()) as { id: number; name: string };
-
-  // Ambil saldo Robux
-  const balanceRes = await fetch(
-    `https://economy.roblox.com/v1/users/${user.id}/currency`,
-    // @ts-expect-error
-    { headers, agent }
-  );
-  const balance = balanceRes.ok
-    ? ((await balanceRes.json()) as { robux: number }).robux
-    : 0;
-
-  // Cek premium
-  const premiumRes = await fetch(
-    `https://premiumfeatures.roblox.com/v1/users/${user.id}/validate-membership`,
-    // @ts-expect-error
-    { headers, agent }
-  );
-  const isPremium = premiumRes.ok
-    ? ((await premiumRes.json()) as boolean)
-    : false;
-
+  // @ts-expect-error
+  const balanceRes = await fetch(`https://economy.roblox.com/v1/users/${user.id}/currency`, { headers, agent });
+  const balance = balanceRes.ok ? ((await balanceRes.json()) as { robux: number }).robux : 0;
+  // @ts-expect-error
+  const premiumRes = await fetch(`https://premiumfeatures.roblox.com/v1/users/${user.id}/validate-membership`, { headers, agent });
+  const isPremium = premiumRes.ok ? ((await premiumRes.json()) as boolean) : false;
   return {
     userId: user.id,
     username: user.name,
@@ -165,34 +130,46 @@ export async function validateSenderAccount(
   };
 }
 
-/**
- * ============================================================
- * executeRobuxTransfer — STUB / PLACEHOLDER
- * ============================================================
- * Fungsi ini adalah adapter pengiriman Robux.
- * Isi logika pengiriman di sini setelah Anda siap.
- *
- * Parameter yang tersedia:
- * - account.cookie     : .ROBLOSECURITY akun pengirim (sudah didekripsi)
- * - account.proxyUrl   : proxy URL akun (opsional)
- * - order.targetUserId : Roblox user ID penerima
- * - order.amountRobux  : jumlah Robux yang dikirim
- * - csrfToken          : X-CSRF-TOKEN yang sudah diambil
- *
- * Return value yang diharapkan:
- * { success: true }                    — pengiriman berhasil
- * { success: false, reason: 'string' } — pengiriman gagal (non-critical)
- *
- * Error yang di-throw:
- * throw new Error('COOKIE_INVALID')    — cookie mati → akun jadi NEED_RELOGIN
- * throw new Error('RATE_LIMITED')      — rate limit → akun jadi PAUSED sementara
- * throw new Error('CHALLENGE')         — captcha → akun jadi PAUSED sementara
- * ============================================================
- */
+// ─── Konfigurasi adapter dari environment variables ──────────────────────────
+//
+// Variabel environment yang mengontrol adapter ini:
+//
+//   ROBUX_TRANSFER_MODE
+//     "dry_run"    → Simulasi saja, tidak ada request ke Roblox (default jika tidak diset)
+//     "live"       → Jalankan pengiriman sungguhan via endpoint yang dikonfigurasi
+//
+//   ROBUX_TRANSFER_ENDPOINT
+//     URL endpoint Roblox untuk pengiriman (isi setelah mode = "live")
+//     Contoh: "https://economy.roblox.com/v1/groups/12345678/payouts"
+//
+//   ROBUX_TRANSFER_METHOD  (default: POST)
+//     HTTP method yang dipakai endpoint
+//
+//   ROBUX_TRANSFER_BODY_TEMPLATE
+//     Template JSON body sebagai string, dengan placeholder:
+//     - {{targetUserId}}   → diganti userId penerima
+//     - {{amountRobux}}    → diganti jumlah Robux
+//     - {{targetUsername}} → diganti username penerima
+//     Contoh: '{"recipients":[{"recipientType":"User","recipientId":{{targetUserId}},"amount":{{amountRobux}}}]}'
+//
+//   ROBUX_TRANSFER_SUCCESS_STATUS  (default: 200)
+//     HTTP status code yang dianggap sukses
+//
+// Contoh .env untuk testing dry-run (tidak ada request sungguhan):
+//   ROBUX_TRANSFER_MODE=dry_run
+//
+// Contoh .env untuk live dengan Group Payout:
+//   ROBUX_TRANSFER_MODE=live
+//   ROBUX_TRANSFER_ENDPOINT=https://economy.roblox.com/v1/groups/12345678/payouts
+//   ROBUX_TRANSFER_BODY_TEMPLATE={"recipients":[{"recipientType":"User","recipientId":{{targetUserId}},"amount":{{amountRobux}}}]}
+//   ROBUX_TRANSFER_SUCCESS_STATUS=200
+//
+// ─────────────────────────────────────────────────────────────────────────────
+
 export async function executeRobuxTransfer(
   account: {
     id: number;
-    cookie: string;       // sudah didekripsi
+    cookie: string;
     proxyUrl: string | null;
     userId: number | null;
     username: string;
@@ -207,47 +184,92 @@ export async function executeRobuxTransfer(
   },
   csrfToken: string
 ): Promise<{ success: boolean; reason?: string }> {
-  // ============================================================
-  // TODO: Hubungkan logika pengiriman Robux Anda di sini.
-  //
-  // Contoh kerangka yang sudah siap:
-  //
-  // const agent = await makeAgent(account.proxyUrl);
-  // const res = await fetch('https://...endpoint-pengiriman-anda...', {
-  //   method: 'POST',
-  //   headers: {
-  //     'Cookie': `.ROBLOSECURITY=${account.cookie}`,
-  //     'X-CSRF-TOKEN': csrfToken,
-  //     'Content-Type': 'application/json',
-  //   },
-  //   body: JSON.stringify({
-  //     targetUserId: order.targetUserId,
-  //     amount: order.amountRobux,
-  //     // ... parameter lain sesuai endpoint Anda
-  //   }),
-  //   agent,
-  // });
-  //
-  // if (res.status === 401) throw new Error('COOKIE_INVALID');
-  // if (res.status === 429) throw new Error('RATE_LIMITED');
-  // if (res.status === 403) {
-  //   const body = await res.json();
-  //   if (body.errors?.[0]?.code === 2) throw new Error('CHALLENGE');
-  // }
-  //
-  // const data = await res.json();
-  // return { success: true };
-  // ============================================================
+
+  const mode = process.env.ROBUX_TRANSFER_MODE ?? 'dry_run';
+
+  // ── DRY-RUN MODE ────────────────────────────────────────────────────────────
+  if (mode === 'dry_run') {
+    console.log(
+      `[BloxFi DRY-RUN] SIMULASI kirim ${order.amountRobux}R$ ` +
+      `dari @${account.username} → @${order.targetUsername} ` +
+      `(invoice: ${order.invoiceCode}) — tidak ada request ke Roblox.`
+    );
+    // Simulasi delay realistis
+    await new Promise((r) => setTimeout(r, 800));
+    return { success: true };
+  }
+
+  // ── LIVE MODE ────────────────────────────────────────────────────────────────
+  const endpoint = process.env.ROBUX_TRANSFER_ENDPOINT;
+  if (!endpoint) {
+    throw new Error(
+      '[BloxFi] ROBUX_TRANSFER_ENDPOINT belum diset di environment variables. ' +
+      'Set ROBUX_TRANSFER_MODE=dry_run untuk testing.'
+    );
+  }
+
+  const method = process.env.ROBUX_TRANSFER_METHOD ?? 'POST';
+  const successStatus = parseInt(process.env.ROBUX_TRANSFER_SUCCESS_STATUS ?? '200');
+
+  // Build request body dari template
+  const bodyTemplate = process.env.ROBUX_TRANSFER_BODY_TEMPLATE;
+  let body: string | undefined;
+  if (bodyTemplate) {
+    body = bodyTemplate
+      .replace(/\{\{targetUserId\}\}/g, String(order.targetUserId))
+      .replace(/\{\{amountRobux\}\}/g, String(order.amountRobux))
+      .replace(/\{\{targetUsername\}\}/g, order.targetUsername)
+      .replace(/\{\{invoiceCode\}\}/g, order.invoiceCode)
+      .replace(/\{\{accountType\}\}/g, order.accountType);
+  }
+
+  const agent = await makeAgent(account.proxyUrl);
 
   console.log(
-    `[BloxFi Worker] STUB: Simulasi kirim ${order.amountRobux} Robux` +
-    ` dari @${account.username} ke @${order.targetUsername}` +
-    ` (invoice: ${order.invoiceCode})`
+    `[BloxFi LIVE] Mengirim ${order.amountRobux}R$ ` +
+    `dari @${account.username} → @${order.targetUsername} ` +
+    `via ${method} ${endpoint}`
   );
 
-  // Simulasi delay pengiriman (hapus setelah diisi logika asli)
-  await new Promise((r) => setTimeout(r, 1000));
+  const res = await fetch(endpoint, {
+    method,
+    headers: {
+      'Cookie': `.ROBLOSECURITY=${account.cookie}`,
+      'X-CSRF-TOKEN': csrfToken,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    },
+    body,
+    // @ts-expect-error
+    agent,
+  });
 
-  // Simulasi sukses (hapus setelah diisi logika asli)
-  return { success: true };
+  // Circuit breaker
+  if (res.status === 401) {
+    throw new Error('COOKIE_INVALID');
+  }
+  if (res.status === 429) {
+    throw new Error('RATE_LIMITED');
+  }
+  if (res.status === 403) {
+    let errBody: { errors?: Array<{ code: number }> } = {};
+    try { errBody = await res.json() as typeof errBody; } catch { /* ignore */ }
+    if (errBody.errors?.[0]?.code === 2) {
+      throw new Error('CHALLENGE');
+    }
+  }
+
+  if (res.status === successStatus || res.ok) {
+    console.log(`[BloxFi LIVE] ✅ Sukses: ${order.amountRobux}R$ → @${order.targetUsername}`);
+    return { success: true };
+  }
+
+  // Error lain yang tidak critical
+  let errText = '';
+  try { errText = await res.text(); } catch { /* ignore */ }
+  console.error(`[BloxFi LIVE] ❌ Gagal: HTTP ${res.status} — ${errText.slice(0, 200)}`);
+  return {
+    success: false,
+    reason: `HTTP ${res.status}: ${errText.slice(0, 100)}`,
+  };
 }
