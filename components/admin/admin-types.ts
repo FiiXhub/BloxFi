@@ -15,7 +15,8 @@ export type AdminTab =
   | 'pricing'
   | 'items'
   | 'roblox'
-  | 'gateways';
+  | 'gateways'
+  | 'stock_accounts';
 
 export interface AdminOrder {
   id: string;

@@ -19,6 +19,7 @@ import {
   Sliders,
   Star,
   TrendingUp,
+  User,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -35,6 +36,7 @@ import {
   AdminGatewaysPanel,
   AdminRobloxPanel,
 } from '@/components/admin/AdminSystemPanels';
+import AdminStockAccounts from '@/components/admin/AdminStockAccounts';
 import {
   ADMIN_EASE,
   type AdminDashboardData,
@@ -74,6 +76,10 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
   gateways: {
     title: 'Gateway & Toko',
     subtitle: 'Midtrans, Tripay, kanal bayar, dan pengaturan toko',
+  },
+  stock_accounts: {
+    title: 'Akun Pengirim Robux',
+    subtitle: 'Kelola akun Premium untuk kirim Robux Via Username',
   },
 };
 
@@ -715,7 +721,7 @@ export default function HiddenAdminPage() {
     { id: 'gateways', label: 'Gateway & Toko', icon: CreditCard },
   ];
 
-  const isSystemTabActive = activeTab === 'roblox' || activeTab === 'gateways';
+  const isSystemTabActive = activeTab === 'roblox' || activeTab === 'gateways' || activeTab === 'stock_accounts';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1272,6 +1278,19 @@ export default function HiddenAdminPage() {
                     }}
                   />
                 )}
+
+                {activeTab === 'stock_accounts' && token && (
+                  <motion.div
+                    key="stock_accounts"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
+                    className="rounded-2xl border border-[#DCE5F2] bg-white p-5"
+                  >
+                    <AdminStockAccounts token={token} />
+                  </motion.div>
+                )}
               </motion.div>
             </AnimatePresence>
           </main>
@@ -1420,6 +1439,31 @@ export default function HiddenAdminPage() {
                         </p>
                         <p className="text-xs text-[#526075] truncate">
                           API keys, webhook, kanal bayar, dan info toko
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#526075]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => selectTab('stock_accounts')}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
+                      activeTab === 'stock_accounts'
+                        ? 'border-[#0041E0] bg-[#EFF6FF]'
+                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#0041E0]">
+                        <User className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-[#0F172A]">
+                          Akun Pengirim Robux
+                        </p>
+                        <p className="text-xs text-[#526075] truncate">
+                          Kelola akun Premium untuk kirim Robux Via Username
                         </p>
                       </div>
                     </div>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMidtransServerKey, verifyMidtransSignature } from '@/lib/payments';
 import { executeAutoRobuxDispatch } from '@/lib/roblox-fulfillment';
 import { readDatabase, writeDatabase } from '@/lib/store';
+import { enqueueRobuxTransfer } from '@/lib/robux/queue';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,8 +89,25 @@ export async function POST(req: NextRequest) {
       // Simpan status paid dulu — balas Midtrans dengan 200 OK segera
       writeDatabase(db);
 
-      // Jalankan dispatch secara async (tidak blocking response)
-      // Ini mencegah Midtrans retry karena timeout dispatch ke Roblox API
+      // Push ke Redis queue untuk sistem Via Username jika serviceType = robux_username
+      if (order.serviceType === 'robux_username' && order.robloxUserId) {
+        setImmediate(async () => {
+          try {
+            await enqueueRobuxTransfer({
+              orderId: order.id as unknown as number,
+              invoiceCode: order.invoiceCode,
+              targetUserId: order.robloxUserId as number,
+              targetUsername: order.robloxUsername,
+              amountRobux: order.robuxAmount,
+              accountType: '18_PLUS',
+            });
+          } catch (queueErr) {
+            console.error('[BloxFi] Gagal push ke Redis queue (Midtrans):', queueErr);
+          }
+        });
+      }
+
+      // Jalankan dispatch lama secara async untuk layanan lain (non-username)
       if (db.settings.robloxAccount.autoDispatchOnPaid) {
         setImmediate(async () => {
           try {
