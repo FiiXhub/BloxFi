@@ -433,6 +433,21 @@ export async function markManualSent(
       [JSON.stringify(poolAccounts)]
     );
 
+    // Sinkronisasi saldo ke stock_accounts juga (agar worker punya data terbaru)
+    try {
+      await client.query(
+        `UPDATE stock_accounts SET
+           robux_balance = GREATEST(0, robux_balance - $2),
+           last_used_at = NOW(),
+           updated_at = NOW()
+         WHERE LOWER(username) = LOWER($1)`,
+        [chosenPool.accountUsername ?? chosenPool.label, amount]
+      );
+    } catch (syncErr) {
+      console.error('[BloxFi] Gagal sync stock_accounts setelah mark-manual-sent:', syncErr);
+      // non-fatal
+    }
+
     const auditEntry = {
       event: 'MANUAL_SENT', at: now, actor: 'admin',
       note: note?.trim() || null, pool_id: chosenPool.id,

@@ -7,6 +7,7 @@ import {
   verifyAdminToken,
 } from '@/lib/crypto';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { getPool } from '@/lib/robux/db';
 import { verifyRobloxAdminSession } from '@/lib/roblox-fulfillment';
 import { sanitizePlainText } from '@/lib/security';
 import { readDatabase, writeDatabase } from '@/lib/store';
@@ -216,6 +217,30 @@ export async function POST(req: NextRequest) {
 
       pool.unshift(created);
       await writeDatabase(db);
+
+      // ── Sinkronisasi ke stock_accounts agar worker bisa merekomendasikan akun ──
+      // Worker hanya membaca stock_accounts. Akun manual disimpan di roblox_pool
+      // (store_config) sebagai UI reference, tapi HARUS juga ada di stock_accounts
+      // agar masuk ke jalur PENDING_MANUAL_REVIEW.
+      try {
+        const pg = getPool();
+        await pg.query(
+          `INSERT INTO stock_accounts (
+             username, user_id, encrypted_cookie, robux_balance,
+             is_premium, proxy_url, status
+           )
+           VALUES ($1, $2, '', $3, false, NULL, 'ACTIVE')
+           ON CONFLICT (LOWER(username)) DO UPDATE SET
+             robux_balance = EXCLUDED.robux_balance,
+             user_id       = COALESCE(EXCLUDED.user_id, stock_accounts.user_id),
+             status        = 'ACTIVE',
+             updated_at    = NOW()`,
+          [cleanUsername, cleanUserId, cleanBalance]
+        );
+      } catch (syncErr) {
+        console.error('[BloxFi] Gagal sinkronisasi add_manual ke stock_accounts:', syncErr);
+        // Non-fatal: akun sudah tersimpan di roblox_pool, warning saja
+      }
 
       return NextResponse.json({
         account: sanitizePoolItem(created),
