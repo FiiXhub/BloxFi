@@ -408,6 +408,16 @@ export default function HiddenAdminPage() {
     return callPoolApi({ action: 'add', ...payload }, 'new');
   }
 
+  async function handleAddPoolAccountManual(payload: {
+    label: string;
+    groupId: string;
+    username: string;
+    userId: number | null;
+    initialBalance: number;
+  }): Promise<boolean> {
+    return callPoolApi({ action: 'add_manual', ...payload }, 'new');
+  }
+
   async function handleCheckPoolAccount(id?: string) {
     await callPoolApi({ action: 'check', id }, id || 'all');
   }
@@ -1229,6 +1239,7 @@ export default function HiddenAdminPage() {
                     }
                     onCheckRoblox={handleCheckRobloxCookie}
                     onAddPoolAccount={handleAddPoolAccount}
+                    onAddPoolAccountManual={handleAddPoolAccountManual}
                     onCheckPoolAccount={handleCheckPoolAccount}
                     onTogglePoolAccount={handleTogglePoolAccount}
                     onUpdatePoolAccount={handleUpdatePoolAccount}

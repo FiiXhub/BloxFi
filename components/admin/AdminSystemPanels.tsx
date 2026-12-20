@@ -48,6 +48,13 @@ interface AdminRobloxPanelProps {
     groupId: string;
     cookie: string;
   }) => Promise<boolean>;
+  onAddPoolAccountManual: (payload: {
+    label: string;
+    groupId: string;
+    username: string;
+    userId: number | null;
+    initialBalance: number;
+  }) => Promise<boolean>;
   onCheckPoolAccount: (id?: string) => Promise<void>;
   onTogglePoolAccount: (id: string, enabled: boolean) => Promise<void>;
   onUpdatePoolAccount: (
@@ -244,6 +251,7 @@ export function AdminRobloxPanel({
   onClearCookie,
   onCheckRoblox,
   onAddPoolAccount,
+  onAddPoolAccountManual,
   onCheckPoolAccount,
   onTogglePoolAccount,
   onUpdatePoolAccount,
@@ -253,6 +261,12 @@ export function AdminRobloxPanel({
   const [poolGroupId, setPoolGroupId] = useState('');
   const [poolCookie, setPoolCookie] = useState('');
   const [addingPool, setAddingPool] = useState(false);
+
+  // Manual add state
+  const [addMode, setAddMode] = useState<'cookie' | 'manual'>('manual');
+  const [manualUsername, setManualUsername] = useState('');
+  const [manualUserId, setManualUserId] = useState('');
+  const [manualBalance, setManualBalance] = useState('0');
 
   const enabledPool = robloxPool.filter((a) => a.enabled);
   const totalPoolBalance = enabledPool.reduce(
@@ -264,15 +278,34 @@ export function AdminRobloxPanel({
     e.preventDefault();
     setAddingPool(true);
     try {
-      const ok = await onAddPoolAccount({
-        label: poolLabel,
-        groupId: poolGroupId,
-        cookie: poolCookie,
-      });
-      if (ok) {
-        setPoolLabel('');
-        setPoolGroupId('');
-        setPoolCookie('');
+      if (addMode === 'manual') {
+        const uid = manualUserId.trim() ? parseInt(manualUserId.trim(), 10) : null;
+        const bal = parseFloat(manualBalance) || 0;
+        const ok = await onAddPoolAccountManual({
+          label: poolLabel,
+          groupId: poolGroupId,
+          username: manualUsername.trim(),
+          userId: uid && !isNaN(uid) && uid > 0 ? uid : null,
+          initialBalance: Math.max(0, Math.round(bal)),
+        });
+        if (ok) {
+          setPoolLabel('');
+          setPoolGroupId('');
+          setManualUsername('');
+          setManualUserId('');
+          setManualBalance('0');
+        }
+      } else {
+        const ok = await onAddPoolAccount({
+          label: poolLabel,
+          groupId: poolGroupId,
+          cookie: poolCookie,
+        });
+        if (ok) {
+          setPoolLabel('');
+          setPoolGroupId('');
+          setPoolCookie('');
+        }
       }
     } finally {
       setAddingPool(false);
@@ -293,8 +326,12 @@ export function AdminRobloxPanel({
                 Multi-Akun Roblox Cookie Pool ({enabledPool.length}/{robloxPool.length} Aktif)
               </h2>
               <p className="text-xs text-[#526075]">
-                Auto-Buy berjalan murni via HTTP request ringan (tanpa browser)
-                dengan rotasi LRU dan failover otomatis antar akun.
+                Mode aktif:{' '}
+                <span className="font-semibold text-[#B45309]">
+                  Semi-Otomatis (PENDING_MANUAL_REVIEW)
+                </span>{' '}
+                — worker memilih akun pool, admin kirim Robux manual via
+                Roblox Game Client, lalu klik Mark as Sent di tab Pesanan.
               </p>
             </div>
           </div>
@@ -370,9 +407,37 @@ export function AdminRobloxPanel({
                 Tambah Akun ke Pool
               </h3>
               <p className="text-xs text-[#526075]">
-                Cookie langsung diverifikasi & dienkripsi AES-256-GCM.
+                {addMode === 'manual'
+                  ? 'Daftar tanpa cookie — saldo dipotong otomatis saat Mark as Sent.'
+                  : 'Cookie langsung diverifikasi & dienkripsi AES-256-GCM.'}
               </p>
             </div>
+          </div>
+
+          {/* Tab toggle Cookie / Manual */}
+          <div className="flex rounded-xl border border-[#DCE4F0] bg-[#F4F7FB] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setAddMode('manual')}
+              className={`flex-1 h-9 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                addMode === 'manual'
+                  ? 'bg-white text-[#0F172A] shadow-sm border border-[#DCE4F0]'
+                  : 'text-[#526075] hover:text-[#0F172A]'
+              }`}
+            >
+              👤 Tambah Manual
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddMode('cookie')}
+              className={`flex-1 h-9 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                addMode === 'cookie'
+                  ? 'bg-white text-[#0F172A] shadow-sm border border-[#DCE4F0]'
+                  : 'text-[#526075] hover:text-[#0F172A]'
+              }`}
+            >
+              🍪 Dengan Cookie
+            </button>
           </div>
 
           <div>
@@ -383,7 +448,7 @@ export function AdminRobloxPanel({
               type="text"
               value={poolLabel}
               onChange={(e) => setPoolLabel(e.target.value)}
-              placeholder="Contoh: Stok 1 (otomatis @username jika kosong)"
+              placeholder={addMode === 'manual' ? 'Contoh: Akun Utama 1' : 'Contoh: Stok 1 (otomatis @username jika kosong)'}
               className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
             />
           </div>
@@ -401,19 +466,69 @@ export function AdminRobloxPanel({
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[#334155]">
-              Cookie .ROBLOSECURITY
-            </label>
-            <textarea
-              rows={3}
-              required
-              value={poolCookie}
-              onChange={(e) => setPoolCookie(e.target.value)}
-              placeholder="_|WARNING:-DO-NOT-SHARE-THIS.--Sharing-this-will-allow-someone-to-log-in-as-you..."
-              className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] p-3 font-mono text-xs text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
-            />
-          </div>
+          {addMode === 'manual' ? (
+            <>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                  Username Roblox <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={manualUsername}
+                  onChange={(e) => setManualUsername(e.target.value)}
+                  placeholder="Contoh: RobloxUser123"
+                  className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                    User ID Roblox (Opsional)
+                  </label>
+                  <input
+                    type="number"
+                    value={manualUserId}
+                    onChange={(e) => setManualUserId(e.target.value)}
+                    placeholder="Contoh: 123456789"
+                    min={1}
+                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 font-mono text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                    Saldo Awal (R$)
+                  </label>
+                  <input
+                    type="number"
+                    value={manualBalance}
+                    onChange={(e) => setManualBalance(e.target.value)}
+                    min={0}
+                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
+                ℹ️ Akun manual tidak memiliki cookie — pengiriman dilakukan admin via Roblox Game Client.
+                Kuota <code className="font-mono">daily_sent</code> dan <code className="font-mono">monthly_sent</code> akan
+                dipotong otomatis saat admin klik <strong>Mark as Sent</strong> di tab Pesanan.
+              </div>
+            </>
+          ) : (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                Cookie .ROBLOSECURITY
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={poolCookie}
+                onChange={(e) => setPoolCookie(e.target.value)}
+                placeholder="_|WARNING:-DO-NOT-SHARE-THIS.--Sharing-this-will-allow-someone-to-log-in-as-you..."
+                className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] p-3 font-mono text-xs text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+              />
+            </div>
+          )}
 
           <motion.button
             type="submit"
@@ -426,7 +541,9 @@ export function AdminRobloxPanel({
             ) : (
               <ShieldCheck className="h-4 w-4" />
             )}
-            <span>Verifikasi & Simpan ke Pool</span>
+            <span>
+              {addMode === 'manual' ? 'Tambahkan ke Pool' : 'Verifikasi & Simpan ke Pool'}
+            </span>
           </motion.button>
         </form>
 
@@ -448,8 +565,9 @@ export function AdminRobloxPanel({
                 Pool Akun Roblox Masih Kosong
               </p>
               <p className="mt-1 text-xs text-[#526075]">
-                Tambahkan 1 atau 10+ cookie .ROBLOSECURITY di form sebelah kiri
-                untuk mengaktifkan rotasi pengiriman otomatis tanpa browser.
+                Tambahkan akun via tab <strong>Tambah Manual</strong> (tanpa
+                cookie, cukup Username + Saldo) atau tab{' '}
+                <strong>Dengan Cookie</strong> (verifikasi otomatis ke Roblox).
               </p>
             </div>
           ) : (
@@ -538,7 +656,13 @@ export function AdminRobloxPanel({
               />
               <span>
                 Aktifkan kirim Robux otomatis segera setelah webhook Midtrans
-                atau Tripay menerima status PAID.
+                atau Tripay menerima status PAID.{' '}
+                <span className="text-[#B45309] font-semibold">
+                  (Mode saat ini: Semi-Otomatis — worker memilih akun pool,
+                  pengiriman manual oleh admin via Roblox Game Client, lalu
+                  konfirmasi Mark as Sent di tab Pesanan. Centang ini hanya
+                  berlaku jika AUTO_SEND_ENABLED=true di server.)
+                </span>
               </span>
             </label>
 

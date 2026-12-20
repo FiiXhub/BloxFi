@@ -52,12 +52,16 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
-      action?: 'add' | 'check' | 'toggle' | 'update' | 'delete';
+      action?: 'add' | 'add_manual' | 'check' | 'toggle' | 'update' | 'delete';
       id?: string;
       label?: string;
       groupId?: string;
       cookie?: string;
       enabled?: boolean;
+      // add_manual fields
+      username?: string;
+      userId?: number;
+      initialBalance?: number;
     };
 
     const db = await readDatabase();
@@ -143,6 +147,80 @@ export async function POST(req: NextRequest) {
         account: sanitizePoolItem(created),
         updatedExisting: false,
         message: `Akun @${check.username} berhasil ditambahkan ke Pool (Saldo: ${check.balance ?? 0} Robux).`,
+      });
+    }
+
+    if (body.action === 'add_manual') {
+      if (pool.length >= 60) {
+        return NextResponse.json(
+          { error: 'Batas maksimal pool sementara adalah 60 akun.' },
+          { status: 400 }
+        );
+      }
+
+      const cleanUsername = sanitizePlainText(String(body.username || ''), 50).trim();
+      if (!cleanUsername || !/^[a-zA-Z0-9_]{3,20}$/.test(cleanUsername)) {
+        return NextResponse.json(
+          { error: 'Username Roblox wajib diisi (3–20 karakter, huruf/angka/underscore).' },
+          { status: 400 }
+        );
+      }
+
+      const cleanUserId =
+        typeof body.userId === 'number' && Number.isInteger(body.userId) && body.userId > 0
+          ? body.userId
+          : null;
+
+      const cleanBalance =
+        typeof body.initialBalance === 'number' && body.initialBalance >= 0
+          ? Math.round(body.initialBalance)
+          : 0;
+
+      const cleanLabel =
+        sanitizePlainText(body.label || '', 40) || `@${cleanUsername}`;
+      const cleanGroupId = (body.groupId || '').replace(/\D/g, '').slice(0, 20);
+
+      const existing = pool.find(
+        (a) => a.accountUsername?.toLowerCase() === cleanUsername.toLowerCase()
+      );
+      if (existing) {
+        // Update saldo & label jika akun sudah ada
+        existing.label = cleanLabel;
+        if (cleanGroupId) existing.groupId = cleanGroupId;
+        existing.accountBalance = cleanBalance;
+        existing.enabled = true;
+        if (cleanUserId) existing.accountUserId = cleanUserId;
+        existing.lastError = null;
+        await writeDatabase(db);
+        return NextResponse.json({
+          account: sanitizePoolItem(existing),
+          updatedExisting: true,
+          message: `Akun @${cleanUsername} diperbarui (Saldo: ${cleanBalance} R$).`,
+        });
+      }
+
+      const created: RobloxPoolAccount = {
+        id: crypto.randomUUID(),
+        label: cleanLabel,
+        encryptedCookie: '', // kosong — akun manual, kirim dilakukan admin
+        groupId: cleanGroupId,
+        enabled: true,
+        accountUsername: cleanUsername,
+        accountUserId: cleanUserId,
+        accountBalance: cleanBalance,
+        isPremium: false,
+        lastCheckedAt: new Date().toISOString(),
+        lastUsedAt: null,
+        lastError: null,
+      };
+
+      pool.unshift(created);
+      await writeDatabase(db);
+
+      return NextResponse.json({
+        account: sanitizePoolItem(created),
+        updatedExisting: false,
+        message: `Akun @${cleanUsername} ditambahkan manual ke Pool (Saldo awal: ${cleanBalance} R$). Kuota harian/bulanan akan dipotong saat admin klik Mark as Sent.`,
       });
     }
 
