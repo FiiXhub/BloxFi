@@ -109,6 +109,7 @@ function buildDefaultSettings(): StoreSettings {
       groupId: '',
     },
     robloxPool: [],
+    robuxStockAccounts: [],
     gateways: {
       midtransEnabled: true,
       midtransProduction: process.env.MIDTRANS_IS_PRODUCTION === 'true',
@@ -162,6 +163,7 @@ function mapSettingsToConfigRows(s: StoreSettings): Array<[string, unknown]> {
     ['payment_channels', s.paymentChannels],
     ['roblox_account', s.robloxAccount],
     ['roblox_pool', s.robloxPool],
+    ['robux_stock_accounts', s.robuxStockAccounts],
     ['gateways', s.gateways],
     ['admin_credentials', adminCredentials],
   ];
@@ -247,6 +249,9 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
     } as StoreSettings['robloxAccount'],
     robloxPool: Array.isArray(cfg.roblox_pool)
       ? (cfg.roblox_pool as StoreSettings['robloxPool'])
+      : [],
+    robuxStockAccounts: Array.isArray(cfg.robux_stock_accounts)
+      ? (cfg.robux_stock_accounts as StoreSettings['robuxStockAccounts'])
       : [],
     gateways: {
       ...d.gateways,
@@ -473,14 +478,20 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
     (acc) => acc.enabled && typeof acc.accountBalance === 'number'
   );
   const robloxLiveStock =
-    s.robloxPool.length > 0
-      ? enabledPoolWithBalance.length > 0
-        ? enabledPoolWithBalance.reduce(
-            (sum, acc) => sum + (acc.accountBalance ?? 0),
-            0
-          )
-        : null
-      : s.robloxAccount.accountBalance;
+    // Prioritas: robuxStockAccounts (sistem baru)
+    s.robuxStockAccounts && s.robuxStockAccounts.length > 0
+      ? s.robuxStockAccounts
+          .filter((a) => a.enabled)
+          .reduce((sum, a) => sum + (a.balance ?? 0), 0)
+      // Fallback ke robloxPool (kompatibilitas lama)
+      : s.robloxPool.length > 0
+        ? enabledPoolWithBalance.length > 0
+          ? enabledPoolWithBalance.reduce(
+              (sum, acc) => sum + (acc.accountBalance ?? 0),
+              0
+            )
+          : null
+        : s.robloxAccount.accountBalance;
 
   return {
     storeName: s.storeName,

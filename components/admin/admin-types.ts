@@ -4,6 +4,7 @@ import type {
   OrderStatus,
   PaymentChannel,
   ReviewRecord,
+  RobloxStockAccount,
   RobuxPackage,
   ServiceType,
   UsernameBaseRates,
@@ -14,9 +15,9 @@ export type AdminTab =
   | 'reviews'
   | 'pricing'
   | 'items'
+  | 'robux_stock'
   | 'roblox'
-  | 'gateways'
-  | 'stock_accounts';
+  | 'gateways';
 
 export interface AdminOrder {
   id: string;
@@ -77,6 +78,8 @@ export interface AdminDashboardData {
     };
     gameItems: GameItem[];
     paymentChannels: PaymentChannel[];
+    robuxStockAccounts: RobloxStockAccount[];
+    // Cookie .ROBLOSECURITY khusus untuk auto-dispatch Gamepass (robux_5hari)
     robloxAccount: {
       hasCookie: boolean;
       cookieSource: 'env' | 'panel' | 'none';
@@ -89,20 +92,6 @@ export interface AdminDashboardData {
       maxAutoDispatchRobux: number;
       groupId: string;
     };
-    robloxPool: Array<{
-      id: string;
-      label: string;
-      groupId: string;
-      enabled: boolean;
-      hasCookie: boolean;
-      accountUsername: string | null;
-      accountUserId: number | null;
-      accountBalance: number | null;
-      isPremium: boolean;
-      lastCheckedAt: string | null;
-      lastUsedAt: string | null;
-      lastError: string | null;
-    }>;
     gateways: {
       midtransEnabled: boolean;
       midtransProduction: boolean;
@@ -120,35 +109,13 @@ export interface AdminDashboardData {
   };
   orders: AdminOrder[];
   reviews: ReviewRecord[];
-  manualReviews?: AdminManualReview[];
-}
-
-export interface AdminManualReviewAccount {
-  id: number | null;
-  source?: 'stock_accounts' | 'roblox_pool';
-  poolId?: string;
-  username: string;
-  userId: number | null;
-  robuxBalance: number;
-  status: string;
-  dailyRemaining: number;
-  monthlyRemaining: number;
-}
-
-export interface AdminManualReview {
-  invoiceCode: string;
-  targetUsername: string;
-  targetUserId: number | null;
-  amountRobux: number;
-  queuedAt: string | null;
-  account: AdminManualReviewAccount | null;
 }
 
 export const SERVICE_NAMES: Record<ServiceType, string> = {
   robux_username: 'Via Username',
-  robux_5hari: 'Pending 5 Hari',
-  robux_instan: 'Via Login',
-  item_game: 'Item Game',
+  robux_5hari:    'Pending 5 Hari',
+  robux_instan:   'Via Login',
+  item_game:      'Item Game',
 };
 
 export const ORDER_STATUS_META: Record<

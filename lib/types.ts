@@ -68,6 +68,17 @@ export interface RobloxAccountConfig {
   groupId: string;
 }
 
+export interface RobloxStockAccount {
+  id: string;
+  username: string;
+  userId: number | null;
+  avatarUrl: string | null;
+  balance: number;
+  enabled: boolean;
+  lastUpdatedAt: string | null;
+}
+
+/** @deprecated gunakan RobloxStockAccount */
 export interface RobloxPoolAccount {
   id: string;
   label: string;
@@ -116,6 +127,7 @@ export interface StoreSettings {
   paymentChannels: PaymentChannel[];
   robloxAccount: RobloxAccountConfig;
   robloxPool: RobloxPoolAccount[];
+  robuxStockAccounts: RobloxStockAccount[];
   gateways: GatewaySettings;
   adminPasswordHash: string | null;
   adminPasswordSalt: string | null;

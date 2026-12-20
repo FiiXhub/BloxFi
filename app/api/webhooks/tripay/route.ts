@@ -1,8 +1,8 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getTripayCredentials, verifyTripaySignature } from '@/lib/payments';
 import { executeAutoRobuxDispatch } from '@/lib/roblox-fulfillment';
 import { readDatabase, writeDatabase } from '@/lib/store';
-import { enqueueRobuxTransfer } from '@/lib/robux/queue';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,9 +50,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const order = db.orders.find(
-      (o) => o.invoiceCode === payload.merchant_ref
-    );
+    const order = db.orders.find((o) => o.invoiceCode === payload.merchant_ref);
     if (!order) {
       return NextResponse.json({ success: true });
     }
@@ -72,39 +70,29 @@ export async function POST(req: NextRequest) {
       order.status = 'paid';
       order.paidAt = now;
       order.updatedAt = now;
+
+      // Pesan dispatch log per jenis layanan
+      const dispatchMessage: Record<string, string> = {
+        robux_username: 'Pembayaran diterima. Pesanan masuk antrean pengiriman admin BloxFi.',
+        robux_instan:   'Pembayaran diterima. Admin BloxFi akan memproses via login akun kamu.',
+        robux_5hari:    'Pembayaran diterima. Sistem akan membeli Gamepass kamu secara otomatis.',
+        item_game:      'Pembayaran diterima. Admin BloxFi akan mengirim item game kamu.',
+      };
+
       order.dispatchLogs.push({
         id: crypto.randomUUID(),
         timestamp: now,
         status: 'queued',
-        message: 'Webhook Tripay menerima status PAID. Memulai pengiriman otomatis.',
+        message: dispatchMessage[order.serviceType] ?? 'Pembayaran Tripay terkonfirmasi.',
       });
 
-      // Simpan status paid dulu — balas Tripay dengan 200 OK segera
+      // Simpan status paid — balas Tripay segera
       await writeDatabase(db);
 
-      // Push ke Redis queue untuk sistem Via Username jika serviceType = robux_username
-      if (order.serviceType === 'robux_username' && order.robloxUserId) {
-        setImmediate(async () => {
-          try {
-            await enqueueRobuxTransfer({
-              orderId: order.id as unknown as number,
-              invoiceCode: order.invoiceCode,
-              targetUserId: order.robloxUserId as number,
-              targetUsername: order.robloxUsername,
-              amountRobux: order.robuxAmount,
-              accountType: '18_PLUS',
-            });
-          } catch (queueErr) {
-            console.error('[BloxFi] Gagal push ke Redis queue (Tripay):', queueErr);
-          }
-        });
-      }
-
-      // Jalankan dispatch lama secara async hanya untuk layanan NON-username
-      // (robux_5hari, robux_instan, item_game). Via Username sudah ditangani queue worker.
+      // Untuk robux_5hari: dispatch otomatis via cookie .ROBLOSECURITY (beli Gamepass)
       if (
-        db.settings.robloxAccount.autoDispatchOnPaid &&
-        order.serviceType !== 'robux_username'
+        order.serviceType === 'robux_5hari' &&
+        db.settings.robloxAccount.autoDispatchOnPaid
       ) {
         setImmediate(async () => {
           try {
@@ -122,8 +110,8 @@ export async function POST(req: NextRequest) {
             }
             freshOrder.updatedAt = new Date().toISOString();
             await writeDatabase(freshDb);
-          } catch (dispatchErr) {
-            console.error('[BloxFi] Async dispatch (Tripay) failed:', dispatchErr);
+          } catch (err) {
+            console.error('[BloxFi] Auto-dispatch robux_5hari (Tripay) gagal:', err);
           }
         });
       }

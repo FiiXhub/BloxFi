@@ -34,10 +34,9 @@ import {
 } from '@/components/admin/AdminPricingAndItems';
 import {
   AdminGatewaysPanel,
-  AdminRobloxPanel,
 } from '@/components/admin/AdminSystemPanels';
 import AdminStockAccounts from '@/components/admin/AdminStockAccounts';
-import AdminManualReviewPanel from '@/components/admin/AdminManualReviewPanel';
+import AdminRobuxStockPanel from '@/components/admin/AdminRobuxStockPanel';
 import {
   ADMIN_EASE,
   type AdminDashboardData,
@@ -71,16 +70,16 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
     subtitle: 'Tambah item baru, ubah harga, dan kontrol stok',
   },
   roblox: {
-    title: 'Multi-Akun Roblox Pool',
-    subtitle: 'Kelola 10-50+ cookie .ROBLOSECURITY dengan rotasi & failover',
+    title: 'Stok Robux',
+    subtitle: 'Kelola akun Roblox dan saldo stok yang tersedia untuk buyer',
+  },
+  robux_stock: {
+    title: 'Stok Robux',
+    subtitle: 'Kelola akun Roblox dan saldo stok yang tersedia untuk buyer',
   },
   gateways: {
     title: 'Gateway & Toko',
     subtitle: 'Midtrans, Tripay, kanal bayar, dan pengaturan toko',
-  },
-  stock_accounts: {
-    title: 'Akun Pengirim Robux',
-    subtitle: 'Kelola akun Premium untuk kirim Robux Via Username',
   },
 };
 
@@ -113,7 +112,7 @@ export default function HiddenAdminPage() {
   >({});
   const [busyOrderCode, setBusyOrderCode] = useState<string | null>(null);
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
-  const [busyManualCode, setBusyManualCode] = useState<string | null>(null);
+  const [serviceFilter, setServiceFilter] = useState<string>('all');
 
   // Editable settings buffers
   const [usernameRates, setUsernameRates] = useState<UsernameBaseRates>({
@@ -485,44 +484,6 @@ export default function HiddenAdminPage() {
     }
   }
 
-  async function handleMarkManualSent(invoiceCode: string, note: string) {
-    if (!token) return;
-    setBusyManualCode(invoiceCode);
-    setFeedback(null);
-    try {
-      const res = await fetch('/api/admin/roblox/manual-sent', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ invoiceCode, note }),
-      });
-      const json = (await res.json()) as { message?: string; error?: string };
-      if (!res.ok) {
-        setFeedback({
-          type: 'error',
-          text: json.error || 'Gagal menandai pesanan sebagai terkirim manual.',
-        });
-        return;
-      }
-      setFeedback({
-        type: 'success',
-        text:
-          json.message ||
-          `Invoice ${invoiceCode} ditandai terkirim manual dan kuota akun pool terpotong.`,
-      });
-      await fetchDashboard(token);
-    } catch {
-      setFeedback({
-        type: 'error',
-        text: 'Koneksi gagal saat menandai pesanan terkirim manual.',
-      });
-    } finally {
-      setBusyManualCode(null);
-    }
-  }
-
   async function handleDeleteReview(reviewId: string) {
     if (!token) return;
     setBusyReviewId(reviewId);
@@ -723,20 +684,14 @@ export default function HiddenAdminPage() {
     );
   }
 
-  const poolAccounts = dashboard?.settings.robloxPool || [];
-  const enabledPool = poolAccounts.filter((a) => a.enabled);
-  const pendingManualCount = dashboard?.manualReviews?.length ?? 0;
-  const poolTotalBalance = enabledPool.reduce(
-    (sum, a) => sum + (a.accountBalance ?? 0),
-    0
-  );
+  const robuxStockAccounts = dashboard?.settings.robuxStockAccounts || [];
+  const totalStockBalance = robuxStockAccounts
+    .filter((a) => a.enabled)
+    .reduce((s, a) => s + a.balance, 0);
   const liveStockText =
-    poolAccounts.length > 0
-      ? `${formatRobux(poolTotalBalance)} R$ (${enabledPool.length} akun)`
-      : dashboard?.settings.robloxAccount.accountBalance !== null &&
-          dashboard?.settings.robloxAccount.accountBalance !== undefined
-        ? `${formatRobux(dashboard.settings.robloxAccount.accountBalance)} R$`
-        : 'Belum terhubung';
+    totalStockBalance > 0
+      ? `${formatRobux(totalStockBalance)} R$ (${robuxStockAccounts.filter(a => a.enabled).length} akun)`
+      : 'Belum ada stok';
 
   const sidebarItems: Array<{
     id: AdminTab;
@@ -749,9 +704,7 @@ export default function HiddenAdminPage() {
       label: 'Pesanan',
       icon: Package,
       count:
-        pendingManualCount > 0
-          ? pendingManualCount
-          : dashboard?.summary.processingOrders || undefined,
+        dashboard?.summary.processingOrders || undefined,
     },
     {
       id: 'reviews',
@@ -768,14 +721,14 @@ export default function HiddenAdminPage() {
     },
     {
       id: 'roblox',
-      label: 'Akun Roblox Pool',
+      label: 'Stok Robux',
       icon: ShieldCheck,
-      count: enabledPool.length || undefined,
+      count: robuxStockAccounts.filter(a => a.enabled).length || undefined,
     },
     { id: 'gateways', label: 'Gateway & Toko', icon: CreditCard },
   ];
 
-  const isSystemTabActive = activeTab === 'roblox' || activeTab === 'gateways' || activeTab === 'stock_accounts';
+  const isSystemTabActive = activeTab === 'roblox' || activeTab === 'gateways';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -863,12 +816,6 @@ export default function HiddenAdminPage() {
               <p className="mt-0.5 font-mono text-sm font-bold text-[#003EE0] tabular-nums truncate">
                 {liveStockText}
               </p>
-              {poolAccounts.length === 0 &&
-                dashboard?.settings.robloxAccount.accountUsername && (
-                  <p className="mt-0.5 text-xs text-[#526075] truncate">
-                    @{dashboard.settings.robloxAccount.accountUsername}
-                  </p>
-                )}
             </div>
 
             <button
@@ -1141,19 +1088,15 @@ export default function HiddenAdminPage() {
               >
                 {activeTab === 'orders' && (
                   <>
-                    <AdminManualReviewPanel
-                      reviews={dashboard?.manualReviews || []}
-                      orders={dashboard?.orders || []}
-                      busyInvoiceCode={busyManualCode}
-                      onMarkSent={handleMarkManualSent}
-                    />
                     <AdminOrdersPanel
                       orders={dashboard?.orders || []}
                       statusFilter={statusFilter}
+                      serviceFilter={serviceFilter}
                       orderSearch={orderSearch}
                       busyOrderCode={busyOrderCode}
                       revealedPasswords={revealedPasswords}
                       onStatusFilterChange={setStatusFilter}
+                      onServiceFilterChange={setServiceFilter}
                       onOrderSearchChange={setOrderSearch}
                       onOrderAction={handleOrderAction}
                     />
@@ -1202,48 +1145,11 @@ export default function HiddenAdminPage() {
                   />
                 )}
 
-                {activeTab === 'roblox' && dashboard && (
-                  <AdminRobloxPanel
-                    robloxAccount={dashboard.settings.robloxAccount}
-                    robloxPool={poolAccounts}
-                    robloxCookieInput={robloxCookieInput}
-                    robloxGroupId={robloxGroupId}
-                    autoDispatchOnPaid={autoDispatchOnPaid}
-                    maxAutoDispatchRobux={maxAutoDispatchRobux}
-                    saving={saving}
-                    checkingRoblox={checkingRoblox}
-                    poolBusyId={poolBusyId}
-                    onCookieInputChange={setRobloxCookieInput}
-                    onGroupIdChange={setRobloxGroupId}
-                    onAutoDispatchChange={setAutoDispatchOnPaid}
-                    onMaxAutoDispatchChange={setMaxAutoDispatchRobux}
-                    onSaveRoblox={async () => {
-                      await patchSettings(
-                        {
-                          robloxAccount: {
-                            cookie: robloxCookieInput || undefined,
-                            groupId: robloxGroupId,
-                            autoDispatchOnPaid,
-                            maxAutoDispatchRobux: Number(maxAutoDispatchRobux),
-                          },
-                        },
-                        'Aturan global auto-dispatch Roblox tersimpan terenkripsi.'
-                      );
-                      setRobloxCookieInput('');
-                    }}
-                    onClearCookie={() =>
-                      patchSettings(
-                        { robloxAccount: { clearCookie: true } },
-                        'Cookie fallback tunggal telah dihapus.'
-                      )
-                    }
-                    onCheckRoblox={handleCheckRobloxCookie}
-                    onAddPoolAccount={handleAddPoolAccount}
-                    onAddPoolAccountManual={handleAddPoolAccountManual}
-                    onCheckPoolAccount={handleCheckPoolAccount}
-                    onTogglePoolAccount={handleTogglePoolAccount}
-                    onUpdatePoolAccount={handleUpdatePoolAccount}
-                    onDeletePoolAccount={handleDeletePoolAccount}
+                {activeTab === 'roblox' && dashboard && token && (
+                  <AdminRobuxStockPanel
+                    token={token}
+                    accounts={robuxStockAccounts}
+                    onRefresh={() => fetchDashboard(token)}
                   />
                 )}
 
@@ -1342,17 +1248,12 @@ export default function HiddenAdminPage() {
                   />
                 )}
 
-                {activeTab === 'stock_accounts' && token && (
-                  <motion.div
-                    key="stock_accounts"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.2 }}
-                    className="rounded-2xl border border-[#DCE5F2] bg-white p-5"
-                  >
-                    <AdminStockAccounts token={token} />
-                  </motion.div>
+                {activeTab === 'roblox' && dashboard && token && (
+                  <AdminRobuxStockPanel
+                    token={token}
+                    accounts={robuxStockAccounts}
+                    onRefresh={() => fetchDashboard(token)}
+                  />
                 )}
               </motion.div>
             </AnimatePresence>
@@ -1471,12 +1372,12 @@ export default function HiddenAdminPage() {
                       </span>
                       <div className="min-w-0">
                         <p className="font-display text-sm font-bold text-[#0F172A]">
-                          Multi-Akun Roblox Pool
+                          Stok Robux
                         </p>
                         <p className="text-xs text-[#526075] truncate">
-                          {poolAccounts.length > 0
-                            ? `${enabledPool.length} akun aktif · ${formatRobux(poolTotalBalance)} R$`
-                            : 'Tambah 10+ cookie .ROBLOSECURITY'}
+                          {robuxStockAccounts.length > 0
+                            ? `${robuxStockAccounts.filter(a => a.enabled).length} akun · ${formatRobux(totalStockBalance)} R$`
+                            : 'Tambahkan akun Roblox dan saldo'}
                         </p>
                       </div>
                     </div>
@@ -1502,31 +1403,6 @@ export default function HiddenAdminPage() {
                         </p>
                         <p className="text-xs text-[#526075] truncate">
                           API keys, webhook, kanal bayar, dan info toko
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[#526075]" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => selectTab('stock_accounts')}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
-                      activeTab === 'stock_accounts'
-                        ? 'border-[#0041E0] bg-[#EFF6FF]'
-                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#0041E0]">
-                        <User className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-display text-sm font-bold text-[#0F172A]">
-                          Akun Pengirim Robux
-                        </p>
-                        <p className="text-xs text-[#526075] truncate">
-                          Kelola akun Premium untuk kirim Robux Via Username
                         </p>
                       </div>
                     </div>

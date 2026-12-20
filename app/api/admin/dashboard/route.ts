@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractBearerToken, verifyAdminToken } from '@/lib/crypto';
 import { getMidtransKeySource, getTripayKeySources } from '@/lib/payments';
-import { getManualReviewOverview } from '@/lib/robux/manual-review';
 import { readDatabase } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -21,16 +20,8 @@ export async function GET(req: NextRequest) {
     hasLoginPassword: Boolean(o.encryptedLoginPassword),
   }));
 
-  // Antrean pengiriman semi-otomatis (worker merekomendasikan akun pool).
-  let manualReviews: Awaited<ReturnType<typeof getManualReviewOverview>> = [];
-  try {
-    manualReviews = await getManualReviewOverview();
-  } catch (err) {
-    console.error('[BloxFi] Gagal memuat antrean manual review:', err);
-  }
-
   const revenuePaid = db.orders
-    .filter((o) => o.status === 'paid' || o.status === 'processing' || o.status === 'completed')
+    .filter((o) => ['paid', 'processing', 'completed'].includes(o.status))
     .reduce((acc, o) => acc + o.subtotal, 0);
 
   const midtransKeySource = getMidtransKeySource(s);
@@ -59,6 +50,8 @@ export async function GET(req: NextRequest) {
       packages: s.packages,
       gameItems: s.gameItems,
       paymentChannels: s.paymentChannels,
+      robuxStockAccounts: s.robuxStockAccounts ?? [],
+      // Cookie .ROBLOSECURITY khusus Pending 5 Hari (beli Gamepass otomatis)
       robloxAccount: {
         hasCookie: Boolean(
           s.robloxAccount.encryptedCookie ||
@@ -78,20 +71,6 @@ export async function GET(req: NextRequest) {
         maxAutoDispatchRobux: s.robloxAccount.maxAutoDispatchRobux,
         groupId: s.robloxAccount.groupId,
       },
-      robloxPool: (s.robloxPool || []).map((acc) => ({
-        id: acc.id,
-        label: acc.label,
-        groupId: acc.groupId,
-        enabled: acc.enabled,
-        hasCookie: Boolean(acc.encryptedCookie),
-        accountUsername: acc.accountUsername,
-        accountUserId: acc.accountUserId,
-        accountBalance: acc.accountBalance,
-        isPremium: acc.isPremium,
-        lastCheckedAt: acc.lastCheckedAt,
-        lastUsedAt: acc.lastUsedAt,
-        lastError: acc.lastError,
-      })),
       gateways: {
         midtransEnabled: s.gateways.midtransEnabled,
         midtransProduction: s.gateways.midtransProduction,
@@ -115,6 +94,5 @@ export async function GET(req: NextRequest) {
     },
     orders,
     reviews: db.reviews,
-    manualReviews,
   });
 }

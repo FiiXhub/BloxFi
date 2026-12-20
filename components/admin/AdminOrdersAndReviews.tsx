@@ -30,10 +30,12 @@ import {
 interface AdminOrdersPanelProps {
   orders: AdminOrder[];
   statusFilter: string;
+  serviceFilter: string;
   orderSearch: string;
   busyOrderCode: string | null;
   revealedPasswords: Record<string, string>;
   onStatusFilterChange: (next: string) => void;
+  onServiceFilterChange: (next: string) => void;
   onOrderSearchChange: (next: string) => void;
   onOrderAction: (
     invoiceCode: string,
@@ -51,13 +53,23 @@ const STATUS_FILTERS: Array<{ id: string; label: string }> = [
   { id: 'cancelled', label: 'Batal' },
 ];
 
+const SERVICE_FILTERS: Array<{ id: string; label: string }> = [
+  { id: 'all', label: 'Semua Layanan' },
+  { id: 'robux_username', label: 'Via Username' },
+  { id: 'robux_instan', label: 'Via Login' },
+  { id: 'robux_5hari', label: 'Pending 5 Hari' },
+  { id: 'item_game', label: 'Item Game' },
+];
+
 export function AdminOrdersPanel({
   orders,
   statusFilter,
+  serviceFilter,
   orderSearch,
   busyOrderCode,
   revealedPasswords,
   onStatusFilterChange,
+  onServiceFilterChange,
   onOrderSearchChange,
   onOrderAction,
 }: AdminOrdersPanelProps) {
@@ -65,6 +77,7 @@ export function AdminOrdersPanel({
 
   const filteredOrders = orders.filter((order) => {
     if (statusFilter !== 'all' && order.status !== statusFilter) return false;
+    if (serviceFilter !== 'all' && order.serviceType !== serviceFilter) return false;
     if (orderSearch.trim()) {
       const q = orderSearch.trim().toLowerCase();
       return (
@@ -135,6 +148,27 @@ export function AdminOrdersPanel({
                 active
                   ? 'bg-[#0F172A] text-white'
                   : 'border border-[#DCE4F0] bg-[#FAFBFD] text-[#475569] hover:border-[#0041E0]/40 hover:text-[#0F172A]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Service Filter Bar */}
+      <div className="mt-2 flex flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-3.5">
+        {SERVICE_FILTERS.map((item) => {
+          const active = serviceFilter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onServiceFilterChange(item.id)}
+              className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#0047FF] text-white'
+                  : 'border border-[#DCE4F0] bg-[#FAFBFD] text-[#526075] hover:text-[#0F172A]'
               }`}
             >
               {item.label}
@@ -313,15 +347,39 @@ export function AdminOrdersPanel({
                       <option value="cancelled">Dibatalkan</option>
                     </select>
 
+                    {/* Tandai Selesai — Via Username & Via Login */}
                     {(order.serviceType === 'robux_username' ||
-                      order.serviceType === 'robux_5hari') && (
+                      order.serviceType === 'robux_instan' ||
+                      order.serviceType === 'item_game') &&
+                      (order.status === 'paid' || order.status === 'processing') && (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        disabled={isBusy}
+                        onClick={() =>
+                          onOrderAction(order.invoiceCode, { action: 'mark_sent' })
+                        }
+                        className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#15803D] px-3.5 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" />
+                        )}
+                        <span>Tandai Selesai</span>
+                      </motion.button>
+                    )}
+
+                    {/* Kirim Otomatis — Khusus Pending 5 Hari */}
+                    {order.serviceType === 'robux_5hari' &&
+                      (order.status === 'paid' || order.status === 'processing') && (
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         disabled={isBusy}
                         onClick={() =>
                           onOrderAction(order.invoiceCode, {
-                            action: 'dispatch_roblox',
+                            action: 'dispatch_5hari',
                           })
                         }
                         className="blx-sheen-btn inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-3.5 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"

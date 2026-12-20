@@ -55,19 +55,48 @@ export async function PATCH(
 
   try {
     const body = (await req.json()) as {
-      action?: 'update_status' | 'dispatch_roblox' | 'reveal_login_password';
+      action?: 'update_status' | 'mark_sent' | 'dispatch_5hari' | 'reveal_login_password';
       status?: OrderStatus;
       note?: string;
     };
 
+    // ── Lihat password akun buyer (robux_instan) ──────────────────────────────
     if (body.action === 'reveal_login_password') {
       const decrypted = decryptSecret(order.encryptedLoginPassword);
+      return NextResponse.json({ loginPassword: decrypted || null });
+    }
+
+    // ── Tandai Selesai (Via Username & Via Login) ─────────────────────────────
+    // Admin sudah kirim Robux/item secara manual, klik ini untuk selesaikan order.
+    if (body.action === 'mark_sent') {
+      const now = new Date().toISOString();
+      order.status = 'completed';
+      order.completedAt = now;
+      order.updatedAt = now;
+      order.dispatchLogs.push({
+        id: crypto.randomUUID(),
+        timestamp: now,
+        status: 'success',
+        message:
+          sanitizePlainText(body.note, 200) ||
+          'Admin BloxFi telah mengirim pesanan kamu. Terima kasih telah berbelanja di BloxFi!',
+      });
+      await writeDatabase(db);
       return NextResponse.json({
-        loginPassword: decrypted || null,
+        marked: true,
+        status: order.status,
+        log: order.dispatchLogs[order.dispatchLogs.length - 1],
       });
     }
 
-    if (body.action === 'dispatch_roblox') {
+    // ── Kirim Otomatis Gamepass 5 Hari via cookie .ROBLOSECURITY ─────────────
+    if (body.action === 'dispatch_5hari') {
+      if (order.serviceType !== 'robux_5hari') {
+        return NextResponse.json(
+          { error: 'Aksi dispatch otomatis hanya untuk layanan Robux 5 Hari.' },
+          { status: 400 }
+        );
+      }
       const result = await executeAutoRobuxDispatch(order, db.settings);
       order.status = result.nextStatus;
       order.dispatchLogs.push(result.log);
@@ -83,6 +112,7 @@ export async function PATCH(
       });
     }
 
+    // ── Update status manual (dropdown) ──────────────────────────────────────
     if (body.status && VALID_STATUSES.includes(body.status)) {
       const now = new Date().toISOString();
       order.status = body.status;
