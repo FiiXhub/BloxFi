@@ -16,7 +16,7 @@ export async function GET(
 ) {
   const { code } = await context.params;
   const normalized = decodeURIComponent(code).trim().toUpperCase();
-  const db = readDatabase();
+  const db = await readDatabase();
   const order = db.orders.find(
     (o) => o.invoiceCode.toUpperCase() === normalized
   );
@@ -61,7 +61,7 @@ export async function POST(
     return NextResponse.json({ error: 'Aksi tidak didukung.' }, { status: 400 });
   }
 
-  const db = readDatabase();
+  const db = await readDatabase();
   const order = db.orders.find(
     (o) => o.invoiceCode.toUpperCase() === normalized
   );
@@ -105,7 +105,7 @@ export async function POST(
     order.updatedAt = new Date().toISOString();
   }
 
-  writeDatabase(db);
+  await writeDatabase(db);
   const existingReview = db.reviews.find(
     (r) => r.invoiceCode.toUpperCase() === order.invoiceCode.toUpperCase()
   );

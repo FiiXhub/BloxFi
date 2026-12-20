@@ -1,17 +1,21 @@
-import fs from 'fs';
-import path from 'path';
+/**
+ * BloxFi — PostgreSQL-backed store (migrasi penuh dari bloxfii-store.json).
+ *
+ * Prinsip desain:
+ * - Nama fungsi ekspor identik dengan versi JSON lama agar route tidak perlu
+ *   berubah logikanya (hanya menambah `await`).
+ * - Rekaman lengkap OrderRecord/ReviewRecord disimpan lossless di kolom
+ *   `data JSONB`; kolom mirror (invoice_code, status, dst.) dipertahankan
+ *   untuk filter dan index.
+ * - Semua konfigurasi toko disimpan per-key di tabel `store_config` sebagai
+ *   JSONB, digabung dengan default kode saat dibaca (merge semantics sama
+ *   seperti pembacaan file JSON lama).
+ * - writeDatabase melakukan sinkronisasi snapshot penuh di dalam satu
+ *   transaksi yang dijaga pg_advisory_xact_lock agar dua request paralel
+ *   tidak menulis salinan yang saling menimpa.
+ */
+import { Pool, type PoolClient } from 'pg';
 
-// ─── Write lock sederhana untuk mencegah race condition ───────────────────────
-// Karena Next.js App Router berjalan single-process, Mutex berbasis Promise
-// cukup untuk menghindari dua request menulis bersamaan.
-let _writeLock: Promise<void> = Promise.resolve();
-
-function withWriteLock(fn: () => void): void {
-  _writeLock = _writeLock.then(() => {
-    fn();
-  });
-}
-// ──────────────────────────────────────────────────────────────────────────────
 import {
   DEFAULT_GAMEPASS_PACKAGES,
   DEFAULT_GAMEPASS_RATE_PER_100,
@@ -31,198 +35,385 @@ import type {
   StoreSettings,
 } from './types';
 
-interface PersistedDatabase {
+export interface PersistedDatabase {
   settings: StoreSettings;
   orders: OrderRecord[];
   reviews: ReviewRecord[];
 }
 
-function getSafeDataFilePath(): string {
-  const baseDir = path.resolve(process.cwd(), process.env.DATA_DIR || 'data');
-  const target = path.resolve(baseDir, 'bloxfii-store.json');
-  if (!target.startsWith(baseDir + path.sep)) {
-    throw new Error('Invalid DATA_DIR configuration');
+// ─── Koneksi PostgreSQL ──────────────────────────────────────────────────────
+
+let _pool: Pool | null = null;
+
+function getStorePool(): Pool {
+  if (_pool) return _pool;
+  const connectionString =
+    process.env.STORE_DATABASE_URL ||
+    process.env.DATABASE_URL ||
+    process.env.ROBUX_DATABASE_URL;
+  if (!connectionString) {
+    throw new Error(
+      '[BloxFi] STORE_DATABASE_URL / DATABASE_URL / ROBUX_DATABASE_URL belum diset.'
+    );
   }
-  if (!fs.existsSync(baseDir)) {
-    fs.mkdirSync(baseDir, { recursive: true });
-  }
-  return target;
+  _pool = new Pool({
+    connectionString,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 5_000,
+    ssl: false,
+  });
+  _pool.on('error', (err) => {
+    console.error('[BloxFi] Store PostgreSQL pool error:', err.message);
+  });
+  return _pool;
 }
 
-function createDefaultDatabase(): PersistedDatabase {
+// ─── Default settings (sama seperti createDefaultDatabase versi JSON) ────────
+
+function buildDefaultSettings(): StoreSettings {
   return {
-    settings: {
-      storeName: 'BloxFi',
-      domain: 'bloxfi.id',
-      announcement:
-        'Pengiriman Robux Via Username otomatis dari akun Roblox Premium 24/7 setelah pembayaran terkonfirmasi.',
-      whatsappUrl: 'https://wa.me/6281200000000',
-      whatsappAdminLogin: 'https://wa.me/6285157736502',
-      whatsappAdminGamepass: 'https://wa.me/6281239327759',
-      operatingHours: 'Otomatis 24 Jam (CS 08.00 - 23.00 WIB)',
-      serviceAvailability: {
-        robux_username: true,
-        robux_5hari: true,
-        robux_instan: true,
-        item_game: true,
-      },
-      usernameRates: { ...DEFAULT_USERNAME_RATES },
-      gamepassRatePer100: DEFAULT_GAMEPASS_RATE_PER_100,
-      instanRates: { ...DEFAULT_INSTAN_RATES },
-      packages: {
-        robux_username: DEFAULT_USERNAME_PACKAGES.map((p) => ({ ...p })),
-        robux_5hari: DEFAULT_GAMEPASS_PACKAGES.map((p) => ({ ...p })),
-        robux_instan: DEFAULT_INSTAN_PACKAGES.map((p) => ({ ...p })),
-      },
-      gameItems: DEFAULT_GAME_ITEMS.map((item) => ({ ...item })),
-      paymentChannels: DEFAULT_PAYMENT_CHANNELS.map((c) => ({ ...c })),
-      robloxAccount: {
-        encryptedCookie: null,
-        lastCheckedAt: null,
-        accountUsername: null,
-        accountUserId: null,
-        accountBalance: null,
-        isPremium: false,
-        autoDispatchOnPaid: true,
-        maxAutoDispatchRobux: 5000,
-        groupId: '',
-      },
-      robloxPool: [],
-      gateways: {
-        midtransEnabled: true,
-        midtransProduction: process.env.MIDTRANS_IS_PRODUCTION === 'true',
-        encryptedMidtransServerKey: null,
-        midtransClientKey: process.env.MIDTRANS_CLIENT_KEY || null,
-        tripayEnabled: true,
-        tripayProduction: process.env.TRIPAY_IS_PRODUCTION === 'true',
-        encryptedTripayApiKey: null,
-        encryptedTripayPrivateKey: null,
-        tripayMerchantCode: process.env.TRIPAY_MERCHANT_CODE || null,
-      },
-      adminPasswordHash: null,
-      adminPasswordSalt: null,
+    storeName: 'BloxFi',
+    domain: 'bloxfi.id',
+    announcement:
+      'Pengiriman Robux Via Username otomatis dari akun Roblox Premium 24/7 setelah pembayaran terkonfirmasi.',
+    whatsappUrl: 'https://wa.me/6281200000000',
+    whatsappAdminLogin: 'https://wa.me/6285157736502',
+    whatsappAdminGamepass: 'https://wa.me/6281239327759',
+    operatingHours: 'Otomatis 24 Jam (CS 08.00 - 23.00 WIB)',
+    serviceAvailability: {
+      robux_username: true,
+      robux_5hari: true,
+      robux_instan: true,
+      item_game: true,
     },
-    orders: [],
-    reviews: [],
+    usernameRates: { ...DEFAULT_USERNAME_RATES },
+    gamepassRatePer100: DEFAULT_GAMEPASS_RATE_PER_100,
+    instanRates: { ...DEFAULT_INSTAN_RATES },
+    packages: {
+      robux_username: DEFAULT_USERNAME_PACKAGES.map((p) => ({ ...p })),
+      robux_5hari: DEFAULT_GAMEPASS_PACKAGES.map((p) => ({ ...p })),
+      robux_instan: DEFAULT_INSTAN_PACKAGES.map((p) => ({ ...p })),
+    },
+    gameItems: DEFAULT_GAME_ITEMS.map((item) => ({ ...item })),
+    paymentChannels: DEFAULT_PAYMENT_CHANNELS.map((c) => ({ ...c })),
+    robloxAccount: {
+      encryptedCookie: null,
+      lastCheckedAt: null,
+      accountUsername: null,
+      accountUserId: null,
+      accountBalance: null,
+      isPremium: false,
+      autoDispatchOnPaid: true,
+      maxAutoDispatchRobux: 5000,
+      groupId: '',
+    },
+    robloxPool: [],
+    gateways: {
+      midtransEnabled: true,
+      midtransProduction: process.env.MIDTRANS_IS_PRODUCTION === 'true',
+      encryptedMidtransServerKey: null,
+      midtransClientKey: process.env.MIDTRANS_CLIENT_KEY || null,
+      tripayEnabled: true,
+      tripayProduction: process.env.TRIPAY_IS_PRODUCTION === 'true',
+      encryptedTripayApiKey: null,
+      encryptedTripayPrivateKey: null,
+      tripayMerchantCode: process.env.TRIPAY_MERCHANT_CODE || null,
+    },
+    adminPasswordHash: null,
+    adminPasswordSalt: null,
   };
 }
 
-export function readDatabase(): PersistedDatabase {
-  const filePath = getSafeDataFilePath();
-  if (!fs.existsSync(filePath)) {
-    const initial = createDefaultDatabase();
-    writeDatabase(initial);
-    return initial;
+// ─── Pemetaan StoreSettings <-> baris store_config ───────────────────────────
+
+type ConfigRowMap = Record<string, unknown>;
+
+function mapSettingsToConfigRows(s: StoreSettings): Array<[string, unknown]> {
+  const storeInfo = {
+    storeName: s.storeName,
+    domain: s.domain,
+    announcement: s.announcement,
+    whatsappUrl: s.whatsappUrl,
+    whatsappAdminLogin: s.whatsappAdminLogin,
+    whatsappAdminGamepass: s.whatsappAdminGamepass,
+    operatingHours: s.operatingHours,
+  };
+  const rates = {
+    usernameRates: s.usernameRates,
+    gamepassRatePer100: s.gamepassRatePer100,
+    instanRates: s.instanRates,
+  };
+  const packages = {
+    robux_username: s.packages.robux_username,
+    robux_5hari: s.packages.robux_5hari,
+    robux_instan: s.packages.robux_instan,
+  };
+  const adminCredentials = {
+    adminPasswordHash: s.adminPasswordHash,
+    adminPasswordSalt: s.adminPasswordSalt,
+  };
+  return [
+    ['store_info', storeInfo],
+    ['service_availability', s.serviceAvailability],
+    ['rates', rates],
+    ['packages', packages],
+    ['game_items', s.gameItems],
+    ['payment_channels', s.paymentChannels],
+    ['roblox_account', s.robloxAccount],
+    ['roblox_pool', s.robloxPool],
+    ['gateways', s.gateways],
+    ['admin_credentials', adminCredentials],
+  ];
+}
+
+function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
+  const d = buildDefaultSettings();
+
+  const storeInfo = (cfg.store_info ?? null) as Record<string, unknown> | null;
+  const rates = (cfg.rates ?? null) as Record<string, unknown> | null;
+  const packages = (cfg.packages ?? null) as Record<string, unknown> | null;
+  const adminCreds = (cfg.admin_credentials ?? null) as Record<string, unknown> | null;
+  const serviceAvail = (cfg.service_availability ?? null) as Record<string, unknown> | null;
+  const ratesUsername = (rates?.usernameRates ?? null) as Record<string, unknown> | null;
+  const ratesInstan = (rates?.instanRates ?? null) as Record<string, unknown> | null;
+  const robloxAccount = (cfg.roblox_account ?? null) as Record<string, unknown> | null;
+  const gateways = (cfg.gateways ?? null) as Record<string, unknown> | null;
+
+  const rawStoreName = typeof storeInfo?.storeName === 'string' ? storeInfo.storeName : '';
+  const rawDomain = typeof storeInfo?.domain === 'string' ? storeInfo.domain : '';
+
+  const settings: StoreSettings = {
+    ...d,
+    storeName:
+      !rawStoreName || rawStoreName === 'Bloxfii' ? 'BloxFi' : rawStoreName,
+    domain: !rawDomain || rawDomain === 'bloxfii.id' ? 'bloxfi.id' : rawDomain,
+    announcement:
+      typeof storeInfo?.announcement === 'string' && storeInfo.announcement
+        ? storeInfo.announcement
+        : d.announcement,
+    whatsappUrl:
+      typeof storeInfo?.whatsappUrl === 'string' && storeInfo.whatsappUrl
+        ? storeInfo.whatsappUrl
+        : d.whatsappUrl,
+    whatsappAdminLogin:
+      typeof storeInfo?.whatsappAdminLogin === 'string' && storeInfo.whatsappAdminLogin
+        ? storeInfo.whatsappAdminLogin
+        : d.whatsappAdminLogin,
+    whatsappAdminGamepass:
+      typeof storeInfo?.whatsappAdminGamepass === 'string' && storeInfo.whatsappAdminGamepass
+        ? storeInfo.whatsappAdminGamepass
+        : d.whatsappAdminGamepass,
+    operatingHours:
+      typeof storeInfo?.operatingHours === 'string' && storeInfo.operatingHours
+        ? storeInfo.operatingHours
+        : d.operatingHours,
+    serviceAvailability: {
+      ...d.serviceAvailability,
+      ...(serviceAvail || {}),
+    } as StoreSettings['serviceAvailability'],
+    usernameRates: {
+      ...d.usernameRates,
+      ...(ratesUsername || {}),
+    } as StoreSettings['usernameRates'],
+    gamepassRatePer100:
+      typeof rates?.gamepassRatePer100 === 'number' && rates.gamepassRatePer100 > 0
+        ? rates.gamepassRatePer100
+        : d.gamepassRatePer100,
+    instanRates: {
+      ...d.instanRates,
+      ...(ratesInstan || {}),
+    } as StoreSettings['instanRates'],
+    packages: {
+      robux_username: (Array.isArray(packages?.robux_username)
+        ? (packages!.robux_username as StoreSettings['packages']['robux_username'])
+        : d.packages.robux_username),
+      robux_5hari: (Array.isArray(packages?.robux_5hari)
+        ? (packages!.robux_5hari as StoreSettings['packages']['robux_5hari'])
+        : d.packages.robux_5hari),
+      robux_instan: (Array.isArray(packages?.robux_instan)
+        ? (packages!.robux_instan as StoreSettings['packages']['robux_instan'])
+        : d.packages.robux_instan),
+    },
+    gameItems: Array.isArray(cfg.game_items)
+      ? (cfg.game_items as StoreSettings['gameItems'])
+      : d.gameItems,
+    paymentChannels: Array.isArray(cfg.payment_channels)
+      ? (cfg.payment_channels as StoreSettings['paymentChannels'])
+      : d.paymentChannels,
+    robloxAccount: {
+      ...d.robloxAccount,
+      ...(robloxAccount || {}),
+    } as StoreSettings['robloxAccount'],
+    robloxPool: Array.isArray(cfg.roblox_pool)
+      ? (cfg.roblox_pool as StoreSettings['robloxPool'])
+      : [],
+    gateways: {
+      ...d.gateways,
+      ...(gateways || {}),
+    } as StoreSettings['gateways'],
+    adminPasswordHash:
+      typeof adminCreds?.adminPasswordHash === 'string'
+        ? adminCreds.adminPasswordHash
+        : null,
+    adminPasswordSalt:
+      typeof adminCreds?.adminPasswordSalt === 'string'
+        ? adminCreds.adminPasswordSalt
+        : null,
+  };
+
+  return settings;
+}
+
+// ─── Validasi UUID ────────────────────────────────────────────────────────────
+
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+function assertUuid(value: string, label: string): string {
+  if (!UUID_REGEX.test(value)) {
+    throw new Error(`[BloxFi] ${label} bukan UUID valid: ${value.slice(0, 12)}…`);
   }
+  return value;
+}
+
+// ─── readDatabase ──────────────────────────────────────────────────────────────
+
+export async function readDatabase(): Promise<PersistedDatabase> {
+  const pool = getStorePool();
+
+  let cfgRows: Array<{ key: string; value: unknown }>;
+  let orderRows: Array<{ data: unknown }>;
+  let reviewRows: Array<{ data: unknown }>;
 
   try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<PersistedDatabase>;
-    const defaults = createDefaultDatabase();
-
-    const parsedSettings = parsed.settings;
-    const migratedStoreName =
-      !parsedSettings?.storeName || parsedSettings.storeName === 'Bloxfii'
-        ? 'BloxFi'
-        : parsedSettings.storeName;
-    const migratedDomain =
-      !parsedSettings?.domain || parsedSettings.domain === 'bloxfii.id'
-        ? 'bloxfi.id'
-        : parsedSettings.domain;
-
-    return {
-      settings: {
-        ...defaults.settings,
-        ...(parsedSettings || {}),
-        storeName: migratedStoreName,
-        domain: migratedDomain,
-        serviceAvailability: {
-          ...defaults.settings.serviceAvailability,
-          ...(parsedSettings?.serviceAvailability || {}),
-        },
-        usernameRates: {
-          ...defaults.settings.usernameRates,
-          ...(parsedSettings?.usernameRates || {}),
-        },
-        instanRates: {
-          ...defaults.settings.instanRates,
-          ...(parsedSettings?.instanRates || {}),
-        },
-        packages: {
-          robux_username:
-            parsedSettings?.packages?.robux_username ||
-            defaults.settings.packages.robux_username,
-          robux_5hari:
-            parsedSettings?.packages?.robux_5hari ||
-            defaults.settings.packages.robux_5hari,
-          robux_instan:
-            parsedSettings?.packages?.robux_instan ||
-            defaults.settings.packages.robux_instan,
-        },
-        gameItems: parsedSettings?.gameItems || defaults.settings.gameItems,
-        paymentChannels:
-          parsedSettings?.paymentChannels || defaults.settings.paymentChannels,
-        robloxAccount: {
-          ...defaults.settings.robloxAccount,
-          ...(parsedSettings?.robloxAccount || {}),
-        },
-        robloxPool: Array.isArray(parsedSettings?.robloxPool)
-          ? parsedSettings.robloxPool
-          : [],
-        gateways: {
-          ...defaults.settings.gateways,
-          ...(parsedSettings?.gateways || {}),
-        },
-      },
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
-      reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
-    };
+    const [cfgRes, ordersRes, reviewsRes] = await Promise.all([
+      pool.query('SELECT key, value FROM store_config'),
+      pool.query('SELECT data FROM orders ORDER BY created_at DESC'),
+      pool.query('SELECT data FROM reviews ORDER BY created_at DESC'),
+    ]);
+    cfgRows = cfgRes.rows as Array<{ key: string; value: unknown }>;
+    orderRows = ordersRes.rows as Array<{ data: unknown }>;
+    reviewRows = reviewsRes.rows as Array<{ data: unknown }>;
   } catch (err) {
-    // Jangan hapus data secara diam-diam — log error dan lempar exception
-    // agar operator tahu ada masalah. Silent data loss lebih berbahaya
-    // daripada server error yang terlihat.
-    console.error('[BloxFi] CRITICAL: readDatabase failed, database may be corrupted.', err);
-    throw new Error(
-      'Database corrupted or unreadable. Check server logs immediately.'
+    console.error('[BloxFi] CRITICAL: readDatabase (PostgreSQL) gagal.', err);
+    throw new Error('Database tidak dapat dibaca. Periksa log server segera.');
+  }
+
+  const cfg: ConfigRowMap = {};
+  for (const row of cfgRows) {
+    cfg[row.key] = row.value;
+  }
+
+  return {
+    settings: mergeSettingsFromConfig(cfg),
+    orders: orderRows.map((r) => r.data as OrderRecord),
+    reviews: reviewRows.map((r) => r.data as ReviewRecord),
+  };
+}
+
+// ─── writeDatabase ─────────────────────────────────────────────────────────────
+
+// Kunci advisory tetap — semua penulis snapshot store memakai kunci yang sama.
+const STORE_ADVISORY_LOCK_KEY = 918273645;
+
+export async function writeDatabase(db: PersistedDatabase): Promise<void> {
+  const pool = getStorePool();
+  const client: PoolClient = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [
+      STORE_ADVISORY_LOCK_KEY,
+    ]);
+
+    // 1. Upsert seluruh baris konfigurasi toko.
+    for (const [key, value] of mapSettingsToConfigRows(db.settings)) {
+      await client.query(
+        `INSERT INTO store_config (key, value, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (key) DO UPDATE
+           SET value = EXCLUDED.value,
+               updated_at = NOW()`,
+        [key, JSON.stringify(value ?? null)]
+      );
+    }
+
+    // 2. Sinkronisasi snapshot orders (upsert + hapus baris yang tidak ada lagi).
+    const orderIds = db.orders.map((o) => assertUuid(o.id, 'order.id'));
+    await client.query(
+      `DELETE FROM orders WHERE id <> ALL($1::uuid[])`,
+      [orderIds]
     );
+    for (const o of db.orders) {
+      await client.query(
+        `INSERT INTO orders (
+           id, invoice_code, service_type, status, roblox_username,
+           robux_amount, created_at, updated_at, data
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
+         ON CONFLICT (id) DO UPDATE SET
+           invoice_code    = EXCLUDED.invoice_code,
+           service_type    = EXCLUDED.service_type,
+           status          = EXCLUDED.status,
+           roblox_username = EXCLUDED.roblox_username,
+           robux_amount    = EXCLUDED.robux_amount,
+           created_at      = EXCLUDED.created_at,
+           updated_at      = EXCLUDED.updated_at,
+           data            = EXCLUDED.data`,
+        [
+          assertUuid(o.id, 'order.id'),
+          o.invoiceCode,
+          o.serviceType,
+          o.status,
+          o.robloxUsername,
+          o.robuxAmount,
+          o.createdAt,
+          o.updatedAt,
+          JSON.stringify(o),
+        ]
+      );
+    }
+
+    // 3. Sinkronisasi snapshot reviews.
+    const reviewIds = db.reviews.map((r) => assertUuid(r.id, 'review.id'));
+    await client.query(
+      `DELETE FROM reviews WHERE id <> ALL($1::uuid[])`,
+      [reviewIds]
+    );
+    for (const r of db.reviews) {
+      const orderId =
+        r.orderId && UUID_REGEX.test(r.orderId) ? r.orderId : null;
+      await client.query(
+        `INSERT INTO reviews (
+           id, invoice_code, order_id, rating, created_at, data
+         ) VALUES ($1,$2,$3,$4,$5,$6::jsonb)
+         ON CONFLICT (id) DO UPDATE SET
+           invoice_code = EXCLUDED.invoice_code,
+           order_id     = EXCLUDED.order_id,
+           rating       = EXCLUDED.rating,
+           created_at   = EXCLUDED.created_at,
+           data         = EXCLUDED.data`,
+        [
+          assertUuid(r.id, 'review.id'),
+          r.invoiceCode,
+          orderId,
+          r.rating,
+          r.createdAt,
+          JSON.stringify(r),
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    console.error('[BloxFi] CRITICAL: writeDatabase (PostgreSQL) gagal.', err);
+    throw err;
+  } finally {
+    client.release();
   }
 }
 
-export function writeDatabase(db: PersistedDatabase): void {
-  withWriteLock(() => {
-    const filePath = getSafeDataFilePath();
-    const tempPath = `${filePath}.${process.pid}.tmp`;
-
-    // Tulis ke temp file dulu (atomic write)
-    fs.writeFileSync(tempPath, JSON.stringify(db, null, 2), 'utf8');
-    fs.renameSync(tempPath, filePath);
-
-    // Backup otomatis — simpan 1 backup rolling per hari
-    try {
-      const baseDir = path.dirname(filePath);
-      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-      const backupPath = path.join(baseDir, `bloxfii-store.backup-${today}.json`);
-      // Hanya tulis backup sekali per hari (jika sudah ada hari ini, skip)
-      if (!fs.existsSync(backupPath)) {
-        fs.copyFileSync(filePath, backupPath);
-        // Hapus backup lebih dari 7 hari
-        const files = fs.readdirSync(baseDir);
-        const backupFiles = files
-          .filter((f) => f.startsWith('bloxfii-store.backup-') && f.endsWith('.json'))
-          .sort();
-        if (backupFiles.length > 7) {
-          const toDelete = backupFiles.slice(0, backupFiles.length - 7);
-          for (const f of toDelete) {
-            fs.unlinkSync(path.join(baseDir, f));
-          }
-        }
-      }
-    } catch (backupErr) {
-      // Backup gagal tidak boleh menghentikan operasi utama
-      console.warn('[BloxFi] Backup failed (non-critical):', backupErr);
-    }
-  });
-}
+// ─── Public storefront projection ──────────────────────────────────────────────
 
 function maskUsername(username: string): string {
   const clean = username.trim();
@@ -230,8 +421,8 @@ function maskUsername(username: string): string {
   return `${clean.slice(0, Math.min(4, clean.length - 2))}***`;
 }
 
-export function getPublicStorefrontData(): PublicStorefrontData {
-  const db = readDatabase();
+export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
+  const db = await readDatabase();
   const s = db.settings;
 
   const activeChannels = s.paymentChannels.filter((channel) => {

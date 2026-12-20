@@ -41,7 +41,7 @@ export async function PATCH(
     );
   }
   const normalized = decodedCode.trim().toUpperCase();
-  const db = readDatabase();
+  const db = await readDatabase();
   const order = db.orders.find(
     (o) => o.invoiceCode.toUpperCase() === normalized
   );
@@ -75,7 +75,7 @@ export async function PATCH(
         order.completedAt = new Date().toISOString();
       }
       order.updatedAt = new Date().toISOString();
-      writeDatabase(db);
+      await writeDatabase(db);
       return NextResponse.json({
         dispatched: result.delivered,
         log: result.log,
@@ -106,7 +106,7 @@ export async function PATCH(
           sanitizePlainText(body.note, 200) ||
           `Admin memperbarui status pesanan menjadi ${body.status}.`,
       });
-      writeDatabase(db);
+      await writeDatabase(db);
       return NextResponse.json({ updated: true, status: order.status });
     }
 

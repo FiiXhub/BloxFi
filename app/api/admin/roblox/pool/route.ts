@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       enabled?: boolean;
     };
 
-    const db = readDatabase();
+    const db = await readDatabase();
     if (!Array.isArray(db.settings.robloxPool)) {
       db.settings.robloxPool = [];
     }
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
         existing.isPremium = Boolean(check.isPremium);
         existing.lastCheckedAt = now;
         existing.lastError = null;
-        writeDatabase(db);
+        await writeDatabase(db);
 
         return NextResponse.json({
           account: sanitizePoolItem(existing),
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
       };
 
       pool.unshift(created);
-      writeDatabase(db);
+      await writeDatabase(db);
 
       return NextResponse.json({
         account: sanitizePoolItem(created),
@@ -188,7 +188,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      writeDatabase(db);
+      await writeDatabase(db);
 
       const totalBalance = pool
         .filter((a) => a.enabled && typeof a.accountBalance === 'number')
@@ -217,7 +217,7 @@ export async function POST(req: NextRequest) {
       }
       target.enabled =
         typeof body.enabled === 'boolean' ? body.enabled : !target.enabled;
-      writeDatabase(db);
+      await writeDatabase(db);
       return NextResponse.json({
         account: sanitizePoolItem(target),
         message: `Akun @${target.accountUsername || target.label} ${target.enabled ? 'diaktifkan' : 'dijeda'}.`,
@@ -239,7 +239,7 @@ export async function POST(req: NextRequest) {
       if (typeof body.groupId === 'string') {
         target.groupId = body.groupId.replace(/\D/g, '').slice(0, 20);
       }
-      writeDatabase(db);
+      await writeDatabase(db);
       return NextResponse.json({
         account: sanitizePoolItem(target),
         message: `Pengaturan akun @${target.accountUsername || target.label} diperbarui.`,
@@ -255,7 +255,7 @@ export async function POST(req: NextRequest) {
         );
       }
       const [removed] = pool.splice(idx, 1);
-      writeDatabase(db);
+      await writeDatabase(db);
       return NextResponse.json({
         deleted: true,
         message: `Akun @${removed.accountUsername || removed.label} dihapus dari Pool.`,

@@ -38,7 +38,7 @@ function sanitizeComment(raw: string): string {
 }
 
 export async function GET(req: NextRequest) {
-  const db = readDatabase();
+  const db = await readDatabase();
   const serviceParam = req.nextUrl.searchParams.get('service') || '';
 
   const filtered = VALID_SERVICE_FILTERS.has(serviceParam as ServiceType)
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = readDatabase();
+  const db = await readDatabase();
   const order = db.orders.find(
     (o) =>
       o.invoiceCode.toUpperCase() === rawInvoice &&
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
           resolvedDisplayName = lookup.displayName;
           order.robloxDisplayName = lookup.displayName;
         }
-        writeDatabase(db);
+        await writeDatabase(db);
       }
     } catch {
       // Non-fatal: UI falls back gracefully if Roblox thumbnail API is temporarily unreachable
@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
   };
 
   db.reviews.unshift(newReview);
-  writeDatabase(db);
+  await writeDatabase(db);
 
   return NextResponse.json(
     {

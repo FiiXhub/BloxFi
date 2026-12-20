@@ -5,3 +5,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+pendingproyek.md
+.kiro/
+TOP UP_20260606_122706_0000.png
+

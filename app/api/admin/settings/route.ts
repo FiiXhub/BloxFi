@@ -83,7 +83,7 @@ export async function PATCH(req: NextRequest) {
       };
     };
 
-    const db = readDatabase();
+    const db = await readDatabase();
     const s = db.settings;
 
     if (body.storeInfo) {
@@ -344,7 +344,7 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    writeDatabase(db);
+    await writeDatabase(db);
     return NextResponse.json({ saved: true });
   } catch {
     return NextResponse.json(

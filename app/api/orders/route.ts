@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = readDatabase();
+    const db = await readDatabase();
     const settings = db.settings;
 
     if (!settings.serviceAvailability[serviceType]) {
@@ -308,7 +308,7 @@ export async function POST(req: NextRequest) {
     order.paymentInstruction = payment.instruction;
 
     db.orders.unshift(order);
-    writeDatabase(db);
+    await writeDatabase(db);
 
     return NextResponse.json(
       { order: sanitizeOrderForPublic(order) },

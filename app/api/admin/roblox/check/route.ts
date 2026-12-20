@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
   }
 
-  const db = readDatabase();
+  const db = await readDatabase();
   const cookie = getEffectiveRobloxCookie(db.settings);
 
   if (!cookie) {
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     db.settings.robloxAccount.accountBalance = check.balance ?? null;
     db.settings.robloxAccount.isPremium = Boolean(check.isPremium);
   }
-  writeDatabase(db);
+  await writeDatabase(db);
 
   return NextResponse.json(check);
 }

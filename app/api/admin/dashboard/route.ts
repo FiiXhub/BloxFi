@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
   }
 
-  const db = readDatabase();
+  const db = await readDatabase();
   const s = db.settings;
 
   const orders = db.orders.map((o) => ({

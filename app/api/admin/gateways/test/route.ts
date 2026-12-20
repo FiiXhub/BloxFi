@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as { gateway?: string };
-    const db = readDatabase();
+    const db = await readDatabase();
 
     if (body.gateway === 'midtrans') {
       const result = await testMidtransConnection(db.settings);

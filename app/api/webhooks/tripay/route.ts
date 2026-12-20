@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
     const signature = req.headers.get('x-callback-signature') || '';
-    const db = readDatabase();
+    const db = await readDatabase();
     const { privateKey } = getTripayCredentials(db.settings);
 
     if (!privateKey) {
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       });
 
       // Simpan status paid dulu — balas Tripay dengan 200 OK segera
-      writeDatabase(db);
+      await writeDatabase(db);
 
       // Push ke Redis queue untuk sistem Via Username jika serviceType = robux_username
       if (order.serviceType === 'robux_username' && order.robloxUserId) {
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
       if (db.settings.robloxAccount.autoDispatchOnPaid) {
         setImmediate(async () => {
           try {
-            const freshDb = readDatabase();
+            const freshDb = await readDatabase();
             const freshOrder = freshDb.orders.find(
               (o) => o.invoiceCode === payload.merchant_ref
             );
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
               freshOrder.completedAt = new Date().toISOString();
             }
             freshOrder.updatedAt = new Date().toISOString();
-            writeDatabase(freshDb);
+            await writeDatabase(freshDb);
           } catch (dispatchErr) {
             console.error('[BloxFi] Async dispatch (Tripay) failed:', dispatchErr);
           }
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     ) {
       order.status = 'cancelled';
       order.updatedAt = new Date().toISOString();
-      writeDatabase(db);
+      await writeDatabase(db);
     }
 
     return NextResponse.json({ success: true });

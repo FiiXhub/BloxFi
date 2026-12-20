@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
       fraud_status?: string;
     };
 
-    const db = readDatabase();
+    const db = await readDatabase();
     const serverKey = getMidtransServerKey(db.settings);
 
     if (!serverKey) {
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
       });
 
       // Simpan status paid dulu — balas Midtrans dengan 200 OK segera
-      writeDatabase(db);
+      await writeDatabase(db);
 
       // Push ke Redis queue untuk sistem Via Username jika serviceType = robux_username
       if (order.serviceType === 'robux_username' && order.robloxUserId) {
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
       if (db.settings.robloxAccount.autoDispatchOnPaid) {
         setImmediate(async () => {
           try {
-            const freshDb = readDatabase();
+            const freshDb = await readDatabase();
             const freshOrder = freshDb.orders.find(
               (o) => o.invoiceCode === payload.order_id
             );
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
               freshOrder.completedAt = new Date().toISOString();
             }
             freshOrder.updatedAt = new Date().toISOString();
-            writeDatabase(freshDb);
+            await writeDatabase(freshDb);
           } catch (dispatchErr) {
             console.error('[BloxFi] Async dispatch (Midtrans) failed:', dispatchErr);
           }
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
     ) {
       order.status = 'cancelled';
       order.updatedAt = new Date().toISOString();
-      writeDatabase(db);
+      await writeDatabase(db);
     }
 
     return NextResponse.json({ status: 'ok' });

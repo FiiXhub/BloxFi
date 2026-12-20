@@ -3,7 +3,7 @@ import { getPublicStorefrontData } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  const storefrontData = getPublicStorefrontData();
+export default async function HomePage() {
+  const storefrontData = await getPublicStorefrontData();
   return <StorefrontClient initialData={storefrontData} />;
 }

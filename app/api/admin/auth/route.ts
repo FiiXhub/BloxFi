@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const envPasscode = process.env.ADMIN_PASSCODE?.trim();
-  const db = readDatabase();
+  const db = await readDatabase();
   const hasStoredHash = Boolean(
     db.settings.adminPasswordHash && db.settings.adminPasswordSalt
   );
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     const envPasscode = process.env.ADMIN_PASSCODE?.trim();
-    const db = readDatabase();
+    const db = await readDatabase();
     const hasStoredHash = Boolean(
       db.settings.adminPasswordHash && db.settings.adminPasswordSalt
     );
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       const { hash, salt } = hashPassword(password);
       db.settings.adminPasswordHash = hash;
       db.settings.adminPasswordSalt = salt;
-      writeDatabase(db);
+      await writeDatabase(db);
 
       const token = createAdminToken();
       return NextResponse.json({ token, mode: 'setup_complete' });

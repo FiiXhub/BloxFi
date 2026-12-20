@@ -22,7 +22,7 @@ export async function DELETE(
     );
   }
 
-  const db = readDatabase();
+  const db = await readDatabase();
   const idx = db.reviews.findIndex((r) => r.id === cleanId);
   if (idx === -1) {
     return NextResponse.json(
@@ -32,7 +32,7 @@ export async function DELETE(
   }
 
   db.reviews.splice(idx, 1);
-  writeDatabase(db);
+  await writeDatabase(db);
 
   return NextResponse.json({ deleted: true, id: cleanId });
 }
