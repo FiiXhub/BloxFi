@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { enqueueRobuxTransfer } from '@/lib/robux/queue';
 import { executeAutoRobuxDispatch } from '@/lib/roblox-fulfillment';
 import {
   readDatabase,
@@ -95,17 +96,52 @@ export async function POST(
     message: `Pembayaran Sandbox (${order.paymentGateway.toUpperCase()}) terkonfirmasi.`,
   });
 
-  if (db.settings.robloxAccount.autoDispatchOnPaid) {
-    const dispatchResult = await executeAutoRobuxDispatch(order, db.settings);
-    order.status = dispatchResult.nextStatus;
-    order.dispatchLogs.push(dispatchResult.log);
-    if (dispatchResult.delivered) {
-      order.completedAt = new Date().toISOString();
-    }
-    order.updatedAt = new Date().toISOString();
+  // Simpan status paid dulu — sama seperti webhook produksi
+  await writeDatabase(db);
+
+  // Push ke Redis queue untuk layanan robux_username (sama seperti webhook Midtrans/Tripay)
+  if (order.serviceType === 'robux_username' && order.robloxUserId) {
+    setImmediate(async () => {
+      try {
+        await enqueueRobuxTransfer({
+          orderId: order.id as unknown as number,
+          invoiceCode: order.invoiceCode,
+          targetUserId: order.robloxUserId as number,
+          targetUsername: order.robloxUsername,
+          amountRobux: order.robuxAmount,
+          accountType: '18_PLUS',
+        });
+      } catch (queueErr) {
+        console.error('[BloxFi] Gagal push ke Redis queue (sandbox):', queueErr);
+      }
+    });
   }
 
-  await writeDatabase(db);
+  // Fallback: jalankan dispatch lama secara async untuk layanan non-username
+  if (db.settings.robloxAccount.autoDispatchOnPaid) {
+    setImmediate(async () => {
+      try {
+        const freshDb = await readDatabase();
+        const freshOrder = freshDb.orders.find(
+          (o) => o.invoiceCode.toUpperCase() === normalized
+        );
+        if (!freshOrder || freshOrder.status !== 'paid') return;
+        // Hanya jalankan untuk non-username (username sudah ditangani queue)
+        if (freshOrder.serviceType === 'robux_username') return;
+
+        const dispatchResult = await executeAutoRobuxDispatch(freshOrder, freshDb.settings);
+        freshOrder.status = dispatchResult.nextStatus;
+        freshOrder.dispatchLogs.push(dispatchResult.log);
+        if (dispatchResult.delivered) {
+          freshOrder.completedAt = new Date().toISOString();
+        }
+        freshOrder.updatedAt = new Date().toISOString();
+        await writeDatabase(freshDb);
+      } catch (dispatchErr) {
+        console.error('[BloxFi] Async dispatch (sandbox) failed:', dispatchErr);
+      }
+    });
+  }
   const existingReview = db.reviews.find(
     (r) => r.invoiceCode.toUpperCase() === order.invoiceCode.toUpperCase()
   );
