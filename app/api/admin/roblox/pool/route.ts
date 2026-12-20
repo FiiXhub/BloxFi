@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
         isPremium: false,
         lastCheckedAt: new Date().toISOString(),
         lastUsedAt: null,
-        lastError: null,
+        lastError: null, // tidak pernah set error untuk akun manual
       };
 
       pool.unshift(created);
@@ -244,8 +244,19 @@ export async function POST(req: NextRequest) {
       let connectedCount = 0;
       for (const acc of targets) {
         const now = new Date().toISOString();
-        const decrypted = decryptSecret(acc.encryptedCookie)?.trim();
         acc.lastCheckedAt = now;
+
+        // Akun manual (tanpa cookie) — skip verifikasi, bersihkan error dekripsi
+        if (!acc.encryptedCookie) {
+          if (acc.lastError === 'Cookie gagal didekripsi.' || acc.lastError === 'Cookie gagal didekripsi') {
+            acc.lastError = null;
+          }
+          // Hitung sebagai "connected" untuk tujuan statistik pool
+          connectedCount += 1;
+          continue;
+        }
+
+        const decrypted = decryptSecret(acc.encryptedCookie)?.trim();
 
         if (!decrypted) {
           acc.lastError = 'Cookie gagal didekripsi.';

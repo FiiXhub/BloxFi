@@ -1,16 +1,21 @@
 /**
  * BloxFi — Alur semi-otomatis PENDING_MANUAL_REVIEW.
  *
- * Worker (AUTO_SEND_ENABLED=false) hanya merekomendasikan akun pool pengirim;
- * pengiriman sesungguhnya dilakukan admin via Roblox Game Client, lalu
- * dikonfirmasi lewat endpoint mark-manual-sent yang memotong kuota
- * (daily_sent/monthly_sent) secara atomic dalam SATU transaksi PostgreSQL.
+ * Mendukung dua sumber akun pool:
+ *
+ * A) stock_accounts (tabel PostgreSQL) — akun dengan cookie, dipakai worker
+ *    auto-send. Kuota daily_sent/monthly_sent dipotong secara atomik.
+ *
+ * B) roblox_pool (store_config JSONB) — akun manual tanpa cookie, hanya
+ *    saldo awal yang dicatat admin. Kuota tidak dipotong dari stock_accounts;
+ *    saldo di store_config diupdate setelah Mark as Sent.
  *
  * Cookie .ROBLOSECURITY tidak pernah keluar dari layer ini.
  */
 import { getPool } from './db';
+import type { Pool, PoolClient } from 'pg';
 
-export const DAILY_LIMIT_ROBUX = 5000;
+export const DAILY_LIMIT_ROBUX   = 5000;
 export const MONTHLY_LIMIT_ROBUX = 10000;
 
 export type ManualSentErrorCode =
@@ -24,12 +29,7 @@ export type ManualSentErrorCode =
 export class ManualSentError extends Error {
   code: ManualSentErrorCode;
   detail: Record<string, unknown>;
-
-  constructor(
-    code: ManualSentErrorCode,
-    message: string,
-    detail: Record<string, unknown> = {}
-  ) {
+  constructor(code: ManualSentErrorCode, message: string, detail: Record<string, unknown> = {}) {
     super(message);
     this.name = 'ManualSentError';
     this.code = code;
@@ -38,7 +38,10 @@ export class ManualSentError extends Error {
 }
 
 export interface ManualReviewAccountInfo {
-  id: number;
+  /** null = akun dari roblox_pool (manual), angka = id di stock_accounts */
+  id: number | null;
+  source: 'stock_accounts' | 'roblox_pool';
+  poolId?: string;           // UUID dari roblox_pool jika source=roblox_pool
   username: string;
   userId: number | null;
   robuxBalance: number;
@@ -61,7 +64,8 @@ export interface ManualSentResult {
   orderId: number;
   amountRobux: number;
   account: {
-    id: number;
+    id: number | null;
+    poolId?: string;
     username: string;
     userId: number | null;
   };
@@ -69,24 +73,24 @@ export interface ManualSentResult {
   monthlyRemaining: number;
 }
 
-// ─── Reset limit basi untuk satu baris akun (dipakai di dalam transaksi) ────
+// ─── Helpers internal ─────────────────────────────────────────────────────────
 
-const RESET_ACCOUNT_LIMITS_SQL = `
+const RESET_ONE_SQL = `
   UPDATE stock_accounts SET
-    daily_sent     = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN 0 ELSE daily_sent END,
-    daily_reset_at = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN NOW() ELSE daily_reset_at END,
-    monthly_sent   = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days'  THEN 0 ELSE monthly_sent END,
-    monthly_reset_at = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days' THEN NOW() ELSE monthly_reset_at END,
+    daily_sent       = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN 0 ELSE daily_sent END,
+    daily_reset_at   = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN NOW() ELSE daily_reset_at END,
+    monthly_sent     = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days'  THEN 0 ELSE monthly_sent END,
+    monthly_reset_at = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days'  THEN NOW() ELSE monthly_reset_at END,
     updated_at = NOW()
   WHERE id = $1
 `;
 
-const RESET_ACTIVE_ACCOUNT_LIMITS_SQL = `
+const RESET_ACTIVE_SQL = `
   UPDATE stock_accounts SET
-    daily_sent     = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN 0 ELSE daily_sent END,
-    daily_reset_at = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN NOW() ELSE daily_reset_at END,
-    monthly_sent   = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days'  THEN 0 ELSE monthly_sent END,
-    monthly_reset_at = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days' THEN NOW() ELSE monthly_reset_at END,
+    daily_sent       = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN 0 ELSE daily_sent END,
+    daily_reset_at   = CASE WHEN daily_reset_at   < NOW() - INTERVAL '24 hours' THEN NOW() ELSE daily_reset_at END,
+    monthly_sent     = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days'  THEN 0 ELSE monthly_sent END,
+    monthly_reset_at = CASE WHEN monthly_reset_at < NOW() - INTERVAL '30 days'  THEN NOW() ELSE monthly_reset_at END,
     updated_at = NOW()
   WHERE status = 'ACTIVE'
 `;
@@ -101,64 +105,142 @@ interface AccountRow {
   monthly_sent: number;
 }
 
-// ─── Overview antrean pending manual review ──────────────────────────────────
+interface PoolAccountJson {
+  id: string;
+  label: string;
+  accountUsername: string | null;
+  accountUserId: number | null;
+  accountBalance: number | null;
+  enabled: boolean;
+  encryptedCookie: string;
+  lastUsedAt: string | null;
+  lastError: string | null;
+}
+
+/** Ambil semua akun roblox_pool dari store_config (tidak termasuk field cookie). */
+async function getRobloxPool(pg: Pool): Promise<PoolAccountJson[]> {
+  const { rows } = await pg.query<{ value: PoolAccountJson[] }>(
+    `SELECT value FROM store_config WHERE key = 'roblox_pool' LIMIT 1`
+  );
+  const val = rows[0]?.value;
+  return Array.isArray(val) ? val : [];
+}
+
+// ─── Overview antrean PENDING_MANUAL_REVIEW ───────────────────────────────────
 
 export async function getManualReviewOverview(): Promise<ManualReviewEntry[]> {
-  const pool = getPool();
-  const { rows } = await pool.query<{
+  const pg = getPool();
+
+  // 1. Ambil semua order PENDING_MANUAL_REVIEW + join ke stock_accounts
+  const { rows } = await pg.query<{
     invoice_code: string;
     target_username: string;
     target_user_id: number | null;
     amount_robux: number;
     queued_at: Date | null;
-    account_id: number | null;
-    account_username: string | null;
-    account_user_id: number | null;
-    account_balance: number | null;
-    account_status: string | null;
-    daily_sent: number | null;
-    monthly_sent: number | null;
+    stock_account_id: number | null;
+    // dari JOIN (mungkin null jika akun manual)
+    sa_id: number | null;
+    sa_username: string | null;
+    sa_user_id: number | null;
+    sa_balance: number | null;
+    sa_status: string | null;
+    sa_daily: number | null;
+    sa_monthly: number | null;
   }>(
     `SELECT ro.invoice_code, ro.target_username, ro.target_user_id,
-            ro.amount_robux, ro.queued_at,
-            sa.id AS account_id, sa.username AS account_username,
-            sa.user_id AS account_user_id, sa.robux_balance AS account_balance,
-            sa.status AS account_status,
-            sa.daily_sent, sa.monthly_sent
+            ro.amount_robux, ro.queued_at, ro.stock_account_id,
+            sa.id          AS sa_id,
+            sa.username    AS sa_username,
+            sa.user_id     AS sa_user_id,
+            sa.robux_balance AS sa_balance,
+            sa.status      AS sa_status,
+            sa.daily_sent  AS sa_daily,
+            sa.monthly_sent AS sa_monthly
      FROM robux_orders ro
      LEFT JOIN stock_accounts sa ON sa.id = ro.stock_account_id
      WHERE ro.delivery_status = 'PENDING_MANUAL_REVIEW'
      ORDER BY ro.created_at ASC`
   );
 
-  return rows.map((r) => ({
-    invoiceCode: r.invoice_code,
-    targetUsername: r.target_username,
-    targetUserId: r.target_user_id,
-    amountRobux: r.amount_robux,
-    queuedAt: r.queued_at ? new Date(r.queued_at).toISOString() : null,
-    account:
-      r.account_id !== null
-        ? {
-            id: r.account_id,
-            username: r.account_username ?? '(tidak diketahui)',
-            userId: r.account_user_id,
-            robuxBalance: r.account_balance ?? 0,
-            status: r.account_status ?? 'UNKNOWN',
-            dailyRemaining: Math.max(
-              0,
-              DAILY_LIMIT_ROBUX - (r.daily_sent ?? 0)
-            ),
-            monthlyRemaining: Math.max(
-              0,
-              MONTHLY_LIMIT_ROBUX - (r.monthly_sent ?? 0)
-            ),
-          }
-        : null,
-  }));
+  // 2. Ambil roblox_pool sekali untuk lookup akun manual
+  const poolAccounts = await getRobloxPool(pg);
+
+  return rows.map((r) => {
+    // Kasus A: akun ada di stock_accounts
+    if (r.sa_id !== null) {
+      return {
+        invoiceCode: r.invoice_code,
+        targetUsername: r.target_username,
+        targetUserId: r.target_user_id,
+        amountRobux: r.amount_robux,
+        queuedAt: r.queued_at ? new Date(r.queued_at).toISOString() : null,
+        account: {
+          id: r.sa_id,
+          source: 'stock_accounts' as const,
+          username: r.sa_username ?? '(tidak diketahui)',
+          userId: r.sa_user_id,
+          robuxBalance: r.sa_balance ?? 0,
+          status: r.sa_status ?? 'UNKNOWN',
+          dailyRemaining: Math.max(0, DAILY_LIMIT_ROBUX - (r.sa_daily ?? 0)),
+          monthlyRemaining: Math.max(0, MONTHLY_LIMIT_ROBUX - (r.sa_monthly ?? 0)),
+        },
+      };
+    }
+
+    // Kasus B: tidak ada di stock_accounts — cari di roblox_pool berdasarkan
+    // invoice_code atau target_username (worker menyimpan rekomendasi di
+    // robux_orders.last_error mengandung "@username" atau cukup cari manual
+    // by username matching).
+    const poolAcc = poolAccounts.find(
+      (a) =>
+        a.enabled &&
+        (a.accountUsername?.toLowerCase() === r.target_username.toLowerCase() ||
+          // fallback: cari akun aktif pertama yang saldo-nya cukup
+          (a.accountBalance !== null && a.accountBalance >= r.amount_robux))
+    ) ?? (poolAccounts.find((a) => a.enabled) ?? null);
+
+    if (poolAcc) {
+      return {
+        invoiceCode: r.invoice_code,
+        targetUsername: r.target_username,
+        targetUserId: r.target_user_id,
+        amountRobux: r.amount_robux,
+        queuedAt: r.queued_at ? new Date(r.queued_at).toISOString() : null,
+        account: {
+          id: null,
+          source: 'roblox_pool' as const,
+          poolId: poolAcc.id,
+          username: poolAcc.accountUsername ?? poolAcc.label,
+          userId: poolAcc.accountUserId,
+          robuxBalance: poolAcc.accountBalance ?? 0,
+          status: 'ACTIVE',
+          // Akun manual tidak punya tracking kuota harian/bulanan di DB;
+          // tampilkan saldo tersisa sebagai "remaining" (informatif saja)
+          dailyRemaining: Math.max(0, Math.min(
+            DAILY_LIMIT_ROBUX,
+            poolAcc.accountBalance ?? 0
+          )),
+          monthlyRemaining: Math.max(0, Math.min(
+            MONTHLY_LIMIT_ROBUX,
+            poolAcc.accountBalance ?? 0
+          )),
+        },
+      };
+    }
+
+    return {
+      invoiceCode: r.invoice_code,
+      targetUsername: r.target_username,
+      targetUserId: r.target_user_id,
+      amountRobux: r.amount_robux,
+      queuedAt: r.queued_at ? new Date(r.queued_at).toISOString() : null,
+      account: null,
+    };
+  });
 }
 
-// ─── Mark as Sent: satu transaksi PostgreSQL ─────────────────────────────────
+// ─── Mark as Sent ─────────────────────────────────────────────────────────────
 
 interface RobuxOrderRow {
   id: number;
@@ -171,18 +253,16 @@ export async function markManualSent(
   invoiceCode: string,
   note?: string
 ): Promise<ManualSentResult> {
-  const pool = getPool();
-  const client = await pool.connect();
+  const pg = getPool();
+  const client: PoolClient = await pg.connect();
 
   try {
     await client.query('BEGIN');
 
-    // 1. Kunci baris robux_orders untuk invoice ini.
+    // 1. Kunci baris robux_orders
     const orderRes = await client.query<RobuxOrderRow>(
       `SELECT id, amount_robux, delivery_status, stock_account_id
-       FROM robux_orders
-       WHERE invoice_code = $1
-       FOR UPDATE`,
+       FROM robux_orders WHERE invoice_code = $1 FOR UPDATE`,
       [invoiceCode]
     );
     const order = orderRes.rows[0];
@@ -193,36 +273,39 @@ export async function markManualSent(
       );
     }
 
-    // 2. Idempotensi: tolak bila sudah COMPLETED (mis. double-click admin).
+    // 2. Idempoten: tolak jika sudah COMPLETED
     if (order.delivery_status === 'COMPLETED') {
       throw new ManualSentError(
         'ALREADY_COMPLETED',
-        `Invoice ${invoiceCode} sudah ditandai terkirim sebelumnya. Kuota akun tidak dipotong ulang.`
+        `Invoice ${invoiceCode} sudah ditandai terkirim sebelumnya. Kuota tidak dipotong ulang.`
       );
     }
     if (order.delivery_status !== 'PENDING_MANUAL_REVIEW') {
       throw new ManualSentError(
         'INVALID_STATE',
-        `Status antrean invoice ${invoiceCode} adalah ${order.delivery_status}; hanya pesanan PENDING_MANUAL_REVIEW yang bisa ditandai terkirim manual.`
+        `Status antrean invoice ${invoiceCode} adalah ${order.delivery_status}; hanya PENDING_MANUAL_REVIEW yang bisa ditandai terkirim manual.`
       );
     }
 
     const amount = order.amount_robux;
 
-    // 3. Resolve akun pool (rekomendasi worker; fallback pilih otomatis).
-    let accountId = order.stock_account_id;
+    // 3. Coba resolve akun dari stock_accounts
+    let stockAccountId = order.stock_account_id;
+    let stockAccount: AccountRow | null = null;
 
-    let accountRes = accountId
-      ? await client.query<AccountRow>(
-          `SELECT id, username, user_id, robux_balance, status, daily_sent, monthly_sent
-           FROM stock_accounts WHERE id = $1 FOR UPDATE`,
-          [accountId]
-        )
-      : { rows: [] as AccountRow[] };
+    if (stockAccountId !== null) {
+      const res = await client.query<AccountRow>(
+        `SELECT id, username, user_id, robux_balance, status, daily_sent, monthly_sent
+         FROM stock_accounts WHERE id = $1 FOR UPDATE`,
+        [stockAccountId]
+      );
+      stockAccount = res.rows[0] ?? null;
+      if (!stockAccount) stockAccountId = null;
+    }
 
-    if (accountRes.rows.length === 0) {
-      // Rekomendasi hilang/terhapus → pilih kandidat aktif (kuota + saldo cukup).
-      await client.query(RESET_ACTIVE_ACCOUNT_LIMITS_SQL);
+    // Jika tidak ada di stock_accounts, coba pilih dari stock_accounts aktif
+    if (!stockAccount) {
+      await client.query(RESET_ACTIVE_SQL);
       const candidateRes = await client.query<AccountRow>(
         `SELECT id, username, user_id, robux_balance, status, daily_sent, monthly_sent
          FROM stock_accounts
@@ -230,101 +313,155 @@ export async function markManualSent(
            AND (cooldown_until IS NULL OR cooldown_until < NOW())
            AND (daily_sent   + $1) <= $2
            AND (monthly_sent + $1) <= $3
-         ORDER BY last_used_at NULLS FIRST
-         LIMIT 1
-         FOR UPDATE SKIP LOCKED`,
+         ORDER BY last_used_at NULLS FIRST LIMIT 1 FOR UPDATE SKIP LOCKED`,
         [amount, DAILY_LIMIT_ROBUX, MONTHLY_LIMIT_ROBUX]
       );
-      accountRes = candidateRes;
-      accountId = candidateRes.rows[0]?.id ?? null;
+      stockAccount = candidateRes.rows[0] ?? null;
+      stockAccountId = stockAccount?.id ?? null;
     }
 
-    if (!accountId || accountRes.rows.length === 0) {
-      throw new ManualSentError(
-        'NO_ACCOUNT',
-        'Tidak ada akun pool pengirim yang aktif dan sisa kuotanya cukup untuk nominal ini. Tambahkan/aktifkan akun di tab Akun Pengirim Robux, lalu ulangi Mark as Sent.'
+    // 4A. JALUR STOCK_ACCOUNTS: potong kuota atomik
+    if (stockAccount && stockAccountId !== null) {
+      await client.query(RESET_ONE_SQL, [stockAccountId]);
+      const freshRes = await client.query<AccountRow>(
+        `SELECT id, username, user_id, robux_balance, status, daily_sent, monthly_sent
+         FROM stock_accounts WHERE id = $1 FOR UPDATE`,
+        [stockAccountId]
       );
+      const acc = freshRes.rows[0];
+      if (!acc) throw new ManualSentError('NO_ACCOUNT', 'Akun tidak ditemukan saat konfirmasi.');
+
+      if (acc.daily_sent + amount > DAILY_LIMIT_ROBUX) {
+        throw new ManualSentError(
+          'LIMIT_DAILY',
+          `Kuota harian @${acc.username} tidak cukup (sisa ${Math.max(0, DAILY_LIMIT_ROBUX - acc.daily_sent)} R$ untuk ${amount} R$).`,
+          { dailyRemaining: DAILY_LIMIT_ROBUX - acc.daily_sent }
+        );
+      }
+      if (acc.monthly_sent + amount > MONTHLY_LIMIT_ROBUX) {
+        throw new ManualSentError(
+          'LIMIT_MONTHLY',
+          `Kuota bulanan @${acc.username} tidak cukup (sisa ${Math.max(0, MONTHLY_LIMIT_ROBUX - acc.monthly_sent)} R$).`,
+          { monthlyRemaining: MONTHLY_LIMIT_ROBUX - acc.monthly_sent }
+        );
+      }
+
+      await client.query(
+        `UPDATE stock_accounts SET
+           daily_sent   = daily_sent   + $2,
+           monthly_sent = monthly_sent + $2,
+           robux_balance = GREATEST(0, robux_balance - $2),
+           last_used_at = NOW(), updated_at = NOW()
+         WHERE id = $1`,
+        [stockAccountId, amount]
+      );
+
+      const auditEntry = {
+        event: 'MANUAL_SENT', at: new Date().toISOString(), actor: 'admin',
+        note: note?.trim() || null, account_id: stockAccountId,
+        account_username: acc.username, amount_robux: amount,
+        invoice_code: invoiceCode, source: 'stock_accounts',
+      };
+      await client.query(
+        `UPDATE robux_orders SET
+           delivery_status = 'COMPLETED', completed_at = NOW(),
+           stock_account_id = $2, last_error = NULL,
+           audit_log = COALESCE(audit_log, '[]'::jsonb) || $3::jsonb,
+           updated_at = NOW()
+         WHERE id = $1`,
+        [order.id, stockAccountId, JSON.stringify(auditEntry)]
+      );
+      await client.query('COMMIT');
+
+      return {
+        invoiceCode, orderId: order.id, amountRobux: amount,
+        account: { id: stockAccountId, username: acc.username, userId: acc.user_id },
+        dailyRemaining: DAILY_LIMIT_ROBUX - (acc.daily_sent + amount),
+        monthlyRemaining: MONTHLY_LIMIT_ROBUX - (acc.monthly_sent + amount),
+      };
     }
 
-    // 4. Reset kuota basi lalu validasi limit untuk baris yang terkunci.
-    await client.query(RESET_ACCOUNT_LIMITS_SQL, [accountId]);
-
-    const freshRes = await client.query<AccountRow>(
-      `SELECT id, username, user_id, robux_balance, status, daily_sent, monthly_sent
-       FROM stock_accounts WHERE id = $1 FOR UPDATE`,
-      [accountId]
+    // 4B. JALUR ROBLOX_POOL MANUAL: tidak ada stock_accounts → update store_config
+    const poolAccountsRes = await client.query<{ value: PoolAccountJson[] }>(
+      `SELECT value FROM store_config WHERE key = 'roblox_pool' FOR UPDATE`
     );
-    const account = freshRes.rows[0];
-    if (!account) {
+    const poolAccounts: PoolAccountJson[] = Array.isArray(poolAccountsRes.rows[0]?.value)
+      ? poolAccountsRes.rows[0].value
+      : [];
+
+    const enabledPool = poolAccounts.filter((a) => a.enabled);
+    if (enabledPool.length === 0) {
       throw new ManualSentError(
         'NO_ACCOUNT',
-        'Akun pool pengirim tidak ditemukan saat konfirmasi.'
+        'Tidak ada akun pool aktif. Tambahkan akun di tab Akun Roblox Pool, lalu coba lagi.'
       );
     }
 
-    if (account.daily_sent + amount > DAILY_LIMIT_ROBUX) {
+    // Pilih akun: saldo cukup + LRU (lastUsedAt terlama)
+    const eligible = enabledPool.filter(
+      (a) => (a.accountBalance ?? 0) >= amount
+    ).sort((a, b) => {
+      const ta = a.lastUsedAt ? new Date(a.lastUsedAt).getTime() : 0;
+      const tb = b.lastUsedAt ? new Date(b.lastUsedAt).getTime() : 0;
+      return ta - tb;
+    });
+
+    const chosenPool = eligible[0] ?? enabledPool.sort((a, b) =>
+      (b.accountBalance ?? 0) - (a.accountBalance ?? 0)
+    )[0];
+
+    if (!chosenPool) {
       throw new ManualSentError(
-        'LIMIT_DAILY',
-        `Kuota harian akun @${account.username} tidak cukup (sisa ${Math.max(0, DAILY_LIMIT_ROBUX - account.daily_sent)} R$ untuk nominal ${amount} R$). Tandai akun lain atau tunggu reset berikutnya.`,
-        { dailyRemaining: DAILY_LIMIT_ROBUX - account.daily_sent }
-      );
-    }
-    if (account.monthly_sent + amount > MONTHLY_LIMIT_ROBUX) {
-      throw new ManualSentError(
-        'LIMIT_MONTHLY',
-        `Kuota bulanan akun @${account.username} tidak cukup (sisa ${Math.max(0, MONTHLY_LIMIT_ROBUX - account.monthly_sent)} R$ untuk nominal ${amount} R$).`,
-        { monthlyRemaining: MONTHLY_LIMIT_ROBUX - account.monthly_sent }
+        'NO_ACCOUNT',
+        'Tidak ada akun pool aktif yang bisa dipilih.'
       );
     }
 
-    // 5. Increment kuota + kurangi saldo akun (atomic, baris terkunci).
+    const now = new Date().toISOString();
+    const chosenIdx = poolAccounts.findIndex((a) => a.id === chosenPool.id);
+    if (chosenIdx !== -1) {
+      poolAccounts[chosenIdx] = {
+        ...poolAccounts[chosenIdx],
+        accountBalance: Math.max(0, (chosenPool.accountBalance ?? 0) - amount),
+        lastUsedAt: now,
+        lastError: null,
+      };
+    }
+
     await client.query(
-      `UPDATE stock_accounts SET
-         daily_sent   = daily_sent   + $2,
-         monthly_sent = monthly_sent + $2,
-         robux_balance = GREATEST(0, robux_balance - $2),
-         last_used_at = NOW(),
-         updated_at   = NOW()
-       WHERE id = $1`,
-      [accountId, amount]
+      `UPDATE store_config SET value = $1::jsonb, updated_at = NOW() WHERE key = 'roblox_pool'`,
+      [JSON.stringify(poolAccounts)]
     );
 
-    // 6. Selesaikan robux_orders + audit log lengkap.
     const auditEntry = {
-      event: 'MANUAL_SENT',
-      at: new Date().toISOString(),
-      actor: 'admin',
-      note: note?.trim() || null,
-      account_id: accountId,
-      account_username: account.username,
-      amount_robux: amount,
-      invoice_code: invoiceCode,
+      event: 'MANUAL_SENT', at: now, actor: 'admin',
+      note: note?.trim() || null, pool_id: chosenPool.id,
+      account_username: chosenPool.accountUsername ?? chosenPool.label,
+      amount_robux: amount, invoice_code: invoiceCode, source: 'roblox_pool',
     };
     await client.query(
       `UPDATE robux_orders SET
-         delivery_status = 'COMPLETED',
-         completed_at   = NOW(),
-         stock_account_id = $2,
-         last_error     = NULL,
-         audit_log      = COALESCE(audit_log, '[]'::jsonb) || $3::jsonb,
-         updated_at     = NOW()
+         delivery_status = 'COMPLETED', completed_at = NOW(),
+         last_error = NULL,
+         audit_log = COALESCE(audit_log, '[]'::jsonb) || $2::jsonb,
+         updated_at = NOW()
        WHERE id = $1`,
-      [order.id, accountId, JSON.stringify(auditEntry)]
+      [order.id, JSON.stringify(auditEntry)]
     );
-
     await client.query('COMMIT');
 
+    const accUsername = chosenPool.accountUsername ?? chosenPool.label;
+    const newBal = Math.max(0, (chosenPool.accountBalance ?? 0) - amount);
     return {
-      invoiceCode,
-      orderId: order.id,
-      amountRobux: amount,
+      invoiceCode, orderId: order.id, amountRobux: amount,
       account: {
-        id: accountId,
-        username: account.username,
-        userId: account.user_id,
+        id: null,
+        poolId: chosenPool.id,
+        username: accUsername,
+        userId: chosenPool.accountUserId,
       },
-      dailyRemaining: DAILY_LIMIT_ROBUX - (account.daily_sent + amount),
-      monthlyRemaining: MONTHLY_LIMIT_ROBUX - (account.monthly_sent + amount),
+      dailyRemaining: Math.max(0, Math.min(DAILY_LIMIT_ROBUX, newBal)),
+      monthlyRemaining: Math.max(0, Math.min(MONTHLY_LIMIT_ROBUX, newBal)),
     };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => undefined);

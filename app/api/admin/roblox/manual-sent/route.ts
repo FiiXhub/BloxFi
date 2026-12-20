@@ -114,6 +114,6 @@ export async function POST(req: NextRequest) {
       monthly: result.monthlyRemaining,
     },
     syncedOrder,
-    message: `Invoice ${invoiceCode} selesai — kuota @${result.account.username} terpotong ${result.amountRobux} R$ (sisa harian ${result.dailyRemaining} R$, bulanan ${result.monthlyRemaining} R$).`,
+    message: `Invoice ${invoiceCode} selesai — saldo akun @${result.account.username} berkurang ${result.amountRobux} R$ (saldo/kuota sisa: ${result.dailyRemaining} R$).`,
   });
 }

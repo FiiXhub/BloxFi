@@ -154,9 +154,15 @@ function PoolAccountRow({
               <span>{account.lastError}</span>
             </p>
           )}
+          {!account.hasCookie && (
+            <p className="inline-flex items-center gap-1.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-xs font-medium text-[#92400E]">
+              <span>👤 Akun manual — pengiriman via Roblox Game Client + Mark as Sent</span>
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {account.hasCookie && (
           <button
             type="button"
             disabled={busy}
@@ -170,6 +176,7 @@ function PoolAccountRow({
             )}
             <span>Cek Saldo</span>
           </button>
+          )}
 
           <button
             type="button"

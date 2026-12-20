@@ -124,7 +124,9 @@ export interface AdminDashboardData {
 }
 
 export interface AdminManualReviewAccount {
-  id: number;
+  id: number | null;
+  source?: 'stock_accounts' | 'roblox_pool';
+  poolId?: string;
   username: string;
   userId: number | null;
   robuxBalance: number;
