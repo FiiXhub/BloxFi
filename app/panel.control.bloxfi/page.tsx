@@ -37,6 +37,7 @@ import {
   AdminRobloxPanel,
 } from '@/components/admin/AdminSystemPanels';
 import AdminStockAccounts from '@/components/admin/AdminStockAccounts';
+import AdminManualReviewPanel from '@/components/admin/AdminManualReviewPanel';
 import {
   ADMIN_EASE,
   type AdminDashboardData,
@@ -112,6 +113,7 @@ export default function HiddenAdminPage() {
   >({});
   const [busyOrderCode, setBusyOrderCode] = useState<string | null>(null);
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
+  const [busyManualCode, setBusyManualCode] = useState<string | null>(null);
 
   // Editable settings buffers
   const [usernameRates, setUsernameRates] = useState<UsernameBaseRates>({
@@ -473,6 +475,44 @@ export default function HiddenAdminPage() {
     }
   }
 
+  async function handleMarkManualSent(invoiceCode: string, note: string) {
+    if (!token) return;
+    setBusyManualCode(invoiceCode);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/roblox/manual-sent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ invoiceCode, note }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Gagal menandai pesanan sebagai terkirim manual.',
+        });
+        return;
+      }
+      setFeedback({
+        type: 'success',
+        text:
+          json.message ||
+          `Invoice ${invoiceCode} ditandai terkirim manual dan kuota akun pool terpotong.`,
+      });
+      await fetchDashboard(token);
+    } catch {
+      setFeedback({
+        type: 'error',
+        text: 'Koneksi gagal saat menandai pesanan terkirim manual.',
+      });
+    } finally {
+      setBusyManualCode(null);
+    }
+  }
+
   async function handleDeleteReview(reviewId: string) {
     if (!token) return;
     setBusyReviewId(reviewId);
@@ -675,6 +715,7 @@ export default function HiddenAdminPage() {
 
   const poolAccounts = dashboard?.settings.robloxPool || [];
   const enabledPool = poolAccounts.filter((a) => a.enabled);
+  const pendingManualCount = dashboard?.manualReviews?.length ?? 0;
   const poolTotalBalance = enabledPool.reduce(
     (sum, a) => sum + (a.accountBalance ?? 0),
     0
@@ -697,7 +738,10 @@ export default function HiddenAdminPage() {
       id: 'orders',
       label: 'Pesanan',
       icon: Package,
-      count: dashboard?.summary.processingOrders || undefined,
+      count:
+        pendingManualCount > 0
+          ? pendingManualCount
+          : dashboard?.summary.processingOrders || undefined,
     },
     {
       id: 'reviews',
@@ -1086,16 +1130,24 @@ export default function HiddenAdminPage() {
                 transition={{ duration: 0.2, ease: ADMIN_EASE }}
               >
                 {activeTab === 'orders' && (
-                  <AdminOrdersPanel
-                    orders={dashboard?.orders || []}
-                    statusFilter={statusFilter}
-                    orderSearch={orderSearch}
-                    busyOrderCode={busyOrderCode}
-                    revealedPasswords={revealedPasswords}
-                    onStatusFilterChange={setStatusFilter}
-                    onOrderSearchChange={setOrderSearch}
-                    onOrderAction={handleOrderAction}
-                  />
+                  <>
+                    <AdminManualReviewPanel
+                      reviews={dashboard?.manualReviews || []}
+                      orders={dashboard?.orders || []}
+                      busyInvoiceCode={busyManualCode}
+                      onMarkSent={handleMarkManualSent}
+                    />
+                    <AdminOrdersPanel
+                      orders={dashboard?.orders || []}
+                      statusFilter={statusFilter}
+                      orderSearch={orderSearch}
+                      busyOrderCode={busyOrderCode}
+                      revealedPasswords={revealedPasswords}
+                      onStatusFilterChange={setStatusFilter}
+                      onOrderSearchChange={setOrderSearch}
+                      onOrderAction={handleOrderAction}
+                    />
+                  </>
                 )}
 
                 {activeTab === 'reviews' && (

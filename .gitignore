@@ -10,3 +10,11 @@ pendingproyek.md
 .kiro/
 TOP UP_20260606_122706_0000.png
 
+# Artefak data & backup lokal (migrasi store sudah penuh di PostgreSQL)
+bloxfii-store*.json
+data/
+*.bak
+tsc_result.txt
+migrate_result.txt
+commit_out.txt
+push_out.txt

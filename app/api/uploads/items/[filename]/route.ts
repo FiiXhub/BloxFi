@@ -1,15 +1,8 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
-import { DetectedImageExt, extToMime } from '@/lib/security';
+import { getPool } from '@/lib/robux/db';
 
 const SAFE_FILENAME_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$/i;
-
-function getUploadBaseDir(): string {
-  const dataDir = process.env.DATA_DIR || 'data';
-  return path.resolve(process.cwd(), dataDir, 'uploads', 'items');
-}
 
 export async function GET(
   _req: NextRequest,
@@ -23,27 +16,30 @@ export async function GET(
     return NextResponse.json({ error: 'File tidak ditemukan.' }, { status: 404 });
   }
 
-  const ext = match[1].toLowerCase() as DetectedImageExt;
-  const baseDir = getUploadBaseDir();
-  const targetPath = path.resolve(baseDir, normalized);
-
-  if (!targetPath.startsWith(baseDir + path.sep)) {
-    return NextResponse.json({ error: 'File tidak ditemukan.' }, { status: 404 });
-  }
-
   try {
-    const fileBuffer = await fs.readFile(targetPath);
-    return new NextResponse(fileBuffer, {
+    const pool = getPool();
+    const { rows } = await pool.query<{ mime: string; bytes: Buffer }>(
+      `SELECT mime, bytes FROM item_images WHERE filename = $1 LIMIT 1`,
+      [normalized.toLowerCase()]
+    );
+    const row = rows[0];
+    if (!row) {
+      return NextResponse.json({ error: 'File tidak ditemukan.' }, { status: 404 });
+    }
+
+    const body = new Uint8Array(row.bytes);
+    return new NextResponse(body, {
       status: 200,
       headers: {
-        'Content-Type': extToMime(ext),
-        'Content-Length': String(fileBuffer.length),
+        'Content-Type': row.mime,
+        'Content-Length': String(row.bytes.length),
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'public, max-age=86400',
         'Content-Disposition': `inline; filename="${normalized}"`,
       },
     });
-  } catch {
+  } catch (err) {
+    console.error('[BloxFi] Gagal membaca gambar item dari PostgreSQL:', err);
     return NextResponse.json({ error: 'File tidak ditemukan.' }, { status: 404 });
   }
 }

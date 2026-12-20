@@ -120,6 +120,26 @@ export interface AdminDashboardData {
   };
   orders: AdminOrder[];
   reviews: ReviewRecord[];
+  manualReviews?: AdminManualReview[];
+}
+
+export interface AdminManualReviewAccount {
+  id: number;
+  username: string;
+  userId: number | null;
+  robuxBalance: number;
+  status: string;
+  dailyRemaining: number;
+  monthlyRemaining: number;
+}
+
+export interface AdminManualReview {
+  invoiceCode: string;
+  targetUsername: string;
+  targetUserId: number | null;
+  amountRobux: number;
+  queuedAt: string | null;
+  account: AdminManualReviewAccount | null;
 }
 
 export const SERVICE_NAMES: Record<ServiceType, string> = {

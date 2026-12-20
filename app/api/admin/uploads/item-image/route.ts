@@ -1,18 +1,16 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { extractBearerToken, verifyAdminToken } from '@/lib/crypto';
+import { getPool } from '@/lib/robux/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { detectImageMagicBytes } from '@/lib/security';
+import {
+  detectImageMagicBytes,
+  extToMime,
+  type DetectedImageExt,
+} from '@/lib/security';
 
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-
-function getUploadBaseDir(): string {
-  const dataDir = process.env.DATA_DIR || 'data';
-  return path.resolve(process.cwd(), dataDir, 'uploads', 'items');
-}
 
 export async function POST(req: NextRequest) {
   const token = extractBearerToken(req);
@@ -36,7 +34,7 @@ export async function POST(req: NextRequest) {
     formData = await req.formData();
   } catch {
     return NextResponse.json(
-      { error: 'Format permintaan unggah tidak valid.' },
+      { error: 'Format permintaan unggahan tidak valid.' },
       { status: 400 }
     );
   }
@@ -73,7 +71,7 @@ export async function POST(req: NextRequest) {
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  // Validate actual file signature (magic bytes) so renamed scripts/HTML/SVG cannot be uploaded
+  // Validasi signature file (magic bytes) agar script/HTML/SVG yang direname ditolak
   const detectedExt = detectImageMagicBytes(buffer);
   if (!detectedExt) {
     return NextResponse.json(
@@ -82,19 +80,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const baseDir = getUploadBaseDir();
-  await fs.mkdir(baseDir, { recursive: true });
-
   const safeFilename = `${crypto.randomUUID()}.${detectedExt}`;
-  const targetPath = path.resolve(baseDir, safeFilename);
-  if (!targetPath.startsWith(baseDir + path.sep)) {
+  const mime = extToMime(detectedExt as DetectedImageExt);
+
+  try {
+    // Simpan ke PostgreSQL (tabel item_images) agar tahan redeploy container.
+    const pool = getPool();
+    await pool.query(
+      `INSERT INTO item_images (filename, mime, bytes, size)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (filename) DO NOTHING`,
+      [safeFilename, mime, buffer, buffer.length]
+    );
+  } catch (err) {
+    console.error('[BloxFi] Gagal menyimpan gambar item ke PostgreSQL:', err);
     return NextResponse.json(
-      { error: 'Path penyimpanan tidak valid.' },
-      { status: 400 }
+      { error: 'Gagal menyimpan gambar item. Coba lagi beberapa saat.' },
+      { status: 500 }
     );
   }
-
-  await fs.writeFile(targetPath, buffer, { mode: 0o644 });
 
   return NextResponse.json({
     ok: true,
