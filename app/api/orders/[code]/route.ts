@@ -117,8 +117,9 @@ export async function POST(
     });
   }
 
-  // Fallback: jalankan dispatch lama secara async untuk layanan non-username
-  if (db.settings.robloxAccount.autoDispatchOnPaid) {
+  // Fallback: jalankan dispatch lama secara async hanya untuk layanan non-username
+  // (robux_5hari, robux_instan, item_game). Via Username sudah ditangani queue worker.
+  if (db.settings.robloxAccount.autoDispatchOnPaid && order.serviceType !== 'robux_username') {
     setImmediate(async () => {
       try {
         const freshDb = await readDatabase();

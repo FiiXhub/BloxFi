@@ -16,7 +16,6 @@ import {
   Loader2,
   RefreshCw,
   Send,
-  ShieldCheck,
   Star,
   User,
 } from 'lucide-react';
@@ -61,6 +60,181 @@ interface PublicOrder {
     message: string;
   }>;
 }
+
+// ─── Komponen progress bar 3-tahap manusiawi ────────────────────────────────
+
+interface OrderProgressProps {
+  status: OrderStatus;
+  order: {
+    paidAt: string | null;
+    completedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+    robloxUsername: string;
+    robuxAmount: number;
+    itemName?: string;
+    gameName?: string;
+    serviceType: string;
+  };
+}
+
+const STEPS: Array<{
+  id: 'paid' | 'processing' | 'completed';
+  label: string;
+  desc: (order: OrderProgressProps['order']) => string;
+}> = [
+  {
+    id: 'paid',
+    label: 'Pembayaran Diterima',
+    desc: () => 'Pembayaran telah dikonfirmasi oleh sistem kami.',
+  },
+  {
+    id: 'processing',
+    label: 'Diproses Tim BloxFi',
+    desc: (o) =>
+      o.itemName
+        ? `Item "${o.gameName}: ${o.itemName}" sedang disiapkan oleh tim BloxFi.`
+        : `Pesanan ${o.robuxAmount} Robux sedang dalam antrean pengiriman admin BloxFi.`,
+  },
+  {
+    id: 'completed',
+    label: 'Robux Terkirim',
+    desc: (o) =>
+      o.itemName
+        ? `Item berhasil dikirim ke akun @${o.robloxUsername}. Terima kasih telah berbelanja di BloxFi!`
+        : `${o.robuxAmount} Robux berhasil masuk ke akun @${o.robloxUsername}. Terima kasih!`,
+  },
+];
+
+function OrderProgressSteps({ status, order }: OrderProgressProps) {
+  // Map status order ke indeks tahap yang aktif
+  const activeIdx =
+    status === 'pending_payment'
+      ? -1
+      : status === 'paid'
+        ? 0
+        : status === 'processing'
+          ? 1
+          : status === 'completed'
+            ? 2
+            : status === 'failed' || status === 'cancelled'
+              ? -2
+              : 1;
+
+  if (activeIdx === -1) {
+    // pending_payment — belum bayar, tidak perlu tampilkan progress
+    return null;
+  }
+
+  if (activeIdx === -2) {
+    // failed / cancelled
+    return (
+      <div className="flex items-start gap-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
+        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+        <div>
+          <p className="font-semibold">
+            {status === 'failed' ? 'Pengiriman Gagal' : 'Pesanan Dibatalkan'}
+          </p>
+          <p className="mt-0.5 text-xs">
+            {status === 'failed'
+              ? 'Terjadi kendala saat pengiriman. Hubungi CS WhatsApp kami dengan menyebutkan kode invoice ini.'
+              : 'Transaksi dibatalkan atau melewati batas waktu pembayaran.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-0">
+      {STEPS.map((step, idx) => {
+        const isDone = idx < activeIdx;
+        const isActive = idx === activeIdx;
+        const isPending = idx > activeIdx;
+        const isLast = idx === STEPS.length - 1;
+
+        return (
+          <div key={step.id} className="flex gap-3">
+            {/* Line + Icon column */}
+            <div className="flex flex-col items-center">
+              {/* Circle */}
+              <div
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                  isDone
+                    ? 'border-[#16A34A] bg-[#DCFCE7] text-[#16A34A]'
+                    : isActive
+                      ? 'border-[#0047FF] bg-[#EFF6FF] text-[#0047FF]'
+                      : 'border-[#CBD5E1] bg-white text-[#CBD5E1]'
+                }`}
+              >
+                {isDone ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : isActive ? (
+                  status === 'completed' && idx === 2 ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : (
+                    <Clock className="h-4 w-4" />
+                  )
+                ) : (
+                  <span className="text-xs font-bold">{idx + 1}</span>
+                )}
+              </div>
+              {/* Connector line */}
+              {!isLast && (
+                <div
+                  className={`w-0.5 flex-1 my-1 min-h-[20px] rounded-full transition-colors ${
+                    isDone ? 'bg-[#86EFAC]' : 'bg-[#E2E8F0]'
+                  }`}
+                />
+              )}
+            </div>
+
+            {/* Content column */}
+            <div className={`pb-4 pt-0.5 min-w-0 flex-1 ${isLast ? 'pb-0' : ''}`}>
+              <p
+                className={`font-display text-sm font-bold leading-tight ${
+                  isDone
+                    ? 'text-[#15803D]'
+                    : isActive
+                      ? 'text-[#0F172A]'
+                      : 'text-[#94A3B8]'
+                }`}
+              >
+                {step.label}
+              </p>
+              {(isDone || isActive) && (
+                <p className="mt-0.5 text-xs leading-relaxed text-[#526075]">
+                  {step.desc(order)}
+                </p>
+              )}
+              {isActive && step.id === 'processing' && (
+                <div className="mt-2 flex items-center gap-2">
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#DBEAFE]">
+                    <motion.div
+                      className="h-full rounded-full bg-[#0047FF]"
+                      animate={{ x: ['-100%', '100%'] }}
+                      transition={{
+                        duration: 1.6,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      }}
+                      style={{ width: '40%' }}
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-[#0047FF]">
+                    Menunggu konfirmasi admin...
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Halaman utama ─────────────────────────────────────────────────────────
 
 const SERVICE_LABEL: Record<ServiceType, string> = {
   robux_username: 'Robux Via Username',
@@ -452,36 +626,12 @@ export default function InvoicePage() {
                     </div>
                   )}
 
-                {/* Order Timeline Logs */}
+                {/* Order Progress — 3-step manusiawi */}
                 <div className="mt-5 border-t border-[#EEF2F7] pt-4">
-                  <p className="font-card text-xs font-semibold text-[#0F172A]">
-                    Riwayat Proses Otomatis
+                  <p className="font-display text-xs font-semibold text-[#0F172A] mb-3">
+                    Status Pesanan
                   </p>
-                  <div className="mt-3 space-y-2.5">
-                    {order.dispatchLogs.map((log, idx) => (
-                      <motion.div
-                        key={log.id}
-                        initial={{ opacity: 0, x: -6 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{
-                          duration: 0.25,
-                          delay: Math.min(idx * 0.05, 0.25),
-                          ease: [0.16, 1, 0.3, 1],
-                        }}
-                        className="flex items-start gap-2.5 text-xs"
-                      >
-                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0047FF]" />
-                        <div>
-                          <p className="font-medium text-[#0F172A]">
-                            {log.message}
-                          </p>
-                          <p className="mt-0.5 text-xs text-[#526075]">
-                            {new Date(log.timestamp).toLocaleString('id-ID')}
-                          </p>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
+                  <OrderProgressSteps status={order.status} order={order} />
                 </div>
               </div>
 
