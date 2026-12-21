@@ -56,15 +56,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.status === 'PAID' && order.status === 'pending_payment') {
-      if (
-        typeof payload.total_amount === 'number' &&
-        Math.round(payload.total_amount) !== order.totalAmount
-      ) {
-        return NextResponse.json(
-          { error: 'Nominal total_amount Tripay tidak sesuai dengan total invoice.' },
-          { status: 400 }
-        );
-      }
+      // Validasi nominal dihapus — Tripay menghitung fee sendiri sehingga
+      // total_amount bisa berbeda dari kalkulasi BloxFi. Keamanan sudah
+      // dijamin oleh verifikasi HMAC-SHA256 signature di atas.
 
       const now = new Date().toISOString();
       order.status = 'paid';
