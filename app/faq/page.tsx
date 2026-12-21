@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, MessageCircle, ArrowRight } from 'lucide-react';
+import { ChevronDown, MessageCircle, ArrowRight, FileText, ShoppingCart, Zap, Wrench, Shield } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Link from 'next/link';
 import LegalLayout from '@/components/LegalLayout';
@@ -10,7 +10,7 @@ const FAQ_CATEGORIES = [
   {
     id: 'umum',
     label: 'Umum',
-    icon: '📋',
+    icon: FileText,
     items: [
       {
         q: 'Apa itu BloxFi?',
@@ -33,7 +33,7 @@ const FAQ_CATEGORIES = [
   {
     id: 'pembelian',
     label: 'Pembelian',
-    icon: '🛒',
+    icon: ShoppingCart,
     items: [
       {
         q: 'Berapa nominal Robux minimum yang bisa dibeli?',
@@ -60,7 +60,7 @@ const FAQ_CATEGORIES = [
   {
     id: 'layanan',
     label: 'Jenis Layanan',
-    icon: '⚡',
+    icon: Zap,
     items: [
       {
         q: 'Apa perbedaan Via Username vs Pending 5 Hari?',
@@ -83,7 +83,7 @@ const FAQ_CATEGORIES = [
   {
     id: 'masalah',
     label: 'Masalah & Refund',
-    icon: '🔧',
+    icon: Wrench,
     items: [
       {
         q: 'Robux saya belum masuk padahal sudah bayar. Apa yang harus dilakukan?',
@@ -106,7 +106,7 @@ const FAQ_CATEGORIES = [
   {
     id: 'akun',
     label: 'Akun & Keamanan',
-    icon: '🔐',
+    icon: Shield,
     items: [
       {
         q: 'Apakah akun Roblox saya bisa dibanned karena menggunakan BloxFi?',
@@ -167,26 +167,31 @@ export default function FaqPage() {
     >
       {/* Category tabs */}
       <div className="mb-6 flex flex-wrap gap-2">
-        {FAQ_CATEGORIES.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => setActiveCategory(cat.id)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
-              activeCategory === cat.id
-                ? 'bg-[#0047FF] text-white shadow-[0_4px_12px_rgba(0,71,255,0.25)]'
-                : 'border border-[#DCE4F0] bg-white text-[#526075] hover:border-[#0047FF]/30 hover:text-[#0047FF]'
-            }`}
-          >
-            <span>{cat.icon}</span>
-            {cat.label}
-          </button>
-        ))}
+        {FAQ_CATEGORIES.map((cat) => {
+          const IconComp = cat.icon;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setActiveCategory(cat.id)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                activeCategory === cat.id
+                  ? 'bg-[#0047FF] text-white shadow-[0_4px_12px_rgba(0,71,255,0.25)]'
+                  : 'border border-[#DCE4F0] bg-white text-[#526075] hover:border-[#0047FF]/30 hover:text-[#0047FF]'
+              }`}
+            >
+              <IconComp className="h-3.5 w-3.5" />
+              {cat.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* FAQ items */}
       <AnimatePresence mode="wait">
-        {FAQ_CATEGORIES.filter((c) => c.id === activeCategory).map((cat) => (
+        {FAQ_CATEGORIES.filter((c) => c.id === activeCategory).map((cat) => {
+          const IconComp = cat.icon;
+          return (
           <motion.div
             key={cat.id}
             initial={{ opacity: 0, y: 8 }}
@@ -196,8 +201,9 @@ export default function FaqPage() {
             className="rounded-2xl border border-[#DCE4F0] bg-white overflow-hidden"
           >
             <div className="border-b border-[#EEF2F7] bg-[#F8FAFD] px-6 py-3">
-              <p className="font-display text-sm font-bold text-[#0F172A]">
-                {cat.icon} {cat.label} — {cat.items.length} pertanyaan
+              <p className="font-display text-sm font-bold text-[#0F172A] flex items-center gap-2">
+                <IconComp className="h-4 w-4 text-[#0047FF]" />
+                {cat.label} — {cat.items.length} pertanyaan
               </p>
             </div>
             <div className="px-6">
@@ -206,7 +212,8 @@ export default function FaqPage() {
               ))}
             </div>
           </motion.div>
-        ))}
+          );
+        })}
       </AnimatePresence>
 
       {/* Still need help */}

@@ -202,12 +202,12 @@ export async function createGatewayPayment(
               name: order.itemName
                 ? `${order.gameName} - ${order.itemName}`
                 : `${order.robuxAmount} Robux (${order.serviceType})`,
-              price: order.totalAmount,
+              price: order.subtotal,  // subtotal saja, bukan totalAmount
               quantity: 1,
             },
           ],
           return_url: `${appUrl}/invoice/${order.invoiceCode}`,
-          expired_time: Math.floor(Date.now() / 1000) + 60 * 60 * 3,
+          expired_time: Math.floor(Date.now() / 1000) + 60 * 60, // 1 jam
           signature,
         }),
         signal: AbortSignal.timeout(10000),

@@ -5,15 +5,20 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
+  ChevronDown,
   ClipboardCheck,
+  Clock,
   Gift,
   HelpCircle,
   Home,
+  KeyRound,
   Menu,
   ShoppingBag,
+  User,
   X,
+  Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { RobuxIcon } from '@/components/BrandIcons';
 import type { StorefrontTab } from '@/lib/navigation';
 import type { ServiceType } from '@/lib/types';
@@ -30,249 +35,443 @@ const IOS_SPRING = {
   mass: 0.85,
 };
 
+// Sub-items dropdown Beli Robux
+const ROBUX_SERVICES: Array<{
+  tab: StorefrontTab;
+  service: ServiceType;
+  label: string;
+  desc: string;
+  icon: React.ReactNode;
+  badge?: string;
+}> = [
+  {
+    tab: 'robux_username',
+    service: 'robux_username',
+    label: 'Via Username',
+    desc: 'Langsung ke username, 1–60 mnt',
+    icon: <User className="h-4 w-4" />,
+    badge: 'Populer',
+  },
+  {
+    tab: 'robux_5hari',
+    service: 'robux_5hari',
+    label: 'Pending 5 Hari',
+    desc: 'Gamepass, lebih hemat',
+    icon: <Clock className="h-4 w-4" />,
+  },
+  {
+    tab: 'robux_instan',
+    service: 'robux_instan',
+    label: 'Via Login (Instan)',
+    desc: 'Tercepat, 1–10 menit',
+    icon: <Zap className="h-4 w-4" />,
+  },
+];
+
 export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [robuxDropdownOpen, setRobuxDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const navItems: Array<{
-    id: StorefrontTab;
-    label: string;
-    service?: ServiceType;
-    renderIcon: (active: boolean) => React.ReactNode;
-  }> = [
-    {
-      id: 'beranda',
-      label: 'Beranda',
-      renderIcon: (active) => (
-        <Home
-          className={`h-4 w-4 shrink-0 transition-colors ${
-            active ? 'text-[#0047FF]' : 'text-[#64748B] group-hover:text-[#0047FF]'
-          }`}
-        />
-      ),
-    },
-    {
-      id: 'beli_robux',
-      label: 'Beli Robux',
-      service: 'robux_username',
-      renderIcon: (active) => (
-        <RobuxIcon
-          className={`h-4 w-4 shrink-0 transition-colors ${
-            active ? 'text-[#0047FF]' : 'text-[#64748B] group-hover:text-[#0047FF]'
-          }`}
-        />
-      ),
-    },
-    {
-      id: 'item_game',
-      label: 'Item Game',
-      service: 'item_game',
-      renderIcon: (active) => (
-        <Gift
-          className={`h-4 w-4 shrink-0 transition-colors ${
-            active ? 'text-[#0047FF]' : 'text-[#64748B] group-hover:text-[#0047FF]'
-          }`}
-        />
-      ),
-    },
-    {
-      id: 'cara_beli',
-      label: 'Cara Beli',
-      renderIcon: (active) => (
-        <BookOpen
-          className={`h-4 w-4 shrink-0 transition-colors ${
-            active ? 'text-[#0047FF]' : 'text-[#64748B] group-hover:text-[#0047FF]'
-          }`}
-        />
-      ),
-    },
-    {
-      id: 'cek_pesanan',
-      label: 'Cek Pesanan',
-      renderIcon: (active) => (
-        <ClipboardCheck
-          className={`h-4 w-4 shrink-0 transition-colors ${
-            active ? 'text-[#0047FF]' : 'text-[#64748B] group-hover:text-[#0047FF]'
-          }`}
-        />
-      ),
-    },
-  ];
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setRobuxDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Lock scroll when mobile menu open
+  useEffect(() => {
+    if (mobileOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [mobileOpen]);
+
+  const isRobuxActive =
+    activeTab === 'beli_robux' ||
+    activeTab === 'robux_username' ||
+    activeTab === 'robux_5hari' ||
+    activeTab === 'robux_instan';
 
   const handleSelect = (tab: StorefrontTab, service?: ServiceType) => {
     setMobileOpen(false);
+    setRobuxDropdownOpen(false);
     onNavigate(tab, service);
   };
 
+  const mainNavItems: Array<{
+    id: StorefrontTab;
+    label: string;
+    service?: ServiceType;
+    icon: React.ReactNode;
+  }> = [
+    { id: 'beranda', label: 'Beranda', icon: <Home className="h-4 w-4" /> },
+    { id: 'item_game', label: 'Item Game', service: 'item_game', icon: <Gift className="h-4 w-4" /> },
+    { id: 'cara_beli', label: 'Cara Beli', icon: <BookOpen className="h-4 w-4" /> },
+    { id: 'cek_pesanan', label: 'Cek Pesanan', icon: <ClipboardCheck className="h-4 w-4" /> },
+  ];
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[#DCE4F0] bg-[#F4F7FB]/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 sm:h-15 max-w-6xl items-center justify-between gap-4 sm:gap-6 px-3.5 sm:px-6">
-        {/* Zone 1: Brand Mark */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.96 }}
-          transition={IOS_SPRING}
-          onClick={() => handleSelect('beranda')}
-          className="group flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF] rounded-lg cursor-pointer"
-        >
-          <div className="relative h-8 w-8 overflow-hidden rounded-lg bg-white border border-[#DCE4F0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-transform duration-200 group-hover:scale-105">
-            <Image
-              src="/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png"
-              alt="Logo BloxFi"
-              fill
-              sizes="32px"
-              className="object-contain p-1"
-              referrerPolicy="no-referrer"
-              priority
-            />
-          </div>
-          <span className="font-display text-[17px] sm:text-[18px] font-bold tracking-tight text-[#0F172A]">
-            BloxFi
-          </span>
-        </motion.button>
+    <>
+      <header className="sticky top-0 z-40 border-b border-[#DCE4F0] bg-[#F4F7FB]/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3.5 sm:px-6">
 
-        {/* Zone 2: Full-Icon Desktop Menu with Animated iOS Active Pill */}
-        <nav
-          aria-label="Navigasi utama"
-          className="hidden md:flex items-center gap-1 rounded-xl border border-[#DCE4F0]/90 bg-white/80 p-1 font-card text-[13px] font-medium"
-        >
-          {navItems.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <motion.button
-                key={item.id}
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={IOS_SPRING}
-                onClick={() => handleSelect(item.id, item.service)}
-                className={`group relative flex h-8.5 items-center gap-1.5 rounded-lg px-3 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'font-semibold text-[#0047FF]'
-                    : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="desktopNavActive"
-                    transition={IOS_SPRING}
-                    className="absolute inset-0 rounded-lg bg-[#EEF4FF] border border-[#BFDBFE]/80"
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  {item.renderIcon(active)}
-                  <span>{item.label}</span>
-                </span>
-              </motion.button>
-            );
-          })}
-        </nav>
-
-        {/* Zone 3: Desktop Primary CTA + Refined Mobile Quick Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <Link
-            href="/faq"
-            className="hidden md:inline-flex h-9.5 items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] bg-white px-3.5 font-display text-[13px] font-semibold text-[#334155] transition-colors duration-150 hover:border-[#0047FF]/40 hover:text-[#0047FF] whitespace-nowrap shrink-0"
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-            <span>FAQ</span>
-          </Link>
+          {/* Brand */}
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
             transition={IOS_SPRING}
-            onClick={() => handleSelect('beli_robux', 'robux_username')}
-            className="hidden md:inline-flex h-9.5 items-center justify-center gap-1.5 rounded-lg bg-[#0047FF] px-4 font-display text-[13px] font-semibold text-white shadow-[0_3px_10px_rgba(0,71,255,0.2)] transition-colors duration-150 hover:bg-[#0036CC] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF] focus-visible:ring-offset-2"
+            onClick={() => handleSelect('beranda')}
+            className="flex items-center gap-2 shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]"
           >
-            <ShoppingBag className="h-3.5 w-3.5" />
-            <span>Order Sekarang</span>
+            <div className="relative h-8 w-8 overflow-hidden rounded-lg bg-white border border-[#DCE4F0] shadow-sm">
+              <Image
+                src="/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png"
+                alt="BloxFi"
+                fill sizes="32px"
+                className="object-contain p-1"
+                referrerPolicy="no-referrer"
+                priority
+              />
+            </div>
+            <span className="font-display text-[17px] font-bold tracking-tight text-[#0F172A]">BloxFi</span>
           </motion.button>
 
-          {/* Compact Mobile Quick-Track Button */}
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.92 }}
-            transition={IOS_SPRING}
-            aria-label="Cek pesanan"
-            onClick={() => handleSelect('cek_pesanan')}
-            className={`inline-flex h-9.5 w-9.5 items-center justify-center rounded-lg border transition-colors md:hidden cursor-pointer ${
-              activeTab === 'cek_pesanan'
-                ? 'border-[#0047FF] bg-[#EEF4FF] text-[#0047FF]'
-                : 'border-transparent text-[#334155] hover:bg-white hover:text-[#0047FF]'
-            }`}
-          >
-            <ClipboardCheck className="h-[18px] w-[18px]" />
-          </motion.button>
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-0.5 rounded-xl border border-[#DCE4F0]/90 bg-white/80 p-1 text-[13px] font-medium">
+            {/* Beranda */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={IOS_SPRING}
+              onClick={() => handleSelect('beranda')}
+              className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 whitespace-nowrap cursor-pointer transition-colors ${
+                activeTab === 'beranda' ? 'font-semibold text-[#0047FF]' : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              {activeTab === 'beranda' && (
+                <motion.span layoutId="desktopNavActive" transition={IOS_SPRING}
+                  className="absolute inset-0 rounded-lg bg-[#EEF4FF] border border-[#BFDBFE]/80" />
+              )}
+              <span className="relative z-10 flex items-center gap-1.5">
+                <Home className="h-4 w-4 shrink-0" />
+                <span>Beranda</span>
+              </span>
+            </motion.button>
 
-          {/* Compact Mobile Menu Button */}
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.92 }}
-            transition={IOS_SPRING}
-            aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
-            onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-9.5 w-9.5 items-center justify-center rounded-lg border border-[#DCE4F0] bg-white text-[#0F172A] md:hidden cursor-pointer"
-          >
-            {mobileOpen ? (
-              <X className="h-4.5 w-4.5" />
-            ) : (
-              <Menu className="h-4.5 w-4.5" />
-            )}
-          </motion.button>
-        </div>
-      </div>
-
-      {/* Smooth iOS Mobile Navigation Sheet with Full Icons */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="border-t border-[#DCE4F0] bg-white px-4 py-3.5 md:hidden shadow-[0_12px_28px_rgba(15,23,42,0.08)]"
-          >
-            <div className="flex flex-col gap-1 font-card">
-              {navItems.map((item) => {
-                const active = activeTab === item.id;
-                return (
-                  <motion.button
-                    key={item.id}
-                    type="button"
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => handleSelect(item.id, item.service)}
-                    className={`flex h-11 items-center gap-3 rounded-lg px-3 text-left text-[13.5px] transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#EEF4FF] font-semibold text-[#0047FF]'
-                        : 'font-medium text-[#0F172A] hover:bg-[#F4F7FB]'
-                    }`}
-                  >
-                    {item.renderIcon(active)}
-                    <span>{item.label}</span>
-                  </motion.button>
-                );
-              })}
-
-              <Link
-                href="/faq"
-                onClick={() => setMobileOpen(false)}
-                className="flex h-11 items-center gap-3 rounded-lg px-3 text-left text-[13.5px] font-medium text-[#0F172A] transition-colors hover:bg-[#F4F7FB]"
-              >
-                <HelpCircle className="h-4 w-4 shrink-0 text-[#64748B]" />
-                <span>FAQ (Pusat Bantuan)</span>
-              </Link>
-
+            {/* Beli Robux — dropdown */}
+            <div className="relative" ref={dropdownRef}>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.97 }}
-                onClick={() => handleSelect('beli_robux', 'robux_username')}
-                className="mt-2 flex h-11 items-center justify-center gap-2 rounded-lg bg-[#0047FF] font-display text-[13.5px] font-semibold text-white cursor-pointer"
+                whileTap={{ scale: 0.96 }}
+                transition={IOS_SPRING}
+                onClick={() => setRobuxDropdownOpen((p) => !p)}
+                className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 whitespace-nowrap cursor-pointer transition-colors ${
+                  isRobuxActive ? 'font-semibold text-[#0047FF]' : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
               >
-                <ShoppingBag className="h-4 w-4" />
-                <span>Order Robux Sekarang</span>
+                {isRobuxActive && (
+                  <motion.span layoutId="desktopNavActive" transition={IOS_SPRING}
+                    className="absolute inset-0 rounded-lg bg-[#EEF4FF] border border-[#BFDBFE]/80" />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <RobuxIcon className="h-4 w-4 shrink-0" />
+                  <span>Beli Robux</span>
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${robuxDropdownOpen ? 'rotate-180' : ''}`} />
+                </span>
               </motion.button>
+
+              {/* Dropdown */}
+              <AnimatePresence>
+                {robuxDropdownOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="absolute left-0 top-full mt-2 w-64 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_8px_32px_rgba(15,23,42,0.12)] z-50"
+                  >
+                    <div className="p-1.5">
+                      {ROBUX_SERVICES.map((item) => {
+                        const isActive = activeTab === item.tab;
+                        return (
+                          <button
+                            key={item.tab}
+                            type="button"
+                            onClick={() => handleSelect(item.tab, item.service)}
+                            className={`group w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                              isActive ? 'bg-[#EEF4FF]' : 'hover:bg-[#F8FAFD]'
+                            }`}
+                          >
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                              isActive
+                                ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF]'
+                                : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#475569] group-hover:border-[#BFDBFE] group-hover:text-[#0047FF]'
+                            }`}>
+                              {item.icon}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <p className={`text-sm font-semibold ${isActive ? 'text-[#0047FF]' : 'text-[#0F172A]'}`}>
+                                  {item.label}
+                                </p>
+                                {item.badge && (
+                                  <span className="rounded-md bg-[#0047FF] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-[#64748B] mt-0.5">{item.desc}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="border-t border-[#F1F5F9] p-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSelect('robux_username', 'robux_username')}
+                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#0047FF] py-2.5 text-sm font-semibold text-white cursor-pointer hover:bg-[#0036CC] transition-colors"
+                      >
+                        <ShoppingBag className="h-4 w-4" />
+                        Order Sekarang
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-          </motion.div>
+
+            {/* Item Game, Cara Beli, Cek Pesanan */}
+            {mainNavItems.slice(1).map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  transition={IOS_SPRING}
+                  onClick={() => handleSelect(item.id, item.service)}
+                  className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 whitespace-nowrap cursor-pointer transition-colors ${
+                    active ? 'font-semibold text-[#0047FF]' : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span layoutId="desktopNavActive" transition={IOS_SPRING}
+                      className="absolute inset-0 rounded-lg bg-[#EEF4FF] border border-[#BFDBFE]/80" />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                </motion.button>
+              );
+            })}
+          </nav>
+
+          {/* Desktop CTA + Mobile buttons */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Link
+              href="/faq"
+              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DCE4F0] bg-white px-3 text-[13px] font-semibold text-[#334155] hover:border-[#0047FF]/40 hover:text-[#0047FF] transition-colors"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>FAQ</span>
+            </Link>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={IOS_SPRING}
+              onClick={() => handleSelect('robux_username', 'robux_username')}
+              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0047FF] px-4 text-[13px] font-semibold text-white shadow-[0_3px_10px_rgba(0,71,255,0.2)] hover:bg-[#0036CC] transition-colors cursor-pointer"
+            >
+              <ShoppingBag className="h-3.5 w-3.5" />
+              Order Sekarang
+            </motion.button>
+
+            {/* Mobile: cek pesanan quick button */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              transition={IOS_SPRING}
+              aria-label="Cek pesanan"
+              onClick={() => handleSelect('cek_pesanan')}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors md:hidden cursor-pointer ${
+                activeTab === 'cek_pesanan'
+                  ? 'border-[#0047FF] bg-[#EEF4FF] text-[#0047FF]'
+                  : 'border-[#DCE4F0] bg-white text-[#334155]'
+              }`}
+            >
+              <ClipboardCheck className="h-[18px] w-[18px]" />
+            </motion.button>
+
+            {/* Mobile: hamburger */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              transition={IOS_SPRING}
+              aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+              onClick={() => setMobileOpen((p) => !p)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCE4F0] bg-white text-[#0F172A] md:hidden cursor-pointer"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {mobileOpen ? (
+                  <motion.span key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}>
+                    <X className="h-4.5 w-4.5" />
+                  </motion.span>
+                ) : (
+                  <motion.span key="open" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}>
+                    <Menu className="h-4.5 w-4.5" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
+          </div>
+        </div>
+      </header>
+
+      {/* ── Mobile full-screen overlay with blur backdrop ───────────────────── */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <>
+            {/* Blur backdrop */}
+            <motion.div
+              key="backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-30 bg-[#0F172A]/40 backdrop-blur-sm md:hidden"
+              onClick={() => setMobileOpen(false)}
+            />
+
+            {/* Menu panel — slides from top */}
+            <motion.div
+              key="mobile-menu"
+              initial={{ opacity: 0, y: -16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+              className="fixed top-14 left-3 right-3 z-40 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_16px_48px_rgba(15,23,42,0.18)] md:hidden"
+            >
+              <div className="p-3 space-y-1">
+                {/* Beranda */}
+                <button
+                  type="button"
+                  onClick={() => handleSelect('beranda')}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-left cursor-pointer transition-colors ${
+                    activeTab === 'beranda' ? 'bg-[#EEF4FF] text-[#0047FF]' : 'hover:bg-[#F8FAFD] text-[#0F172A]'
+                  }`}
+                >
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                    activeTab === 'beranda' ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF]' : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]'
+                  }`}>
+                    <Home className="h-4.5 w-4.5" />
+                  </span>
+                  <span className="font-semibold text-[14px]">Beranda</span>
+                </button>
+
+                {/* Beli Robux — section header */}
+                <div className="pt-1 pb-0.5 px-1">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">Beli Robux</p>
+                </div>
+                {ROBUX_SERVICES.map((item) => {
+                  const isActive = activeTab === item.tab;
+                  return (
+                    <button
+                      key={item.tab}
+                      type="button"
+                      onClick={() => handleSelect(item.tab, item.service)}
+                      className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left cursor-pointer transition-colors ${
+                        isActive ? 'bg-[#EEF4FF]' : 'hover:bg-[#F8FAFD]'
+                      }`}
+                    >
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                        isActive ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF]' : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]'
+                      }`}>
+                        {item.icon}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`font-semibold text-[14px] ${isActive ? 'text-[#0047FF]' : 'text-[#0F172A]'}`}>
+                            {item.label}
+                          </span>
+                          {item.badge && (
+                            <span className="rounded-md bg-[#0047FF] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#64748B]">{item.desc}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {/* Divider */}
+                <div className="my-1.5 border-t border-[#F1F5F9]" />
+
+                {/* Item Game, Cara Beli, Cek Pesanan */}
+                {[
+                  { id: 'item_game' as StorefrontTab, service: 'item_game' as ServiceType, label: 'Item Game', icon: <Gift className="h-4.5 w-4.5" /> },
+                  { id: 'cara_beli' as StorefrontTab, label: 'Cara Beli', icon: <BookOpen className="h-4.5 w-4.5" /> },
+                  { id: 'cek_pesanan' as StorefrontTab, label: 'Cek Pesanan', icon: <ClipboardCheck className="h-4.5 w-4.5" /> },
+                ].map((item) => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelect(item.id, item.service)}
+                      className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left cursor-pointer transition-colors ${
+                        isActive ? 'bg-[#EEF4FF] text-[#0047FF]' : 'hover:bg-[#F8FAFD] text-[#0F172A]'
+                      }`}
+                    >
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                        isActive ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF]' : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]'
+                      }`}>
+                        {item.icon}
+                      </span>
+                      <span className="font-semibold text-[14px]">{item.label}</span>
+                    </button>
+                  );
+                })}
+
+                {/* FAQ */}
+                <Link
+                  href="/faq"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left hover:bg-[#F8FAFD] text-[#0F172A] transition-colors"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]">
+                    <HelpCircle className="h-4.5 w-4.5" />
+                  </span>
+                  <span className="font-semibold text-[14px]">FAQ (Pusat Bantuan)</span>
+                </Link>
+              </div>
+
+              {/* CTA bottom */}
+              <div className="border-t border-[#F1F5F9] p-3">
+                <button
+                  type="button"
+                  onClick={() => handleSelect('robux_username', 'robux_username')}
+                  className="w-full flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0047FF] font-display text-[14px] font-semibold text-white cursor-pointer hover:bg-[#0036CC] transition-colors shadow-[0_4px_14px_rgba(0,71,255,0.25)]"
+                >
+                  <ShoppingBag className="h-4.5 w-4.5" />
+                  Order Robux Sekarang
+                </button>
+              </div>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
-    </header>
+    </>
   );
 }

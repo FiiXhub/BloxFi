@@ -31,7 +31,14 @@ export default function StorefrontClient({
   const handleNavigate = (tab: StorefrontTab, service?: ServiceType) => {
     setActiveTab(tab);
 
-    if (tab === 'item_game') {
+    // Handle tab baru per-service
+    if (tab === 'robux_username') {
+      setActiveService('robux_username');
+    } else if (tab === 'robux_5hari') {
+      setActiveService('robux_5hari');
+    } else if (tab === 'robux_instan') {
+      setActiveService('robux_instan');
+    } else if (tab === 'item_game') {
       setActiveService('item_game');
     } else if (tab === 'beli_robux') {
       if (service && service !== 'item_game') {
@@ -44,9 +51,21 @@ export default function StorefrontClient({
     smoothScrollToTop();
   };
 
+  const isRobuxTab = (tab: StorefrontTab) =>
+    tab === 'beli_robux' ||
+    tab === 'robux_username' ||
+    tab === 'robux_5hari' ||
+    tab === 'robux_instan';
+
   const handleOpenService = (service: ServiceType) => {
     if (service === 'item_game') {
       handleNavigate('item_game', 'item_game');
+    } else if (service === 'robux_username') {
+      handleNavigate('robux_username', service);
+    } else if (service === 'robux_5hari') {
+      handleNavigate('robux_5hari', service);
+    } else if (service === 'robux_instan') {
+      handleNavigate('robux_instan', service);
     } else {
       handleNavigate('beli_robux', service);
     }
@@ -55,7 +74,17 @@ export default function StorefrontClient({
   const handleQuickPick = (target: QuickPickTarget) => {
     setActiveService(target.service);
     setQuickPick({ ...target, nonce: Date.now() });
-    setActiveTab(target.service === 'item_game' ? 'item_game' : 'beli_robux');
+    if (target.service === 'item_game') {
+      setActiveTab('item_game');
+    } else if (target.service === 'robux_username') {
+      setActiveTab('robux_username');
+    } else if (target.service === 'robux_5hari') {
+      setActiveTab('robux_5hari');
+    } else if (target.service === 'robux_instan') {
+      setActiveTab('robux_instan');
+    } else {
+      setActiveTab('beli_robux');
+    }
     smoothScrollToTop();
   };
 
@@ -91,7 +120,7 @@ export default function StorefrontClient({
               </motion.div>
             )}
 
-            {activeTab === 'beli_robux' && (
+            {isRobuxTab(activeTab) && (
               <motion.div
                 key="page-beli-robux"
                 initial={{ opacity: 0, y: 10 }}
@@ -107,7 +136,12 @@ export default function StorefrontClient({
                       ? 'robux_username'
                       : activeService
                   }
-                  onSelectService={setActiveService}
+                  onSelectService={(svc) => {
+                    setActiveService(svc);
+                    if (svc === 'robux_username') setActiveTab('robux_username');
+                    else if (svc === 'robux_5hari') setActiveTab('robux_5hari');
+                    else if (svc === 'robux_instan') setActiveTab('robux_instan');
+                  }}
                   onBackHome={() => handleNavigate('beranda')}
                   quickPick={quickPick}
                 />
