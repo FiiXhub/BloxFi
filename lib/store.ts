@@ -577,6 +577,8 @@ export function sanitizeOrderForPublic(order: OrderRecord) {
     paymentChannelName: order.paymentChannelName,
     paymentReference: order.paymentReference,
     paymentUrl: order.paymentUrl,
+    paymentQrUrl: order.paymentQrUrl ?? null,
+    paymentPayCode: order.paymentPayCode ?? null,
     paymentInstruction: order.paymentInstruction,
     paymentMode: order.paymentMode,
     paidAt: order.paidAt,

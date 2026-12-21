@@ -292,6 +292,8 @@ export async function POST(req: NextRequest) {
       paymentChannelName: channel.name,
       paymentReference: invoiceCode,
       paymentUrl: null,
+      paymentQrUrl: null,
+      paymentPayCode: null,
       paymentInstruction: '',
       paymentMode: 'sandbox',
       paidAt: null,
@@ -310,6 +312,8 @@ export async function POST(req: NextRequest) {
     order.paymentMode = payment.mode;
     order.paymentReference = payment.reference;
     order.paymentUrl = payment.paymentUrl;
+    order.paymentQrUrl = payment.paymentQrUrl;
+    order.paymentPayCode = payment.paymentPayCode;
     order.paymentInstruction = payment.instruction;
 
     db.orders.unshift(order);

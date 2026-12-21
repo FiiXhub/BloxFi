@@ -10,6 +10,8 @@ export interface PaymentCreationResult {
   mode: 'live' | 'sandbox';
   reference: string;
   paymentUrl: string | null;
+  paymentQrUrl: string | null;
+  paymentPayCode: string | null;
   instruction: string;
 }
 
@@ -219,23 +221,28 @@ export async function createGatewayPayment(
           data?: {
             reference?: string;
             checkout_url?: string;
+            qr_url?: string;
+            qr_string?: string;
             pay_code?: string;
           };
         };
-        if (json.success && json.data?.checkout_url) {
+        if (json.success && json.data) {
+          const d = json.data;
           return {
             mode: 'live',
-            reference: json.data.reference || order.invoiceCode,
-            paymentUrl: json.data.checkout_url,
-            instruction: json.data.pay_code
-              ? `Kode Bayar Tripay: ${json.data.pay_code}. Selesaikan pembayaran melalui halaman checkout Tripay.`
+            reference: d.reference || order.invoiceCode,
+            paymentUrl: d.checkout_url || null,
+            paymentQrUrl: d.qr_url || d.qr_string || null,
+            paymentPayCode: d.pay_code || null,
+            instruction: d.pay_code
+              ? `Kode Bayar Tripay: ${d.pay_code}. Selesaikan pembayaran melalui metode yang dipilih.`
               : `Selesaikan pembayaran melalui halaman Tripay (${channel.name}). Pengiriman Robux berjalan otomatis setelah status PAID.`,
           };
         }
 
-        // Tripay terima request tapi tidak ada checkout_url — log untuk debug
+        // Tripay terima request tapi tidak ada data — log untuk debug
         const errBody = JSON.stringify(json).slice(0, 300);
-        console.error(`[BloxFi] Tripay create transaction: res.ok tapi tidak ada checkout_url. Response: ${errBody}`);
+        console.error(`[BloxFi] Tripay create transaction: res.ok tapi data kosong. Response: ${errBody}`);
       } else {
         // HTTP error dari Tripay — log body untuk debug
         const errText = await res.text().catch(() => '(unreadable)');
@@ -252,6 +259,8 @@ export async function createGatewayPayment(
     mode: 'sandbox',
     reference: `TPY-SBX-${tripayMock}`,
     paymentUrl: null,
+    paymentQrUrl: null,
+    paymentPayCode: null,
     instruction: `Mode Sandbox Tripay (${channel.name}): Referensi ${tripayMock}. Gunakan tombol simulasi bayar di halaman invoice untuk menguji pengiriman otomatis sebelum mengisi API Key Tripay di VPS Coolify.`,
   };
 }
