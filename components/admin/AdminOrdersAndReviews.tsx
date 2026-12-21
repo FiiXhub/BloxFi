@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { RobuxIcon } from '@/components/BrandIcons';
+import ConfirmModal from '@/components/ConfirmModal';
 import { formatIDR, formatRobux } from '@/lib/pricing';
 import type { OrderStatus, ReviewRecord } from '@/lib/types';
 import {
@@ -34,6 +35,7 @@ interface AdminOrdersPanelProps {
   orderSearch: string;
   busyOrderCode: string | null;
   revealedPasswords: Record<string, string>;
+  deletingAll?: boolean;
   onStatusFilterChange: (next: string) => void;
   onServiceFilterChange: (next: string) => void;
   onOrderSearchChange: (next: string) => void;
@@ -41,6 +43,7 @@ interface AdminOrdersPanelProps {
     invoiceCode: string,
     payload: Record<string, unknown>
   ) => Promise<void>;
+  onDeleteAll?: () => void;
 }
 
 const STATUS_FILTERS: Array<{ id: string; label: string }> = [
@@ -68,12 +71,15 @@ export function AdminOrdersPanel({
   orderSearch,
   busyOrderCode,
   revealedPasswords,
+  deletingAll,
   onStatusFilterChange,
   onServiceFilterChange,
   onOrderSearchChange,
   onOrderAction,
+  onDeleteAll,
 }: AdminOrdersPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
 
   const filteredOrders = orders.filter((order) => {
     if (statusFilter !== 'all' && order.status !== statusFilter) return false;
@@ -101,6 +107,17 @@ export function AdminOrdersPanel({
 
   return (
     <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
+      <ConfirmModal
+        open={confirmDeleteAll}
+        title="Hapus Semua Transaksi?"
+        message={`Seluruh ${orders.length} transaksi akan dihapus permanen dari database. Tindakan ini tidak dapat dibatalkan.`}
+        confirmLabel="Ya, Hapus Semua"
+        cancelLabel="Batal"
+        variant="danger"
+        loading={deletingAll}
+        onConfirm={() => { onDeleteAll?.(); setConfirmDeleteAll(false); }}
+        onCancel={() => !deletingAll && setConfirmDeleteAll(false)}
+      />
       {/* Header + Search */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -113,25 +130,38 @@ export function AdminOrdersPanel({
           </p>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B6B82]" />
-          <input
-            type="text"
-            value={orderSearch}
-            onChange={(e) => onOrderSearchChange(e.target.value)}
-            placeholder="Cari invoice, username, WA..."
-            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] pl-9 pr-9 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/15"
-          />
-          {orderSearch && (
+        <div className="flex items-center gap-2">
+          {orders.length > 0 && onDeleteAll && (
             <button
               type="button"
-              onClick={() => onOrderSearchChange('')}
-              aria-label="Hapus pencarian"
-              className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md text-[#526075] hover:bg-[#E8EEF6] cursor-pointer"
+              onClick={() => setConfirmDeleteAll(true)}
+              disabled={deletingAll}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FECACA] bg-white px-3 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-60 cursor-pointer shrink-0"
             >
-              <X className="h-3.5 w-3.5" />
+              {deletingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              <span>Hapus Semua</span>
             </button>
           )}
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B6B82]" />
+            <input
+              type="text"
+              value={orderSearch}
+              onChange={(e) => onOrderSearchChange(e.target.value)}
+              placeholder="Cari invoice, username, WA..."
+              className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] pl-9 pr-9 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/15"
+            />
+            {orderSearch && (
+              <button
+                type="button"
+                onClick={() => onOrderSearchChange('')}
+                aria-label="Hapus pencarian"
+                className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md text-[#526075] hover:bg-[#E8EEF6] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -439,13 +469,18 @@ interface AdminReviewsPanelProps {
   reviews: ReviewRecord[];
   busyReviewId: string | null;
   onDeleteReview: (reviewId: string) => Promise<void>;
+  deletingAll?: boolean;
+  onDeleteAll?: () => void;
 }
 
 export function AdminReviewsPanel({
   reviews,
   busyReviewId,
   onDeleteReview,
+  deletingAll,
+  onDeleteAll,
 }: AdminReviewsPanelProps) {
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const avgRating =
     reviews.length > 0
       ? (
@@ -455,6 +490,17 @@ export function AdminReviewsPanel({
 
   return (
     <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
+      <ConfirmModal
+        open={confirmDeleteAll}
+        title="Hapus Semua Ulasan?"
+        message={`Seluruh ${reviews.length} ulasan akan dihapus permanen dari database. Tindakan ini tidak dapat dibatalkan.`}
+        confirmLabel="Ya, Hapus Semua"
+        cancelLabel="Batal"
+        variant="danger"
+        loading={deletingAll}
+        onConfirm={() => { onDeleteAll?.(); setConfirmDeleteAll(false); }}
+        onCancel={() => !deletingAll && setConfirmDeleteAll(false)}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2F7] pb-4">
         <div>
           <h2 className="font-display text-base sm:text-lg font-bold text-[#0F172A]">
@@ -466,12 +512,25 @@ export function AdminReviewsPanel({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] px-3 py-2 text-xs">
-          <Star className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]" />
-          <span className="font-mono font-bold text-[#0F172A] tabular-nums">
-            {avgRating ? `${avgRating} / 5.0` : 'Belum ada rating'}
-          </span>
-          <span className="text-[#526075]">· {reviews.length} ulasan</span>
+        <div className="flex items-center gap-2">
+          {reviews.length > 0 && onDeleteAll && (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteAll(true)}
+              disabled={deletingAll}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FECACA] bg-white px-3 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-60 cursor-pointer"
+            >
+              {deletingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              <span>Hapus Semua</span>
+            </button>
+          )}
+          <div className="flex items-center gap-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] px-3 py-2 text-xs">
+            <Star className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]" />
+            <span className="font-mono font-bold text-[#0F172A] tabular-nums">
+              {avgRating ? `${avgRating} / 5.0` : 'Belum ada rating'}
+            </span>
+            <span className="text-[#526075]">· {reviews.length} ulasan</span>
+          </div>
         </div>
       </div>
 

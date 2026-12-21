@@ -140,14 +140,24 @@ export async function testTripayConnection(settings: StoreSettings): Promise<{
 
 function mapTripayMethodCode(channelCode: string): string {
   const map: Record<string, string> = {
-    QRIS_TRIPAY:      'QRIS',
-    SHOPEEPAY_TRIPAY: 'SHOPEEPAY',
-    DANA_TRIPAY:      'DANA',
-    OVO_TRIPAY:       'OVO',
-    MANDIRI_VA_TRIPAY:'MANDIRIVA',
-    ALFAMART_TRIPAY:  'ALFAMART',
+    QRIS_TRIPAY:         'QRIS',
+    SHOPEEPAY_TRIPAY:    'SHOPEEPAY',
+    DANA_TRIPAY:         'DANA',
+    OVO_TRIPAY:          'OVO',
+    LINKAJA_TRIPAY:      'LINKAJA',
+    GOPAY_TRIPAY:        'GOPAY',
+    MANDIRI_VA_TRIPAY:   'MANDIRIVA',
+    BRI_VA_TRIPAY:       'BRIVA',
+    BCA_VA_TRIPAY:       'BCAVA',
+    BNI_VA_TRIPAY:       'BNIVA',
+    BSI_VA_TRIPAY:       'BSIVA',
+    PERMATA_VA_TRIPAY:   'PERMATAVA',
+    CIMB_VA_TRIPAY:      'CIMBVA',
+    SAMPOERNA_VA_TRIPAY: 'SMSVA',
+    ALFAMART_TRIPAY:     'ALFAMART',
+    INDOMARET_TRIPAY:    'INDOMARET',
   };
-  return map[channelCode] || 'QRIS';
+  return map[channelCode] ?? channelCode.replace('_TRIPAY', '');
 }
 
 // ─── Buat transaksi pembayaran ────────────────────────────────────────────────

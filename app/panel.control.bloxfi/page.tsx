@@ -69,10 +69,6 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
     title: 'Katalog Item Game',
     subtitle: 'Tambah item baru, ubah harga, dan kontrol stok',
   },
-  roblox: {
-    title: 'Stok Robux',
-    subtitle: 'Kelola akun Roblox dan saldo stok yang tersedia untuk buyer',
-  },
   robux_stock: {
     title: 'Stok Robux',
     subtitle: 'Kelola akun Roblox dan saldo stok yang tersedia untuk buyer',
@@ -174,6 +170,8 @@ export default function HiddenAdminPage() {
   });
 
   const [saving, setSaving] = useState(false);
+  const [deletingAllOrders, setDeletingAllOrders] = useState(false);
+  const [deletingAllReviews, setDeletingAllReviews] = useState(false);
   const [testingGateway, setTestingGateway] = useState<
     'tripay' | null
   >(null);
@@ -644,6 +642,40 @@ export default function HiddenAdminPage() {
     );
   }
 
+  async function handleDeleteAllOrders() {
+    if (!token) return;
+    setDeletingAllOrders(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/orders', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) { setFeedback({ type: 'error', text: json.error || 'Gagal.' }); return; }
+      setFeedback({ type: 'success', text: json.message || 'Semua transaksi dihapus.' });
+      await fetchDashboard(token);
+    } catch { setFeedback({ type: 'error', text: 'Koneksi gagal.' }); }
+    finally { setDeletingAllOrders(false); }
+  }
+
+  async function handleDeleteAllReviews() {
+    if (!token) return;
+    setDeletingAllReviews(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/reviews', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) { setFeedback({ type: 'error', text: json.error || 'Gagal.' }); return; }
+      setFeedback({ type: 'success', text: json.message || 'Semua ulasan dihapus.' });
+      await fetchDashboard(token);
+    } catch { setFeedback({ type: 'error', text: 'Koneksi gagal.' }); }
+    finally { setDeletingAllReviews(false); }
+  }
+
   function selectTab(next: AdminTab) {
     setActiveTab(next);
     setMobileSheetOpen(false);
@@ -705,7 +737,7 @@ export default function HiddenAdminPage() {
       count: itemsState.length || undefined,
     },
     {
-      id: 'roblox',
+      id: 'robux_stock',
       label: 'Stok Robux',
       icon: ShieldCheck,
       count: robuxStockAccounts.filter(a => a.enabled).length || undefined,
@@ -713,7 +745,7 @@ export default function HiddenAdminPage() {
     { id: 'gateways', label: 'Gateway & Toko', icon: CreditCard },
   ];
 
-  const isSystemTabActive = activeTab === 'roblox' || activeTab === 'gateways';
+  const isSystemTabActive = activeTab === 'robux_stock' || activeTab === 'gateways';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1084,6 +1116,8 @@ export default function HiddenAdminPage() {
                       onServiceFilterChange={setServiceFilter}
                       onOrderSearchChange={setOrderSearch}
                       onOrderAction={handleOrderAction}
+                      deletingAll={deletingAllOrders}
+                      onDeleteAll={handleDeleteAllOrders}
                     />
                   </>
                 )}
@@ -1093,6 +1127,8 @@ export default function HiddenAdminPage() {
                     reviews={dashboard?.reviews || []}
                     busyReviewId={busyReviewId}
                     onDeleteReview={handleDeleteReview}
+                    deletingAll={deletingAllReviews}
+                    onDeleteAll={handleDeleteAllReviews}
                   />
                 )}
 
@@ -1130,7 +1166,7 @@ export default function HiddenAdminPage() {
                   />
                 )}
 
-                {activeTab === 'roblox' && dashboard && token && (
+                {activeTab === 'robux_stock' && dashboard && token && (
                   <AdminRobuxStockPanel
                     token={token}
                     accounts={robuxStockAccounts}
@@ -1212,14 +1248,6 @@ export default function HiddenAdminPage() {
                       setTripayApiKey('');
                       setTripayPrivateKey('');
                     }}
-                  />
-                )}
-
-                {activeTab === 'roblox' && dashboard && token && (
-                  <AdminRobuxStockPanel
-                    token={token}
-                    accounts={robuxStockAccounts}
-                    onRefresh={() => fetchDashboard(token)}
                   />
                 )}
               </motion.div>
@@ -1326,9 +1354,9 @@ export default function HiddenAdminPage() {
                 <div className="space-y-2">
                   <button
                     type="button"
-                    onClick={() => selectTab('roblox')}
+                    onClick={() => selectTab('robux_stock')}
                     className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
-                      activeTab === 'roblox'
+                      activeTab === 'robux_stock'
                         ? 'border-[#0041E0] bg-[#EFF6FF]'
                         : 'border-[#DCE5F2] bg-[#FAFBFD]'
                     }`}

@@ -15,7 +15,8 @@ import {
   sanitizePlainText,
 } from '@/lib/security';
 import { readDatabase, sanitizeOrderForPublic, writeDatabase } from '@/lib/store';
-import type { OrderRecord, ServiceType } from '@/lib/types';
+import { fetchTripayLiveChannels } from '@/lib/tripay-channels';
+import type { OrderRecord, PaymentChannel, ServiceType } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,6 +77,13 @@ export async function POST(req: NextRequest) {
     const db = await readDatabase();
     const settings = db.settings;
 
+    // Gabungkan channel live dari Tripay + DB agar channel apapun yang aktif di
+    // dashboard Tripay bisa digunakan — tidak hanya yang tersimpan di DB.
+    const liveChannels = await fetchTripayLiveChannels(settings);
+    const availableChannels: PaymentChannel[] = liveChannels && liveChannels.length > 0
+      ? liveChannels
+      : settings.paymentChannels.filter((c) => c.enabled);
+
     if (!settings.serviceAvailability[serviceType]) {
       return NextResponse.json(
         { error: 'Layanan ini sedang ditutup sementara oleh admin.' },
@@ -124,8 +132,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const channel = settings.paymentChannels.find(
-      (c) => c.code === body.paymentChannelCode && c.enabled
+    const channel = availableChannels.find(
+      (c) => c.code === body.paymentChannelCode
     );
     if (!channel) {
       return NextResponse.json(

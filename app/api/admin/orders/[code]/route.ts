@@ -8,9 +8,25 @@ import {
 import { executeAutoRobuxDispatch } from '@/lib/roblox-fulfillment';
 import { sanitizePlainText } from '@/lib/security';
 import { readDatabase, writeDatabase } from '@/lib/store';
+import type { PersistedDatabase } from '@/lib/store';
 import type { OrderStatus } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
+
+/** Kurangi saldo stok Robux akun aktif, dari yang pertama dulu. */
+function deductRobuxStock(db: PersistedDatabase, robuxAmount: number): void {
+  if (!robuxAmount || robuxAmount <= 0) return;
+  const accounts = db.settings.robuxStockAccounts ?? [];
+  let remaining = robuxAmount;
+  for (const acc of accounts) {
+    if (!acc.enabled || remaining <= 0) continue;
+    const deduct = Math.min(acc.balance, remaining);
+    acc.balance = Math.max(0, acc.balance - deduct);
+    acc.lastUpdatedAt = new Date().toISOString();
+    remaining -= deduct;
+    if (remaining <= 0) break;
+  }
+}
 
 const VALID_STATUSES: OrderStatus[] = [
   'pending_payment',
@@ -67,7 +83,6 @@ export async function PATCH(
     }
 
     // ── Tandai Selesai (Via Username & Via Login) ─────────────────────────────
-    // Admin sudah kirim Robux/item secara manual, klik ini untuk selesaikan order.
     if (body.action === 'mark_sent') {
       const now = new Date().toISOString();
       order.status = 'completed';
@@ -81,6 +96,10 @@ export async function PATCH(
           sanitizePlainText(body.note, 200) ||
           'Admin BloxFi telah mengirim pesanan kamu. Terima kasih telah berbelanja di BloxFi!',
       });
+
+      // Kurangi stok Robux dari akun aktif
+      deductRobuxStock(db, order.robuxAmount);
+
       await writeDatabase(db);
       return NextResponse.json({
         marked: true,
@@ -115,12 +134,15 @@ export async function PATCH(
     // ── Update status manual (dropdown) ──────────────────────────────────────
     if (body.status && VALID_STATUSES.includes(body.status)) {
       const now = new Date().toISOString();
+      const wasCompleted = order.status === 'completed';
       order.status = body.status;
       if (body.status === 'paid' && !order.paidAt) {
         order.paidAt = now;
       }
       if (body.status === 'completed') {
         order.completedAt = now;
+        // Kurangi stok hanya jika sebelumnya belum completed
+        if (!wasCompleted) deductRobuxStock(db, order.robuxAmount);
       }
       order.updatedAt = now;
       order.dispatchLogs.push({

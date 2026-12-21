@@ -16,7 +16,6 @@ export type AdminTab =
   | 'pricing'
   | 'items'
   | 'robux_stock'
-  | 'roblox'
   | 'gateways';
 
 export interface AdminOrder {
@@ -40,7 +39,7 @@ export interface AdminOrder {
   subtotal: number;
   paymentFee: number;
   totalAmount: number;
-  paymentGateway: 'midtrans' | 'tripay';
+  paymentGateway: 'tripay';
   paymentChannelName: string;
   paymentMode: 'live' | 'sandbox';
   dispatchLogs: Array<{
