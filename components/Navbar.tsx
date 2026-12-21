@@ -1,11 +1,13 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   ClipboardCheck,
   Gift,
+  HelpCircle,
   Home,
   Menu,
   ShoppingBag,
@@ -166,6 +168,13 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
 
         {/* Zone 3: Desktop Primary CTA + Refined Mobile Quick Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <Link
+            href="/faq"
+            className="hidden md:inline-flex h-9.5 items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] bg-white px-3.5 font-display text-[13px] font-semibold text-[#334155] transition-colors duration-150 hover:border-[#0047FF]/40 hover:text-[#0047FF] whitespace-nowrap shrink-0"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>FAQ</span>
+          </Link>
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
@@ -241,6 +250,15 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
                   </motion.button>
                 );
               })}
+
+              <Link
+                href="/faq"
+                onClick={() => setMobileOpen(false)}
+                className="flex h-11 items-center gap-3 rounded-lg px-3 text-left text-[13.5px] font-medium text-[#0F172A] transition-colors hover:bg-[#F4F7FB]"
+              >
+                <HelpCircle className="h-4 w-4 shrink-0 text-[#64748B]" />
+                <span>FAQ (Pusat Bantuan)</span>
+              </Link>
 
               <motion.button
                 type="button"

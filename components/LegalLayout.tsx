@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -29,6 +30,7 @@ export default function LegalLayout({
   lastUpdated,
   children,
 }: LegalLayoutProps) {
+  const pathname = usePathname();
   return (
     <div className="min-h-screen bg-[#F8FAFD]">
       {/* Top navigation */}
@@ -68,7 +70,7 @@ export default function LegalLayout({
             </p>
             <nav className="space-y-0.5">
               {NAV_LINKS.map((link) => {
-                const isActive = typeof window !== 'undefined' && window.location.pathname === link.href;
+                const isActive = pathname === link.href;
                 return (
                   <Link
                     key={link.href}
