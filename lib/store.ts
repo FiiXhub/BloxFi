@@ -236,7 +236,7 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
     gameItems: Array.isArray(cfg.game_items)
       ? (cfg.game_items as StoreSettings['gameItems'])
       : d.gameItems,
-    paymentChannels: Array.isArray(cfg.payment_channels)
+    paymentChannels: Array.isArray(cfg.payment_channels) && (cfg.payment_channels as unknown[]).length > 0
       ? (cfg.payment_channels as StoreSettings['paymentChannels'])
       : d.paymentChannels,
     robloxAccount: {
