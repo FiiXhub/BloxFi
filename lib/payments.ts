@@ -202,7 +202,7 @@ export async function createGatewayPayment(
               name: order.itemName
                 ? `${order.gameName} - ${order.itemName}`
                 : `${order.robuxAmount} Robux (${order.serviceType})`,
-              price: order.subtotal,  // subtotal saja, bukan totalAmount
+              price: order.totalAmount,  // harus sama dengan amount agar Tripay tidak reject
               quantity: 1,
             },
           ],
@@ -232,9 +232,17 @@ export async function createGatewayPayment(
               : `Selesaikan pembayaran melalui halaman Tripay (${channel.name}). Pengiriman Robux berjalan otomatis setelah status PAID.`,
           };
         }
+
+        // Tripay terima request tapi tidak ada checkout_url — log untuk debug
+        const errBody = JSON.stringify(json).slice(0, 300);
+        console.error(`[BloxFi] Tripay create transaction: res.ok tapi tidak ada checkout_url. Response: ${errBody}`);
+      } else {
+        // HTTP error dari Tripay — log body untuk debug
+        const errText = await res.text().catch(() => '(unreadable)');
+        console.error(`[BloxFi] Tripay create transaction HTTP ${res.status}: ${errText.slice(0, 300)}`);
       }
-    } catch {
-      // Fallback ke sandbox jika gateway tidak bisa dihubungi
+    } catch (err) {
+      console.error('[BloxFi] Tripay create transaction exception:', err instanceof Error ? err.message : err);
     }
   }
 
