@@ -301,7 +301,8 @@ interface PaymentDetail {
 }
 
 function CountdownTimer({ expiredAt }: { expiredAt: string }) {
-  const [remaining, setRemaining] = useState('');
+  const [remaining, setRemaining] = useState<string | null>(null);
+
   useEffect(() => {
     function calc() {
       const diff = new Date(expiredAt).getTime() - Date.now();
@@ -317,6 +318,10 @@ function CountdownTimer({ expiredAt }: { expiredAt: string }) {
     const id = setInterval(calc, 1000);
     return () => clearInterval(id);
   }, [expiredAt]);
+
+  // Render null saat server-side agar tidak ada hydration mismatch
+  if (remaining === null) return null;
+
   const isExpiring = new Date(expiredAt).getTime() - Date.now() < 5 * 60_000;
   return (
     <div className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-mono font-bold tabular-nums ${isExpiring ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#EFF6FF] text-[#0047FF]'}`}>
@@ -375,7 +380,11 @@ function PaymentEmbed({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs text-[#64748B]">Total Pembayaran</p>
-          <p className="font-mono text-2xl font-bold text-[#0047FF] tabular-nums">{formatIDR(detail.amount)}</p>
+          <p className="font-mono text-2xl font-bold text-[#0047FF] tabular-nums">
+            {typeof detail.amount === 'number' && !isNaN(detail.amount)
+              ? formatIDR(detail.amount)
+              : formatIDR(totalAmount)}
+          </p>
           <div className="mt-1 text-xs text-[#64748B] space-y-0.5">
             <p>Subtotal: {formatIDR(subtotal)}</p>
             {paymentFee > 0 && <p>Biaya Admin: +{formatIDR(paymentFee)}</p>}
@@ -415,7 +424,7 @@ function PaymentEmbed({
           </div>
           <p className="text-xs text-[#64748B] flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-            Transfer tepat {formatIDR(detail.amount)} — tidak kurang, tidak lebih
+            Transfer tepat {typeof detail.amount === 'number' && !isNaN(detail.amount) ? formatIDR(detail.amount) : formatIDR(totalAmount)} — tidak kurang, tidak lebih
           </p>
         </div>
       )}
