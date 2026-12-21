@@ -111,10 +111,6 @@ function buildDefaultSettings(): StoreSettings {
     robloxPool: [],
     robuxStockAccounts: [],
     gateways: {
-      midtransEnabled: true,
-      midtransProduction: process.env.MIDTRANS_IS_PRODUCTION === 'true',
-      encryptedMidtransServerKey: null,
-      midtransClientKey: process.env.MIDTRANS_CLIENT_KEY || null,
       tripayEnabled: true,
       tripayProduction: process.env.TRIPAY_IS_PRODUCTION === 'true',
       encryptedTripayApiKey: null,
@@ -432,12 +428,7 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
 
   const activeChannels = s.paymentChannels.filter((channel) => {
     if (!channel.enabled) return false;
-    if (channel.gateway === 'midtrans' && !s.gateways.midtransEnabled) {
-      return false;
-    }
-    if (channel.gateway === 'tripay' && !s.gateways.tripayEnabled) {
-      return false;
-    }
+    if (!s.gateways.tripayEnabled) return false;
     return true;
   });
 

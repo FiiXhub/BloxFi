@@ -93,11 +93,6 @@ export interface AdminDashboardData {
       groupId: string;
     };
     gateways: {
-      midtransEnabled: boolean;
-      midtransProduction: boolean;
-      hasMidtransServerKey: boolean;
-      midtransKeySource: 'panel' | 'env' | 'none';
-      midtransClientKey: string;
       tripayEnabled: boolean;
       tripayProduction: boolean;
       hasTripayApiKey: boolean;

@@ -72,7 +72,6 @@ const IOS_SPRING = {
 
 function getDisplayChannelName(channel: PaymentChannel): string {
   if (channel.code === 'QRIS_TRIPAY') return 'QRIS';
-  if (channel.code === 'GOPAY_MIDTRANS') return 'GoPay & QRIS';
   return channel.name;
 }
 
@@ -271,7 +270,7 @@ export default function CheckoutStage({
             </div>
           </motion.div>
 
-          {/* Card 2: Metode Pembayaran (Midtrans & Tripay) */}
+          {/* Card 2: Metode Pembayaran (Tripay) */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -287,7 +286,7 @@ export default function CheckoutStage({
               </div>
               <span className="inline-flex items-center gap-1 text-xs text-[#526075]">
                 <Zap className="h-3.5 w-3.5 text-[#003EE0]" />
-                <span>Midtrans & Tripay Otomatis</span>
+                <span>Tripay Otomatis</span>
               </span>
             </div>
 
@@ -342,9 +341,7 @@ export default function CheckoutStage({
                                   </p>
                                 ) : (
                                   <p className="mt-0.5 text-xs text-[#526075]">
-                                    {channel.gateway === 'midtrans'
-                                      ? 'Midtrans'
-                                      : 'Tripay'}
+                                    Tripay
                                   </p>
                                 )}
                               </div>

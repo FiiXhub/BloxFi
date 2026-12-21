@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { formatRobux } from '@/lib/pricing';
 import type { RobloxStockAccount } from '@/lib/types';
+import ConfirmModal from '@/components/ConfirmModal';
 import { ADMIN_EASE } from './admin-types';
 
 interface AdminRobuxStockPanelProps {
@@ -31,6 +32,10 @@ export default function AdminRobuxStockPanel({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Modal konfirmasi hapus
+  const [confirmDelete, setConfirmDelete] = useState<RobloxStockAccount | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Form tambah akun baru
   const [showForm, setShowForm] = useState(false);
@@ -106,12 +111,30 @@ export default function AdminRobuxStockPanel({
   }
 
   async function handleDelete(acc: RobloxStockAccount) {
-    if (!confirm(`Hapus akun @${acc.username}?`)) return;
-    await callApi({ action: 'delete', id: acc.id }, acc.id);
+    setConfirmDelete(acc);
+  }
+
+  async function handleConfirmDelete() {
+    if (!confirmDelete) return;
+    setDeleting(true);
+    await callApi({ action: 'delete', id: confirmDelete.id }, confirmDelete.id);
+    setDeleting(false);
+    setConfirmDelete(null);
   }
 
   return (
     <div className="space-y-4">
+      <ConfirmModal
+        open={confirmDelete !== null}
+        title="Hapus Akun Stok?"
+        message={`Akun @${confirmDelete?.username} akan dihapus dari daftar stok Robux. Tindakan ini tidak bisa dibatalkan.`}
+        confirmLabel="Ya, Hapus"
+        cancelLabel="Batal"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => !deleting && setConfirmDelete(null)}
+      />
       {/* Header */}
       <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

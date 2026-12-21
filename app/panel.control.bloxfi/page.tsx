@@ -79,7 +79,7 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
   },
   gateways: {
     title: 'Gateway & Toko',
-    subtitle: 'Midtrans, Tripay, kanal bayar, dan pengaturan toko',
+    subtitle: 'Tripay, kanal bayar, dan pengaturan toko',
   },
 };
 
@@ -152,10 +152,6 @@ export default function HiddenAdminPage() {
   const [poolBusyId, setPoolBusyId] = useState<string | null>(null);
 
   // Gateway & Store inputs
-  const [midtransEnabled, setMidtransEnabled] = useState(true);
-  const [midtransProduction, setMidtransProduction] = useState(false);
-  const [midtransServerKey, setMidtransServerKey] = useState('');
-  const [midtransClientKey, setMidtransClientKey] = useState('');
   const [tripayEnabled, setTripayEnabled] = useState(true);
   const [tripayProduction, setTripayProduction] = useState(false);
   const [tripayApiKey, setTripayApiKey] = useState('');
@@ -179,10 +175,10 @@ export default function HiddenAdminPage() {
 
   const [saving, setSaving] = useState(false);
   const [testingGateway, setTestingGateway] = useState<
-    'midtrans' | 'tripay' | null
+    'tripay' | null
   >(null);
   const [gatewayTestResults, setGatewayTestResults] = useState<
-    Partial<Record<'midtrans' | 'tripay', { ok: boolean; message: string }>>
+    Partial<Record<'tripay', { ok: boolean; message: string }>>
   >({});
   const [originUrl, setOriginUrl] = useState('https://bloxfi.id');
 
@@ -231,9 +227,6 @@ export default function HiddenAdminPage() {
       setMaxAutoDispatchRobux(
         String(json.settings.robloxAccount.maxAutoDispatchRobux)
       );
-      setMidtransEnabled(json.settings.gateways.midtransEnabled);
-      setMidtransProduction(json.settings.gateways.midtransProduction);
-      setMidtransClientKey(json.settings.gateways.midtransClientKey || '');
       setTripayEnabled(json.settings.gateways.tripayEnabled);
       setTripayProduction(json.settings.gateways.tripayProduction);
       setTripayMerchantCode(json.settings.gateways.tripayMerchantCode || '');
@@ -575,7 +568,7 @@ export default function HiddenAdminPage() {
     }
   }
 
-  async function handleTestGateway(gateway: 'midtrans' | 'tripay') {
+  async function handleTestGateway(gateway: 'tripay') {
     if (!token) return;
     setTestingGateway(gateway);
     setFeedback(null);
@@ -615,20 +608,12 @@ export default function HiddenAdminPage() {
     }
   }
 
-  async function handleClearGatewayKeys(gateway: 'midtrans' | 'tripay') {
-    if (gateway === 'midtrans') {
-      await patchSettings(
-        { gateways: { clearMidtransServerKey: true } },
-        'Server Key Midtrans di Panel Admin telah dihapus.'
-      );
-      setGatewayTestResults((prev) => ({ ...prev, midtrans: undefined }));
-    } else {
-      await patchSettings(
-        { gateways: { clearTripayKeys: true } },
-        'API Key & Private Key Tripay di Panel Admin telah dihapus.'
-      );
-      setGatewayTestResults((prev) => ({ ...prev, tripay: undefined }));
-    }
+  async function handleClearGatewayKeys(gateway: 'tripay') {
+    await patchSettings(
+      { gateways: { clearTripayKeys: true } },
+      'API Key & Private Key Tripay di Panel Admin telah dihapus.'
+    );
+    setGatewayTestResults((prev) => ({ ...prev, tripay: undefined }));
   }
 
   function handleAddGameItem() {
@@ -1157,10 +1142,6 @@ export default function HiddenAdminPage() {
                   <AdminGatewaysPanel
                     gatewaysMeta={dashboard.settings.gateways}
                     originUrl={originUrl}
-                    midtransEnabled={midtransEnabled}
-                    midtransProduction={midtransProduction}
-                    midtransServerKey={midtransServerKey}
-                    midtransClientKey={midtransClientKey}
                     tripayEnabled={tripayEnabled}
                     tripayProduction={tripayProduction}
                     tripayApiKey={tripayApiKey}
@@ -1176,10 +1157,6 @@ export default function HiddenAdminPage() {
                     saving={saving}
                     testingGateway={testingGateway}
                     gatewayTestResults={gatewayTestResults}
-                    onMidtransEnabledChange={setMidtransEnabled}
-                    onMidtransProductionChange={setMidtransProduction}
-                    onMidtransServerKeyChange={setMidtransServerKey}
-                    onMidtransClientKeyChange={setMidtransClientKey}
                     onTripayEnabledChange={setTripayEnabled}
                     onTripayProductionChange={setTripayProduction}
                     onTripayApiKeyChange={setTripayApiKey}
@@ -1198,10 +1175,6 @@ export default function HiddenAdminPage() {
                       await patchSettings(
                         {
                           gateways: {
-                            midtransEnabled,
-                            midtransProduction,
-                            midtransServerKey: midtransServerKey || undefined,
-                            midtransClientKey,
                             tripayEnabled,
                             tripayProduction,
                             tripayApiKey: tripayApiKey || undefined,
@@ -1209,9 +1182,8 @@ export default function HiddenAdminPage() {
                             tripayMerchantCode,
                           },
                         },
-                        'Konfigurasi Midtrans & Tripay berhasil disimpan terenkripsi. Klik Tes Koneksi untuk memverifikasi.'
+                        'Konfigurasi Tripay berhasil disimpan terenkripsi.'
                       );
-                      setMidtransServerKey('');
                       setTripayApiKey('');
                       setTripayPrivateKey('');
                     }}
@@ -1219,10 +1191,6 @@ export default function HiddenAdminPage() {
                       await patchSettings(
                         {
                           gateways: {
-                            midtransEnabled,
-                            midtransProduction,
-                            midtransServerKey: midtransServerKey || undefined,
-                            midtransClientKey,
                             tripayEnabled,
                             tripayProduction,
                             tripayApiKey: tripayApiKey || undefined,
@@ -1239,9 +1207,8 @@ export default function HiddenAdminPage() {
                             serviceAvailability: serviceAvail,
                           },
                         },
-                        'Pengaturan Midtrans, Tripay, dan informasi toko berhasil disimpan.'
+                        'Pengaturan Tripay dan informasi toko berhasil disimpan.'
                       );
-                      setMidtransServerKey('');
                       setTripayApiKey('');
                       setTripayPrivateKey('');
                     }}
@@ -1399,7 +1366,7 @@ export default function HiddenAdminPage() {
                       </span>
                       <div className="min-w-0">
                         <p className="font-display text-sm font-bold text-[#0F172A]">
-                          Midtrans, Tripay & Toko
+                          Tripay & Toko
                         </p>
                         <p className="text-xs text-[#526075] truncate">
                           API keys, webhook, kanal bayar, dan info toko

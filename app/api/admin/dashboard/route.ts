@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractBearerToken, verifyAdminToken } from '@/lib/crypto';
-import { getMidtransKeySource, getTripayKeySources } from '@/lib/payments';
+import { getTripayKeySources } from '@/lib/payments';
 import { readDatabase } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +24,6 @@ export async function GET(req: NextRequest) {
     .filter((o) => ['paid', 'processing', 'completed'].includes(o.status))
     .reduce((acc, o) => acc + o.subtotal, 0);
 
-  const midtransKeySource = getMidtransKeySource(s);
   const tripaySources = getTripayKeySources(s);
 
   return NextResponse.json({
@@ -51,7 +50,6 @@ export async function GET(req: NextRequest) {
       gameItems: s.gameItems,
       paymentChannels: s.paymentChannels,
       robuxStockAccounts: s.robuxStockAccounts ?? [],
-      // Cookie .ROBLOSECURITY khusus Pending 5 Hari (beli Gamepass otomatis)
       robloxAccount: {
         hasCookie: Boolean(
           s.robloxAccount.encryptedCookie ||
@@ -72,14 +70,6 @@ export async function GET(req: NextRequest) {
         groupId: s.robloxAccount.groupId,
       },
       gateways: {
-        midtransEnabled: s.gateways.midtransEnabled,
-        midtransProduction: s.gateways.midtransProduction,
-        hasMidtransServerKey: midtransKeySource !== 'none',
-        midtransKeySource,
-        midtransClientKey:
-          s.gateways.midtransClientKey ||
-          process.env.MIDTRANS_CLIENT_KEY?.trim() ||
-          '',
         tripayEnabled: s.gateways.tripayEnabled,
         tripayProduction: s.gateways.tripayProduction,
         hasTripayApiKey: tripaySources.apiKeySource !== 'none',

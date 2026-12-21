@@ -4,7 +4,7 @@ export type ServiceType =
   | 'robux_instan'
   | 'item_game';
 
-export type PaymentGateway = 'midtrans' | 'tripay';
+export type PaymentGateway = 'tripay';
 
 export type OrderStatus =
   | 'pending_payment'
@@ -95,10 +95,6 @@ export interface RobloxPoolAccount {
 }
 
 export interface GatewaySettings {
-  midtransEnabled: boolean;
-  midtransProduction: boolean;
-  encryptedMidtransServerKey: string | null;
-  midtransClientKey: string | null;
   tripayEnabled: boolean;
   tripayProduction: boolean;
   encryptedTripayApiKey: string | null;

@@ -69,11 +69,6 @@ export async function PATCH(req: NextRequest) {
         groupId?: string;
       };
       gateways?: {
-        midtransEnabled?: boolean;
-        midtransProduction?: boolean;
-        midtransServerKey?: string;
-        clearMidtransServerKey?: boolean;
-        midtransClientKey?: string;
         tripayEnabled?: boolean;
         tripayProduction?: boolean;
         tripayApiKey?: string;
@@ -252,7 +247,7 @@ export async function PATCH(req: NextRequest) {
         code: sanitizePlainText(String(c.code), 40),
         name: sanitizePlainText(String(c.name), 80),
         group: VALID_CHANNEL_GROUPS.has(c.group) ? c.group : 'QRIS & E-Wallet',
-        gateway: c.gateway === 'midtrans' ? 'midtrans' : 'tripay',
+        gateway: 'tripay' as const, // BloxFi hanya mendukung Tripay
         feeFlat: Math.max(0, Math.round(Number(c.feeFlat) || 0)),
         feePercent: Math.max(0, Math.min(25, Number(c.feePercent) || 0)),
         enabled: Boolean(c.enabled),
@@ -290,27 +285,6 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (body.gateways) {
-      if (typeof body.gateways.midtransEnabled === 'boolean') {
-        s.gateways.midtransEnabled = body.gateways.midtransEnabled;
-      }
-      if (typeof body.gateways.midtransProduction === 'boolean') {
-        s.gateways.midtransProduction = body.gateways.midtransProduction;
-      }
-      if (body.gateways.clearMidtransServerKey) {
-        s.gateways.encryptedMidtransServerKey = null;
-      } else if (
-        typeof body.gateways.midtransServerKey === 'string' &&
-        body.gateways.midtransServerKey.trim().length > 0
-      ) {
-        s.gateways.encryptedMidtransServerKey = encryptSecret(
-          body.gateways.midtransServerKey.trim()
-        );
-      }
-      if (typeof body.gateways.midtransClientKey === 'string') {
-        s.gateways.midtransClientKey =
-          sanitizePlainText(body.gateways.midtransClientKey, 160) || null;
-      }
-
       if (typeof body.gateways.tripayEnabled === 'boolean') {
         s.gateways.tripayEnabled = body.gateways.tripayEnabled;
       }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractBearerToken, verifyAdminToken } from '@/lib/crypto';
-import { testMidtransConnection, testTripayConnection } from '@/lib/payments';
+import { testTripayConnection } from '@/lib/payments';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { readDatabase } from '@/lib/store';
 
@@ -27,18 +27,13 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as { gateway?: string };
     const db = await readDatabase();
 
-    if (body.gateway === 'midtrans') {
-      const result = await testMidtransConnection(db.settings);
-      return NextResponse.json(result);
-    }
-
     if (body.gateway === 'tripay') {
       const result = await testTripayConnection(db.settings);
       return NextResponse.json(result);
     }
 
     return NextResponse.json(
-      { error: 'Parameter gateway harus midtrans atau tripay.' },
+      { error: 'Parameter gateway harus tripay.' },
       { status: 400 }
     );
   } catch {

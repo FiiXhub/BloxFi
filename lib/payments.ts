@@ -1,3 +1,7 @@
+/**
+ * BloxFi — Payment gateway integration.
+ * Hanya Tripay yang didukung. Midtrans telah dihapus sepenuhnya.
+ */
 import crypto from 'crypto';
 import { decryptSecret, timingSafeStringCompare } from './crypto';
 import type { OrderRecord, PaymentChannel, StoreSettings } from './types';
@@ -11,22 +15,7 @@ export interface PaymentCreationResult {
 
 export type KeySource = 'panel' | 'env' | 'none';
 
-export function getMidtransServerKey(settings: StoreSettings): string | null {
-  const panelKey = decryptSecret(settings.gateways.encryptedMidtransServerKey)?.trim();
-  if (panelKey) return panelKey;
-  const envKey = process.env.MIDTRANS_SERVER_KEY?.trim();
-  return envKey || null;
-}
-
-export function getMidtransKeySource(settings: StoreSettings): KeySource {
-  if (decryptSecret(settings.gateways.encryptedMidtransServerKey)?.trim()) {
-    return 'panel';
-  }
-  if (process.env.MIDTRANS_SERVER_KEY?.trim()) {
-    return 'env';
-  }
-  return 'none';
-}
+// ─── Tripay credentials ───────────────────────────────────────────────────────
 
 export function getTripayCredentials(settings: StoreSettings): {
   apiKey: string | null;
@@ -72,74 +61,7 @@ export function getTripayKeySources(settings: StoreSettings): {
   return { apiKeySource, privateKeySource };
 }
 
-export async function testMidtransConnection(settings: StoreSettings): Promise<{
-  ok: boolean;
-  mode: 'production' | 'sandbox';
-  source: KeySource;
-  message: string;
-}> {
-  const mode = settings.gateways.midtransProduction ? 'production' : 'sandbox';
-  const source = getMidtransKeySource(settings);
-  const serverKey = getMidtransServerKey(settings);
-
-  if (!serverKey) {
-    return {
-      ok: false,
-      mode,
-      source,
-      message: 'Midtrans Server Key belum diisi. Masukkan Server Key lalu klik Simpan.',
-    };
-  }
-
-  const baseUrl = settings.gateways.midtransProduction
-    ? 'https://api.midtrans.com'
-    : 'https://api.sandbox.midtrans.com';
-  const basicAuth = Buffer.from(`${serverKey}:`).toString('base64');
-
-  try {
-    const res = await fetch(`${baseUrl}/v2/bloxfi-conn-probe-000/status`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Basic ${basicAuth}`,
-      },
-      signal: AbortSignal.timeout(9000),
-    });
-
-    if (res.status === 401 || res.status === 403) {
-      return {
-        ok: false,
-        mode,
-        source,
-        message: `Midtrans ${mode === 'production' ? 'Production' : 'Sandbox'} menolak Server Key (HTTP ${res.status}). Periksa kesesuaian key dengan mode aktif.`,
-      };
-    }
-
-    // Midtrans returns 404 (status_code 404) when authenticated cleanly for a probe order ID
-    if (res.status === 404 || res.ok) {
-      return {
-        ok: true,
-        mode,
-        source,
-        message: `Koneksi Midtrans ${mode === 'production' ? 'Production' : 'Sandbox'} terverifikasi aktif (Sumber: ${source === 'panel' ? 'Panel Admin' : 'ENV Server'}).`,
-      };
-    }
-
-    return {
-      ok: false,
-      mode,
-      source,
-      message: `Midtrans mengembalikan status HTTP ${res.status}. Periksa kembali konfigurasi Anda.`,
-    };
-  } catch {
-    return {
-      ok: false,
-      mode,
-      source,
-      message: 'Gagal menghubungi server Midtrans (timeout atau jaringan bermasalah).',
-    };
-  }
-}
+// ─── Test koneksi Tripay ─────────────────────────────────────────────────────
 
 export async function testTripayConnection(settings: StoreSettings): Promise<{
   ok: boolean;
@@ -172,10 +94,7 @@ export async function testTripayConnection(settings: StoreSettings): Promise<{
   try {
     const res = await fetch(endpoint, {
       method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(9000),
     });
 
@@ -217,127 +136,31 @@ export async function testTripayConnection(settings: StoreSettings): Promise<{
   }
 }
 
+// ─── Mapping channel code → Tripay method ────────────────────────────────────
+
 function mapTripayMethodCode(channelCode: string): string {
   const map: Record<string, string> = {
-    QRIS_TRIPAY: 'QRIS',
+    QRIS_TRIPAY:      'QRIS',
     SHOPEEPAY_TRIPAY: 'SHOPEEPAY',
-    DANA_TRIPAY: 'DANA',
-    OVO_TRIPAY: 'OVO',
-    MANDIRI_VA_TRIPAY: 'MANDIRIVA',
-    ALFAMART_TRIPAY: 'ALFAMART',
+    DANA_TRIPAY:      'DANA',
+    OVO_TRIPAY:       'OVO',
+    MANDIRI_VA_TRIPAY:'MANDIRIVA',
+    ALFAMART_TRIPAY:  'ALFAMART',
   };
   return map[channelCode] || 'QRIS';
 }
 
-function mapMidtransEnabledPayments(channelCode: string): string[] {
-  const map: Record<string, string[]> = {
-    GOPAY_MIDTRANS: ['gopay', 'other_qris'],
-    BCA_VA_MIDTRANS: ['bca_va'],
-    BRI_VA_MIDTRANS: ['bri_va'],
-    BNI_VA_MIDTRANS: ['bni_va'],
-    INDOMARET_MIDTRANS: ['indomaret'],
-  };
-  return map[channelCode] || ['gopay', 'bca_va', 'bri_va', 'bni_va'];
-}
+// ─── Buat transaksi pembayaran ────────────────────────────────────────────────
 
 export async function createGatewayPayment(
   order: OrderRecord,
   channel: PaymentChannel,
   settings: StoreSettings
 ): Promise<PaymentCreationResult> {
-  const appUrl = (process.env.APP_URL || 'https://bloxfi.id').replace(
-    /\/+$/,
-    ''
-  );
+  const appUrl = (process.env.APP_URL || 'https://bloxfi.id').replace(/\/+$/, '');
 
-  // 1. Midtrans Snap Integration
-  if (channel.gateway === 'midtrans') {
-    const serverKey = getMidtransServerKey(settings);
-    if (serverKey) {
-      const endpoint = settings.gateways.midtransProduction
-        ? 'https://app.midtrans.com/snap/v1/transactions'
-        : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
-
-      const basicAuth = Buffer.from(`${serverKey}:`).toString('base64');
-
-      try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            Authorization: `Basic ${basicAuth}`,
-          },
-          body: JSON.stringify({
-            transaction_details: {
-              order_id: order.invoiceCode,
-              gross_amount: order.totalAmount,
-            },
-            enabled_payments: mapMidtransEnabledPayments(channel.code),
-            customer_details: {
-              first_name: order.robloxUsername,
-              phone: order.customerWhatsapp,
-              email: order.customerEmail || `${order.robloxUsername}@bloxfi.id`,
-            },
-            item_details: [
-              {
-                id: order.serviceType,
-                price: order.subtotal,
-                quantity: 1,
-                name: order.itemName
-                  ? `${order.gameName}: ${order.itemName}`.slice(0, 50)
-                  : `Robux ${order.robuxAmount} (${order.serviceType})`.slice(0, 50),
-              },
-              ...(order.paymentFee > 0
-                ? [
-                    {
-                      id: 'payment-fee',
-                      price: order.paymentFee,
-                      quantity: 1,
-                      name: `Biaya ${channel.name}`.slice(0, 50),
-                    },
-                  ]
-                : []),
-            ],
-            callbacks: {
-              finish: `${appUrl}/invoice/${order.invoiceCode}`,
-            },
-          }),
-          signal: AbortSignal.timeout(10000),
-        });
-
-        if (res.ok) {
-          const data = (await res.json()) as {
-            token?: string;
-            redirect_url?: string;
-          };
-          if (data.redirect_url) {
-            return {
-              mode: 'live',
-              reference: data.token || order.invoiceCode,
-              paymentUrl: data.redirect_url,
-              instruction: `Selesaikan pembayaran melalui halaman Midtrans (${channel.name}). Pesanan diproses otomatis segera setelah terkonfirmasi.`,
-            };
-          }
-        }
-      } catch {
-        // Fallback cleanly to sandbox checkout if gateway unreachable
-      }
-    }
-
-    const vaMock = `8077${order.invoiceCode.replace(/\D/g, '').slice(-10).padStart(10, '0')}`;
-    return {
-      mode: 'sandbox',
-      reference: `MID-SBX-${order.invoiceCode}`,
-      paymentUrl: null,
-      instruction: channel.code.includes('VA')
-        ? `Mode Sandbox Midtrans: Gunakan kode Virtual Account ${vaMock} atau klik tombol simulasi bayar di halaman invoice untuk menguji alur otomatis.`
-        : `Mode Sandbox Midtrans (${channel.name}): Scan QR / konfirmasi pembayaran uji coba di halaman invoice untuk memicu webhook otomatis.`,
-    };
-  }
-
-  // 2. Tripay Closed Payment Integration
   const { apiKey, privateKey, merchantCode } = getTripayCredentials(settings);
+
   if (apiKey && privateKey && merchantCode) {
     const endpoint = settings.gateways.tripayProduction
       ? 'https://tripay.co.id/api/transaction/create'
@@ -401,10 +224,11 @@ export async function createGatewayPayment(
         }
       }
     } catch {
-      // Fallback cleanly to sandbox checkout if gateway unreachable
+      // Fallback ke sandbox jika gateway tidak bisa dihubungi
     }
   }
 
+  // Mode sandbox — untuk testing sebelum API Key Tripay aktif
   const tripayMock = `T${order.invoiceCode.replace(/[^A-Z0-9]/g, '').slice(-10)}`;
   return {
     mode: 'sandbox',
@@ -414,27 +238,14 @@ export async function createGatewayPayment(
   };
 }
 
-export function verifyMidtransSignature(params: {
-  orderId: string;
-  statusCode: string;
-  grossAmount: string;
-  signatureKey: string;
-  serverKey: string;
-}): boolean {
-  const expected = crypto
-    .createHash('sha512')
-    .update(
-      `${params.orderId}${params.statusCode}${params.grossAmount}${params.serverKey}`
-    )
-    .digest('hex');
-  return timingSafeStringCompare(expected, params.signatureKey);
-}
+// ─── Verifikasi signature Tripay ──────────────────────────────────────────────
 
 export function verifyTripaySignature(
   rawBody: string,
   receivedSignature: string,
   privateKey: string
 ): boolean {
+  if (!rawBody || !receivedSignature || !privateKey) return false;
   const expected = crypto
     .createHmac('sha256', privateKey)
     .update(rawBody)

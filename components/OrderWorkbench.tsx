@@ -129,34 +129,27 @@ export default function OrderWorkbench({
   const [validationNotice, setValidationNotice] = useState<string | null>(null);
 
   const [ageConfirmation, setAgeConfirmation] = useState<
-    '18_plus' | 'under_18_parents_email'
-  >('18_plus');
+    '18_plus' | 'under_18_parents_email' | null
+  >(null);  // null = belum dipilih — wajib dipilih manual
   const [twoFactorConfirmed, setTwoFactorConfirmed] = useState(false);
+  const [rulesConfirmed, setRulesConfirmed] = useState(false); // centang syarat baru
   const [gamepassUrl, setGamepassUrl] = useState('');
   const [copiedGp, setCopiedGp] = useState(false);
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [backupCodeNote, setBackupCodeNote] = useState('');
 
-  // Step 2: Nominal / Package / Item selection
-  const [selectedUsernamePkgId, setSelectedUsernamePkgId] = useState<string>(
-    data.packages.robux_username[3]?.id ||
-      data.packages.robux_username[0]?.id ||
-      ''
-  );
+  // Step 2: Nominal / Package / Item selection — TIDAK ada default; buyer wajib pilih sendiri
+  const [selectedUsernamePkgId, setSelectedUsernamePkgId] = useState<string>('');
   const [useCustomUsernameAmount, setUseCustomUsernameAmount] = useState(false);
   const [customUsernameRobux, setCustomUsernameRobux] = useState('625');
 
-  const [selected5HariPkgId, setSelected5HariPkgId] = useState<string>(
-    data.packages.robux_5hari[4]?.id || data.packages.robux_5hari[0]?.id || ''
-  );
+  const [selected5HariPkgId, setSelected5HariPkgId] = useState<string>('');
 
   const [instanCategory, setInstanCategory] = useState<'standard' | 'bundling'>(
     'standard'
   );
-  const [selectedInstanPkgId, setSelectedInstanPkgId] = useState<string>(
-    data.packages.robux_instan[4]?.id || data.packages.robux_instan[0]?.id || ''
-  );
+  const [selectedInstanPkgId, setSelectedInstanPkgId] = useState<string>('');
 
   const [selectedGameFilter, setSelectedGameFilter] = useState<string>('Semua');
   const [selectedItemId, setSelectedItemId] = useState<string>(
@@ -458,15 +451,29 @@ export default function OrderWorkbench({
       return;
     }
 
-    if (
-      activeService === 'robux_username' &&
-      selectedSummary.robux > 500 &&
-      !twoFactorConfirmed
-    ) {
-      setStageError(
-        'Order di atas 500 Robux Via Username wajib mengaktifkan Verifikasi 2 Langkah (2FA) dan mencentang konfirmasi.'
-      );
-      return;
+    // Validasi ketat untuk robux_username
+    if (activeService === 'robux_username') {
+      if (ageConfirmation === null) {
+        setStageError('Wajib memilih konfirmasi usia akun Roblox kamu sebelum melanjutkan.');
+        return;
+      }
+      if (!rulesConfirmed) {
+        setStageError('Wajib membaca dan mencentang persetujuan syarat pembelian Robux.');
+        return;
+      }
+      if (!twoFactorConfirmed) {
+        setStageError(
+          'Wajib mengaktifkan dan mencentang konfirmasi Verifikasi 2 Langkah (2FA) sebelum order.'
+        );
+        return;
+      }
+      if (ageConfirmation === 'under_18_parents_email') {
+        const cleanEmail = typeof customerEmail === 'string' ? customerEmail.trim() : '';
+        if (!cleanEmail) {
+          setStageError('Akun di bawah 18 tahun wajib mengisi email orang tua/parental untuk verifikasi.');
+          return;
+        }
+      }
     }
 
     if (activeService === 'robux_instan' && loginPassword.trim().length < 4) {
@@ -525,7 +532,9 @@ export default function OrderWorkbench({
         backupCodeNote:
           activeService === 'robux_instan' ? backupCodeNote.trim() : undefined,
         ageConfirmation:
-          activeService === 'robux_username' ? ageConfirmation : undefined,
+          activeService === 'robux_username' && ageConfirmation !== null
+            ? ageConfirmation
+            : undefined,
         twoFactorConfirmed:
           activeService === 'robux_username' ? twoFactorConfirmed : undefined,
         customerWhatsapp: customerWhatsapp.trim(),
@@ -782,6 +791,10 @@ export default function OrderWorkbench({
                         setNetworkFallbackAllowed(false);
                         setLookupError(null);
                         setValidationNotice(null);
+                        // Reset validasi saat username berubah
+                        setAgeConfirmation(null);
+                        setRulesConfirmed(false);
+                        setTwoFactorConfirmed(false);
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
@@ -886,77 +899,109 @@ export default function OrderWorkbench({
                     transition={{ duration: 0.18, ease: IOS_EASE }}
                   >
                     {activeService === 'robux_username' && (
-                      <div className="mt-3 space-y-2.5 border-t border-[#EEF2F7] pt-3">
-                        <div className="rounded-lg bg-[#F8FAFD] px-3 py-2.5 border border-[#E5ECF6]">
-                          <p className="text-xs font-semibold text-[#0F172A]">
-                            Aturan Roblox Sebelum Order (Wajib Dibaca)
+                      <div className="mt-3 space-y-3 border-t border-[#EEF2F7] pt-3">
+                        {/* Syarat wajib baca */}
+                        <div className="rounded-xl border border-[#E5ECF6] bg-[#F8FAFD] p-3.5">
+                          <p className="text-xs font-bold text-[#0F172A] mb-2">
+                            📋 Syarat Pembelian Robux (Wajib Dibaca & Disetujui)
                           </p>
-                          <ul className="mt-1 space-y-0.5 text-xs leading-relaxed text-[#475569]">
-                            <li>
-                              1. Akun Roblox Kids & Select wajib memiliki email
-                              orang tua (parents) untuk claim.
+                          <ul className="space-y-1.5 text-xs leading-relaxed text-[#334155]">
+                            <li className="flex items-start gap-2">
+                              <span className="mt-0.5 shrink-0 text-[#0047FF]">✦</span>
+                              <span>Cukup masukkan username Roblox kamu — tanpa nunggu berhari-hari.</span>
                             </li>
-                            <li>
-                              2. Akun usia 18+ langsung masuk tanpa verifikasi
-                              tambahan.
+                            <li className="flex items-start gap-2">
+                              <span className="mt-0.5 shrink-0 text-[#0047FF]">✦</span>
+                              <span>Minimal usia akun <strong>18 tahun+</strong> dan sudah verifikasi usia di Roblox. Jika di bawah 18 tahun, wajib ada email orang tua/parental sebelum atau sesudah beli.</span>
                             </li>
-                            <li>
-                              3. Order di atas 500 Robux wajib aktif Verifikasi
-                              2 Langkah (2FA). Estimasi 1-60 menit, legal 100%.
+                            <li className="flex items-start gap-2">
+                              <span className="mt-0.5 shrink-0 text-[#0047FF]">✦</span>
+                              <span>Wajib mengaktifkan <strong>Verifikasi 2 Langkah (2FA)</strong> sebelum order. Caranya: Pengaturan Roblox → Keamanan → Tautkan ke Gmail/Authenticator.</span>
                             </li>
                           </ul>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.985 }}
-                            onClick={() => setAgeConfirmation('18_plus')}
-                            className={`flex min-h-9.5 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
-                              ageConfirmation === '18_plus'
-                                ? 'border-[#0041E0] bg-[#F5F9FF] text-[#0F172A] ring-1 ring-[#0041E0]/14'
-                                : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#94B5FF]'
-                            }`}
-                          >
-                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003EE0]" />
-                            <span>Akun Usia 18+ (Langsung masuk)</span>
-                          </motion.button>
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.985 }}
-                            onClick={() =>
-                              setAgeConfirmation('under_18_parents_email')
-                            }
-                            className={`flex min-h-9.5 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
-                              ageConfirmation === 'under_18_parents_email'
-                                ? 'border-[#0041E0] bg-[#F5F9FF] text-[#0F172A] ring-1 ring-[#0041E0]/14'
-                                : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#94B5FF]'
-                            }`}
-                          >
-                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003EE0]" />
-                            <span>
-                              Akun Kids / Select (Email parents aktif)
-                            </span>
-                          </motion.button>
+                        {/* Pilih usia — wajib klik manual, tidak ada default */}
+                        <div>
+                          <p className="text-xs font-semibold text-[#334155] mb-1.5">
+                            Pilih kategori akun kamu: <span className="text-red-500">*</span>
+                          </p>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <button
+                              type="button"
+                              onClick={() => setAgeConfirmation('18_plus')}
+                              className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer ${
+                                ageConfirmation === '18_plus'
+                                  ? 'border-[#0041E0] bg-[#EFF6FF] text-[#0F172A] shadow-[0_0_0_2px_rgba(0,65,224,0.15)]'
+                                  : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#0041E0]/40'
+                              }`}
+                            >
+                              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${ageConfirmation === '18_plus' ? 'border-[#0041E0] bg-[#0041E0]' : 'border-[#CBD5E1]'}`}>
+                                {ageConfirmation === '18_plus' && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                              </span>
+                              <span>Usia 18+ (Sudah verifikasi usia)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAgeConfirmation('under_18_parents_email')}
+                              className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer ${
+                                ageConfirmation === 'under_18_parents_email'
+                                  ? 'border-[#0041E0] bg-[#EFF6FF] text-[#0F172A] shadow-[0_0_0_2px_rgba(0,65,224,0.15)]'
+                                  : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#0041E0]/40'
+                              }`}
+                            >
+                              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${ageConfirmation === 'under_18_parents_email' ? 'border-[#0041E0] bg-[#0041E0]' : 'border-[#CBD5E1]'}`}>
+                                {ageConfirmation === 'under_18_parents_email' && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                              </span>
+                              <span>Di bawah 18 (Email orang tua aktif)</span>
+                            </button>
+                          </div>
+                          {ageConfirmation === null && (
+                            <p className="mt-1 text-[11px] text-[#EF4444]">⚠ Pilih salah satu untuk melanjutkan.</p>
+                          )}
                         </div>
 
-                        {selectedSummary.robux > 500 && (
-                          <label className="flex items-start gap-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2.5 text-xs text-[#1E3A8A] cursor-pointer">
+                        {/* Email orang tua jika di bawah 18 */}
+                        {ageConfirmation === 'under_18_parents_email' && (
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                              Email Orang Tua / Parental <span className="text-red-500">*</span>
+                            </label>
                             <input
-                              type="checkbox"
-                              checked={twoFactorConfirmed}
-                              onChange={(e) =>
-                                setTwoFactorConfirmed(e.target.checked)
-                              }
-                              className="mt-0.5 h-4 w-4 rounded border-[#0041E0] accent-[#0041E0]"
+                              type="email"
+                              value={customerEmail}
+                              onChange={(e) => setCustomerEmail(e.target.value)}
+                              placeholder="ortu@email.com"
+                              className="h-10 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0041E0] focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
                             />
-                            <span className="font-medium">
-                              Saya konfirmasi Verifikasi 2 Langkah (2FA) pada
-                              akun Roblox saya sudah aktif (wajib untuk order di
-                              atas 500 Robux).
-                            </span>
-                          </label>
+                          </div>
                         )}
+
+                        {/* Centang syarat wajib — harus klik manual */}
+                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E0EDFF] bg-[#F5F9FF] p-3 text-xs text-[#1E3A8A]">
+                          <input
+                            type="checkbox"
+                            checked={rulesConfirmed}
+                            onChange={(e) => setRulesConfirmed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 cursor-pointer rounded accent-[#0041E0]"
+                          />
+                          <span>
+                            Saya sudah membaca dan menyetujui syarat di atas, termasuk ketentuan usia dan kebijakan BloxFi.
+                          </span>
+                        </label>
+
+                        {/* Centang 2FA wajib — selalu tampil untuk via username */}
+                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">
+                          <input
+                            type="checkbox"
+                            checked={twoFactorConfirmed}
+                            onChange={(e) => setTwoFactorConfirmed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 cursor-pointer rounded accent-[#0041E0]"
+                          />
+                          <span className="font-medium">
+                            Saya konfirmasi <strong>Verifikasi 2 Langkah (2FA)</strong> pada akun Roblox saya sudah aktif (Pengaturan → Keamanan → Tautkan ke Gmail).
+                          </span>
+                        </label>
                       </div>
                     )}
 

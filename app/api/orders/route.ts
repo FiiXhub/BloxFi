@@ -129,16 +129,13 @@ export async function POST(req: NextRequest) {
     );
     if (!channel) {
       return NextResponse.json(
-        { error: 'Pilih metode pembayaran Midtrans atau Tripay yang tersedia.' },
+        { error: 'Pilih metode pembayaran Tripay yang tersedia.' },
         { status: 400 }
       );
     }
-    if (
-      (channel.gateway === 'midtrans' && !settings.gateways.midtransEnabled) ||
-      (channel.gateway === 'tripay' && !settings.gateways.tripayEnabled)
-    ) {
+    if (channel.gateway === 'tripay' && !settings.gateways.tripayEnabled) {
       return NextResponse.json(
-        { error: 'Gateway pembayaran yang dipilih sedang tidak aktif.' },
+        { error: 'Gateway pembayaran Tripay sedang tidak aktif.' },
         { status: 400 }
       );
     }
