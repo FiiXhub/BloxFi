@@ -15,6 +15,7 @@ import {
   sanitizePlainText,
 } from '@/lib/security';
 import { readDatabase, writeDatabase } from '@/lib/store';
+import { invalidateTripayChannelCache } from '@/lib/tripay-channels';
 import type {
   GameItem,
   InstanBaseRates,
@@ -319,6 +320,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     await writeDatabase(db);
+    // Invalidasi cache kanal Tripay agar fetch berikutnya pakai credential baru
+    invalidateTripayChannelCache();
     return NextResponse.json({ saved: true });
   } catch {
     return NextResponse.json(

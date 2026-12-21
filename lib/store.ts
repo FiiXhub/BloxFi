@@ -26,6 +26,7 @@ import {
   DEFAULT_USERNAME_PACKAGES,
   DEFAULT_USERNAME_RATES,
 } from './pricing';
+import { fetchTripayLiveChannels } from './tripay-channels';
 import type {
   OrderRecord,
   PublicReview,
@@ -426,11 +427,19 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
   const db = await readDatabase();
   const s = db.settings;
 
-  const activeChannels = s.paymentChannels.filter((channel) => {
-    if (!channel.enabled) return false;
-    if (!s.gateways.tripayEnabled) return false;
-    return true;
-  });
+  // ── Kanal Pembayaran: auto-fetch dari Tripay API (realtime) ──────────────
+  // Jika credential Tripay sudah diisi, ambil langsung dari Tripay sehingga
+  // apapun yang aktif/nonaktif di dashboard Tripay langsung merefleksi di checkout.
+  // Jika gagal (timeout, belum diisi, sandbox), fallback ke data DB, lalu ke default.
+  let activeChannels = await fetchTripayLiveChannels(s);
+
+  if (!activeChannels) {
+    // Fallback ke data tersimpan di DB, hanya ambil yang enabled
+    const dbChannels = s.paymentChannels.filter(
+      (c) => c.enabled && s.gateways.tripayEnabled
+    );
+    activeChannels = dbChannels.length > 0 ? dbChannels : DEFAULT_PAYMENT_CHANNELS;
+  }
 
   const completedList = db.orders.filter((o) => o.status === 'completed');
   const completedOrders = completedList.length;

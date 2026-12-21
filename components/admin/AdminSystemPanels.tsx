@@ -350,33 +350,49 @@ export function AdminGatewaysPanel({
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-semibold text-[#334155]">Kanal Pembayaran Aktif</p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {channelsState.map((ch, idx) => (
-              <label
-                key={ch.code}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] px-3 py-2.5 text-xs cursor-pointer hover:border-[#0041E0]/40"
-              >
-                <span className="flex items-center gap-2 font-medium text-[#0F172A] min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={ch.enabled}
-                    onChange={(e) =>
-                      onChannelsChange(
-                        channelsState.map((c, i) =>
-                          i === idx ? { ...c, enabled: e.target.checked } : c
-                        )
-                      )
-                    }
-                    className="h-4 w-4 shrink-0 accent-[#0041E0]"
-                  />
-                  <span className="truncate">{ch.name}</span>
-                </span>
-                <span className="shrink-0 font-mono text-xs uppercase text-[#526075]">
-                  {ch.gateway}
-                </span>
-              </label>
-            ))}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#334155]">Kanal Pembayaran</p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] px-2.5 py-1 text-[10px] font-bold text-[#15803D]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#15803D] animate-pulse" />
+              Otomatis dari Tripay
+            </span>
+          </div>
+          <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4">
+            <p className="text-xs text-[#1E40AF] leading-relaxed">
+              <strong>Kanal pembayaran diambil langsung dari akun Tripay kamu secara otomatis.</strong>
+              {' '}Aktifkan atau nonaktifkan metode pembayaran di{' '}
+              <a href="https://tripay.co.id/member/metode-pembayaran" target="_blank" rel="noopener noreferrer" className="underline font-semibold">
+                dashboard Tripay → Metode Pembayaran
+              </a>
+              {', '}dan website ini akan otomatis menyesuaikan dalam 5 menit.
+              Biaya admin juga diambil langsung dari pengaturan Tripay kamu.
+            </p>
+            {channelsState.length > 0 && (
+              <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {channelsState.map((ch) => (
+                  <div
+                    key={ch.code}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#DBEAFE] bg-white px-3 py-2 text-xs"
+                  >
+                    <span className="font-medium text-[#0F172A] truncate">{ch.name}</span>
+                    <span className="shrink-0 text-[#526075] tabular-nums">
+                      {ch.feeFlat > 0 && ch.feePercent > 0
+                        ? `Rp ${ch.feeFlat.toLocaleString('id-ID')} + ${ch.feePercent}%`
+                        : ch.feeFlat > 0
+                          ? `Rp ${ch.feeFlat.toLocaleString('id-ID')}`
+                          : ch.feePercent > 0
+                            ? `${ch.feePercent}%`
+                            : 'Gratis'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {channelsState.length === 0 && (
+              <p className="mt-2 text-xs text-[#1E40AF] font-medium">
+                ⚠ Belum ada kanal — isi API Key dan Merchant Code Tripay di atas, lalu klik Tes Koneksi.
+              </p>
+            )}
           </div>
         </div>
 
