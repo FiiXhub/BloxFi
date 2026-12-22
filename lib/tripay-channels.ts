@@ -155,6 +155,7 @@ export async function fetchTripayLiveChannels(
           gateway:    'tripay',
           feeFlat:    item.fee_customer?.flat    ?? 0,
           feePercent: item.fee_customer?.percent ?? 0,
+          feeMin:     item.minimum_fee           ?? 0,
           enabled:    true,
         };
       });

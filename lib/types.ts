@@ -53,6 +53,7 @@ export interface PaymentChannel {
   gateway: PaymentGateway;
   feeFlat: number;
   feePercent: number;
+  feeMin: number;
   enabled: boolean;
 }
 

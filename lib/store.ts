@@ -238,7 +238,10 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
       ? (cfg.game_items as StoreSettings['gameItems'])
       : d.gameItems,
     paymentChannels: Array.isArray(cfg.payment_channels) && (cfg.payment_channels as unknown[]).length > 0
-      ? (cfg.payment_channels as StoreSettings['paymentChannels'])
+      ? (cfg.payment_channels as StoreSettings['paymentChannels']).map((ch) => ({
+          ...ch,
+          feeMin: typeof ch.feeMin === 'number' ? ch.feeMin : 0,
+        }))
       : d.paymentChannels,
     robloxAccount: {
       ...d.robloxAccount,

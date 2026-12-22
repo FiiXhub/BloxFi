@@ -248,9 +248,10 @@ export async function PATCH(req: NextRequest) {
         code: sanitizePlainText(String(c.code), 40),
         name: sanitizePlainText(String(c.name), 80),
         group: VALID_CHANNEL_GROUPS.has(c.group) ? c.group : 'QRIS & E-Wallet',
-        gateway: 'tripay' as const, // BloxFi hanya mendukung Tripay
+        gateway: 'tripay' as const,
         feeFlat: Math.max(0, Math.round(Number(c.feeFlat) || 0)),
         feePercent: Math.max(0, Math.min(25, Number(c.feePercent) || 0)),
+        feeMin: Math.max(0, Math.round(Number(c.feeMin) || 0)),
         enabled: Boolean(c.enabled),
       }));
     }

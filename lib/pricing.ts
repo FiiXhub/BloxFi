@@ -182,6 +182,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     gateway: 'tripay',
     feeFlat: 750,
     feePercent: 0.7,
+    feeMin: 0,
     enabled: true,
   },
   {
@@ -191,6 +192,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     gateway: 'tripay',
     feeFlat: 0,
     feePercent: 2.5,
+    feeMin: 0,
     enabled: true,
   },
   {
@@ -199,7 +201,8 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     group: 'QRIS & E-Wallet',
     gateway: 'tripay',
     feeFlat: 0,
-    feePercent: 2.5,
+    feePercent: 3.0,
+    feeMin: 1000,
     enabled: true,
   },
   {
@@ -209,6 +212,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     gateway: 'tripay',
     feeFlat: 0,
     feePercent: 2.5,
+    feeMin: 0,
     enabled: true,
   },
   {
@@ -218,6 +222,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     gateway: 'tripay',
     feeFlat: 4250,
     feePercent: 0,
+    feeMin: 0,
     enabled: true,
   },
   {
@@ -227,6 +232,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     gateway: 'tripay',
     feeFlat: 3500,
     feePercent: 0,
+    feeMin: 0,
     enabled: true,
   },
 ];
@@ -289,13 +295,17 @@ export function calculateRequiredGamepassPrice(netRobux: number): number {
 
 /**
  * Calculates payment gateway fee for a subtotal.
+ * Applies minimum fee (feeMin) if the calculated fee is below the minimum.
  */
 export function calculatePaymentFee(
   subtotal: number,
-  channel: Pick<PaymentChannel, 'feeFlat' | 'feePercent'>
+  channel: Pick<PaymentChannel, 'feeFlat' | 'feePercent' | 'feeMin'>
 ): number {
   const percentFee = Math.round((subtotal * channel.feePercent) / 100);
-  return channel.feeFlat + percentFee;
+  const calculated = channel.feeFlat + percentFee;
+  // Terapkan minimum fee — jika calculated < feeMin, gunakan feeMin
+  const min = typeof channel.feeMin === 'number' ? channel.feeMin : 0;
+  return min > 0 ? Math.max(calculated, min) : calculated;
 }
 
 export function formatIDR(amount: number): string {
