@@ -179,10 +179,12 @@ export async function createGatewayPayment(
       ? 'https://tripay.co.id/api/transaction/create'
       : 'https://tripay.co.id/api-sandbox/transaction/create';
 
-    // Kirim subtotal ke Tripay sebagai amount.
-    // Fee dihitung Tripay dari subtotal sesuai pengaturan di dashboard (Customer/Merchant).
-    // "Izinkan Inkonsistensi Nilai = Ya" harus aktif di Tripay merchant settings.
-    const tripayAmount = order.subtotal;
+    // Kirim totalAmount ke Tripay sebagai amount.
+    // order_items[0].price = subtotal (harga produk tanpa fee).
+    // "Izinkan Inkonsistensi Nilai = Ya" di Tripay dashboard memperbolehkan
+    // sum(items) != amount sehingga Tripay tidak reject request.
+    // Ini diperlukan terutama untuk VA yang punya nominal minimum.
+    const tripayAmount = order.totalAmount;
 
     const signature = crypto
       .createHmac('sha256', privateKey)
@@ -238,11 +240,11 @@ export async function createGatewayPayment(
             mode: 'live',
             reference: d.reference || order.invoiceCode,
             paymentUrl: d.checkout_url || null,
-            paymentQrUrl: d.qr_url || null,          // gambar QR (URL)
-            paymentQrString: d.qr_string || null,     // raw QRIS string untuk render sendiri
-            paymentPayCode: d.pay_code || null,
+            paymentQrUrl: d.qr_url || null,
+            paymentQrString: d.qr_string || null,
+            paymentPayCode: d.pay_code || null,  // nomor VA / kode bayar retail
             instruction: d.pay_code
-              ? `Kode Bayar Tripay: ${d.pay_code}. Selesaikan pembayaran melalui metode yang dipilih.`
+              ? `Kode Bayar: ${d.pay_code}. Selesaikan pembayaran melalui metode yang dipilih.`
               : `Selesaikan pembayaran melalui halaman Tripay (${channel.name}). Pengiriman Robux berjalan otomatis setelah status PAID.`,
           };
         }

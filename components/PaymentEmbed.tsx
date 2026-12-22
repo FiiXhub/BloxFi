@@ -234,91 +234,113 @@ export default function PaymentEmbed({
         </div>
       )}
 
-      {/* QRIS — fallback terakhir: embed iframe checkout Tripay */}
+      {/* QRIS — qrString tidak tersedia dari Tripay API, embed checkout Tripay via iframe */}
       {detail.type === 'qris' && !detail.qrString && !detail.qrUrl && detail.checkoutUrl && (
-        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#0F172A] border-b border-[#EEF2F7]">
+        <div className="rounded-xl border border-[#DCE4F0] bg-white overflow-hidden">
+          <div className="flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#0F172A] bg-[#F8FAFD] border-b border-[#EEF2F7]">
             <SmartphoneNfc className="h-4 w-4 text-[#0047FF]" />
-            <span>Halaman Pembayaran QRIS</span>
+            <span>Scan QR untuk Bayar</span>
+            <span className="ml-auto text-[#64748B] font-normal">Powered by Tripay</span>
           </div>
           <iframe
             src={detail.checkoutUrl}
             title="Pembayaran QRIS"
             className="w-full border-0"
-            style={{ height: '480px' }}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            style={{ height: '500px', display: 'block' }}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation"
           />
         </div>
       )}
 
-      {/* Virtual Account */}
-      {detail.type === 'va' && detail.payCode && (
-        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-4 space-y-3">
-          <p className="text-xs font-semibold text-[#0F172A] flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-[#0047FF]" />
-            Nomor Virtual Account
-          </p>
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-[#BFDBFE] bg-white px-4 py-3">
-            <span className="font-mono text-lg font-bold text-[#0F172A] tracking-widest tabular-nums break-all">
-              {detail.payCode}
-            </span>
-            <button
-              type="button"
-              onClick={() => onCopy('paycode', detail.payCode!)}
-              className="shrink-0 inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCE4F0] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#0047FF] cursor-pointer"
-            >
-              {copiedField === 'paycode' ? (
-                <Check className="h-3.5 w-3.5 text-[#16A34A]" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span>{copiedField === 'paycode' ? 'Tersalin' : 'Salin'}</span>
-            </button>
-          </div>
-          <p className="text-xs text-[#64748B] flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-            Transfer tepat {formatIDR(displayAmount)} — tidak kurang, tidak lebih
-          </p>
+      {/* QRIS — tidak ada apapun: tampilkan tombol ke halaman Tripay */}
+      {detail.type === 'qris' && !detail.qrString && !detail.qrUrl && !detail.checkoutUrl && (
+        <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
+          <p>QR code tidak tersedia. Hubungi CS BloxFi dengan nomor invoice kamu.</p>
         </div>
       )}
 
-      {/* E-Wallet */}
+      {/* Virtual Account — tampil nomor VA besar, copy, instruksi transfer */}
+      {detail.type === 'va' && (
+        <div className="rounded-xl border border-[#DCE4F0] bg-white overflow-hidden">
+          <div className="bg-[#F8FAFD] border-b border-[#EEF2F7] px-4 py-3 flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-[#0047FF]" />
+            <span className="text-sm font-bold text-[#0F172A]">Nomor Virtual Account</span>
+          </div>
+          <div className="p-4 space-y-3">
+            {detail.payCode ? (
+              <>
+                <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#BFDBFE] bg-[#EFF6FF] px-4 py-4">
+                  <span className="font-mono text-2xl font-bold text-[#0047FF] tracking-widest tabular-nums break-all">
+                    {detail.payCode}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onCopy('paycode', detail.payCode!)}
+                    className="shrink-0 inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#BFDBFE] bg-white px-3 text-xs font-semibold text-[#0047FF] cursor-pointer hover:bg-[#DBEAFE] transition-colors"
+                  >
+                    {copiedField === 'paycode' ? (
+                      <><Check className="h-3.5 w-3.5 text-[#16A34A]" /><span className="text-[#16A34A]">Tersalin</span></>
+                    ) : (
+                      <><Copy className="h-3.5 w-3.5" /><span>Salin Nomor</span></>
+                    )}
+                  </button>
+                </div>
+                <div className="flex items-start gap-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] p-3 text-xs text-[#166534]">
+                  <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>Transfer tepat <strong>{formatIDR(displayAmount)}</strong> ke nomor di atas melalui mobile banking atau ATM {channelName.replace(' Virtual Account', '')}.</span>
+                </div>
+              </>
+            ) : (
+              /* Nomor VA belum ada — tampilkan checkout url sebagai fallback */
+              detail.checkoutUrl ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-[#64748B]">Klik tombol di bawah untuk melihat nomor Virtual Account di halaman pembayaran.</p>
+                  <button
+                    type="button"
+                    onClick={() => { window.location.href = detail.checkoutUrl!; }}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0047FF] text-sm font-semibold text-white hover:bg-[#0036CC] transition-colors cursor-pointer"
+                  >
+                    <Building2 className="h-4 w-4" />
+                    Lihat Nomor {channelName}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs text-[#64748B] text-center py-4">Nomor VA sedang diproses. Refresh halaman dalam beberapa detik.</p>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* E-Wallet — deeplink langsung ke app tanpa tab baru */}
       {detail.type === 'ewallet' && (detail.payCode || detail.checkoutUrl) && (
-        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-4 space-y-3">
-          <p className="text-xs font-semibold text-[#0F172A] flex items-center gap-2">
+        <div className="rounded-xl border border-[#DCE4F0] bg-white overflow-hidden">
+          <div className="bg-[#F8FAFD] border-b border-[#EEF2F7] px-4 py-3 flex items-center gap-2">
             <Wallet className="h-4 w-4 text-[#0047FF]" />
-            {channelName}
-          </p>
-          {detail.payCode && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-[#BFDBFE] bg-white px-4 py-3">
-              <span className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">
-                {detail.payCode}
-              </span>
+            <span className="text-sm font-bold text-[#0F172A]">{channelName}</span>
+          </div>
+          <div className="p-4 space-y-3">
+            {detail.payCode && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3">
+                <span className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">{detail.payCode}</span>
+                <button type="button" onClick={() => onCopy('paycode', detail.payCode!)}
+                  className="shrink-0 inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCE4F0] bg-white px-3 text-xs font-semibold text-[#0047FF] cursor-pointer">
+                  {copiedField === 'paycode' ? <><Check className="h-3.5 w-3.5 text-[#16A34A]" /><span className="text-[#16A34A]">Tersalin</span></> : <><Copy className="h-3.5 w-3.5" /><span>Salin</span></>}
+                </button>
+              </div>
+            )}
+            {detail.checkoutUrl && (
               <button
                 type="button"
-                onClick={() => onCopy('paycode', detail.payCode!)}
-                className="shrink-0 inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCE4F0] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#0047FF] cursor-pointer"
+                onClick={() => { window.location.href = detail.checkoutUrl!; }}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0047FF] text-sm font-semibold text-white hover:bg-[#0036CC] transition-colors cursor-pointer"
               >
-                {copiedField === 'paycode' ? (
-                  <Check className="h-3.5 w-3.5 text-[#16A34A]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                <span>{copiedField === 'paycode' ? 'Tersalin' : 'Salin'}</span>
+                <Wallet className="h-4 w-4" />
+                Lanjutkan Pembayaran via {channelName}
               </button>
-            </div>
-          )}
-          {detail.checkoutUrl && (
-            <a
-              href={detail.checkoutUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0047FF] text-sm font-semibold text-white hover:bg-[#0036CC] transition-colors"
-            >
-              <Wallet className="h-4 w-4" />
-              Buka di Aplikasi {channelName}
-            </a>
-          )}
+            )}
+            <p className="text-center text-xs text-[#64748B]">Kamu akan diarahkan ke aplikasi {channelName} untuk menyelesaikan pembayaran</p>
+          </div>
         </div>
       )}
 
