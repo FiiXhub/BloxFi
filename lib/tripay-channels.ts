@@ -40,6 +40,7 @@ interface TripayChannelResponse {
 
 const TRIPAY_TO_BLOXFI: Record<string, string> = {
   QRIS:        'QRIS_TRIPAY',
+  QRIS2:       'QRIS2_TRIPAY',   // Tripay QRIS versi 2
   SHOPEEPAY:   'SHOPEEPAY_TRIPAY',
   DANA:        'DANA_TRIPAY',
   OVO:         'OVO_TRIPAY',

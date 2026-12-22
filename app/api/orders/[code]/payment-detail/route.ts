@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 function classifyChannel(code: string): 'qris' | 'va' | 'ewallet' | 'retail' {
   const m = (code || '').toUpperCase().replace('_TRIPAY', '');
-  if (m === 'QRIS') return 'qris';
+  if (m === 'QRIS' || m === 'QRIS2' || m.startsWith('QRIS')) return 'qris';
   if (
     m.includes('VA') ||
     m === 'MANDIRIVA' ||
