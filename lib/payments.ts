@@ -226,6 +226,7 @@ export async function createGatewayPayment(
       if (res.ok) {
         const json = (await res.json()) as {
           success?: boolean;
+          message?: string;
           data?: {
             reference?: string;
             checkout_url?: string;
@@ -250,8 +251,8 @@ export async function createGatewayPayment(
         }
 
         // Tripay terima request tapi tidak ada data — log untuk debug
-        const errBody = JSON.stringify(json).slice(0, 300);
-        console.error(`[BloxFi] Tripay create transaction: res.ok tapi data kosong. Response: ${errBody}`);
+        const errBody = JSON.stringify(json).slice(0, 500);
+        console.error(`[BloxFi] Tripay create transaction: res.ok tapi data kosong/gagal. success=${json.success} message="${json.message}" Response: ${errBody}`);
       } else {
         // HTTP error dari Tripay — log body untuk debug
         const errText = await res.text().catch(() => '(unreadable)');
