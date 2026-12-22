@@ -169,6 +169,7 @@ export interface OrderRecord {
   paymentReference: string;
   paymentUrl: string | null;
   paymentQrUrl: string | null;
+  paymentQrString: string | null;
   paymentPayCode: string | null;
   paymentInstruction: string;
   paymentMode: 'live' | 'sandbox';

@@ -578,6 +578,7 @@ export function sanitizeOrderForPublic(order: OrderRecord) {
     paymentReference: order.paymentReference,
     paymentUrl: order.paymentUrl,
     paymentQrUrl: order.paymentQrUrl ?? null,
+    paymentQrString: order.paymentQrString ?? null,
     paymentPayCode: order.paymentPayCode ?? null,
     paymentInstruction: order.paymentInstruction,
     paymentMode: order.paymentMode,

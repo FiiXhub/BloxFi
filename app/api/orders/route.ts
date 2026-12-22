@@ -293,6 +293,7 @@ export async function POST(req: NextRequest) {
       paymentReference: invoiceCode,
       paymentUrl: null,
       paymentQrUrl: null,
+      paymentQrString: null,
       paymentPayCode: null,
       paymentInstruction: '',
       paymentMode: 'sandbox',
@@ -313,6 +314,7 @@ export async function POST(req: NextRequest) {
     order.paymentReference = payment.reference;
     order.paymentUrl = payment.paymentUrl;
     order.paymentQrUrl = payment.paymentQrUrl;
+    order.paymentQrString = payment.paymentQrString;
     order.paymentPayCode = payment.paymentPayCode;
     order.paymentInstruction = payment.instruction;
 
