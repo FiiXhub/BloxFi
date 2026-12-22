@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Building2,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Loader2,
   ShieldCheck,
   SmartphoneNfc,
@@ -173,38 +175,76 @@ export default function PaymentEmbed({
         {detail.expiredAt && <CountdownTimer expiredAt={detail.expiredAt} />}
       </div>
 
-      {/* QRIS */}
-      {detail.type === 'qris' && detail.qrUrl && (
-        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-4 flex flex-col items-center gap-3">
+      {/* QRIS — render langsung dari qrString (paling reliable) */}
+      {detail.type === 'qris' && detail.qrString && (
+        <div className="rounded-xl border border-[#DCE4F0] bg-white p-4 flex flex-col items-center gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
             <SmartphoneNfc className="h-4 w-4 text-[#0047FF]" />
             <span>Scan QR Code dengan aplikasi apapun</span>
           </div>
-          <div className="relative h-52 w-52 overflow-hidden rounded-xl border border-[#DCE4F0] bg-white p-2 shadow-sm">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={detail.qrUrl}
-              alt="QR Code Pembayaran"
-              className="h-full w-full object-contain"
+          <div className="rounded-2xl border border-[#DCE4F0] bg-white p-4 shadow-sm">
+            <QRCodeSVG
+              value={detail.qrString}
+              size={220}
+              level="M"
+              marginSize={2}
+              style={{ display: 'block' }}
+              data-qr-svg="true"
             />
           </div>
           <p className="text-center text-xs text-[#64748B]">
-            DANA · GoPay · ShopeePay · OVO · m-Banking
+            GoPay · DANA · ShopeePay · OVO · m-Banking · dan semua dompet digital
+          </p>
+          {/* Tombol download QR */}
+          <button
+            type="button"
+            onClick={() => {
+              const svg = document.querySelector('[data-qr-svg]') as SVGElement | null;
+              if (!svg) return;
+              const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'qris-bloxfi.svg';
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0047FF] hover:underline cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Unduh QR Code
+          </button>
+        </div>
+      )}
+
+      {/* QRIS — fallback ke qrUrl (gambar dari Tripay) jika tidak ada qrString */}
+      {detail.type === 'qris' && !detail.qrString && detail.qrUrl && (
+        <div className="rounded-xl border border-[#DCE4F0] bg-white p-4 flex flex-col items-center gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
+            <SmartphoneNfc className="h-4 w-4 text-[#0047FF]" />
+            <span>Scan QR Code dengan aplikasi apapun</span>
+          </div>
+          <div className="rounded-2xl border border-[#DCE4F0] bg-white p-3 shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={detail.qrUrl} alt="QR Code Pembayaran" className="h-52 w-52 object-contain" />
+          </div>
+          <p className="text-center text-xs text-[#64748B]">
+            GoPay · DANA · ShopeePay · OVO · m-Banking
           </p>
         </div>
       )}
 
-      {/* QRIS tanpa qrUrl — tampilkan checkout URL sebagai fallback */}
-      {detail.type === 'qris' && !detail.qrUrl && detail.checkoutUrl && (
-        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-2 overflow-hidden">
-          <div className="mb-2 flex items-center gap-2 px-2 pt-1 text-xs font-semibold text-[#0F172A]">
+      {/* QRIS — fallback terakhir: embed iframe checkout Tripay */}
+      {detail.type === 'qris' && !detail.qrString && !detail.qrUrl && detail.checkoutUrl && (
+        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] overflow-hidden">
+          <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#0F172A] border-b border-[#EEF2F7]">
             <SmartphoneNfc className="h-4 w-4 text-[#0047FF]" />
-            <span>Scan QR Code untuk Bayar</span>
+            <span>Halaman Pembayaran QRIS</span>
           </div>
           <iframe
             src={detail.checkoutUrl}
-            title="Halaman Pembayaran Tripay"
-            className="w-full rounded-lg border-0"
+            title="Pembayaran QRIS"
+            className="w-full border-0"
             style={{ height: '480px' }}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           />
