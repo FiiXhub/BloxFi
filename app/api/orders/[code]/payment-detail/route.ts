@@ -1,9 +1,9 @@
 /**
  * GET /api/orders/[code]/payment-detail
  *
- * Mengembalikan detail pembayaran untuk halaman invoice BloxFi.
- * Data diambil dari OrderRecord di DB (disimpan saat order dibuat),
- * dengan fallback ke Tripay API jika field QR belum ada (order lama).
+ * Fetch detail transaksi dari Tripay API server-side.
+ * Selalu hit Tripay /transaction/detail untuk mendapat data terbaru
+ * termasuk qr_url, pay_code, expired_time, dsb.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -43,6 +43,28 @@ function classifyChannel(code: string): 'qris' | 'va' | 'ewallet' | 'retail' {
   return 'ewallet';
 }
 
+function buildFallback(order: {
+  paymentChannelCode: string;
+  totalAmount: number;
+  paymentReference: string;
+  paymentChannelName: string;
+  paymentUrl: string | null;
+}, msg: string) {
+  return NextResponse.json({
+    type: classifyChannel(order.paymentChannelCode),
+    status: 'UNPAID',
+    amount: order.totalAmount,
+    expiredAt: new Date(Date.now() + 55 * 60 * 1000).toISOString(),
+    reference: order.paymentReference,
+    channelName: order.paymentChannelName,
+    qrUrl: null,
+    qrString: null,
+    payCode: null,
+    checkoutUrl: order.paymentUrl ?? null,
+    instructions: [msg],
+  });
+}
+
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ code: string }> }
@@ -61,8 +83,6 @@ export async function GET(
     return NextResponse.json({ error: 'Pembayaran sudah tidak aktif.' }, { status: 400 });
   }
 
-  const type = classifyChannel(order.paymentChannelCode);
-
   // ── Mode sandbox ──────────────────────────────────────────────────────────
   if (order.paymentMode === 'sandbox') {
     return NextResponse.json({
@@ -73,45 +93,18 @@ export async function GET(
       reference: order.paymentReference,
       channelName: order.paymentChannelName,
       qrUrl: null,
+      qrString: null,
       payCode: null,
       checkoutUrl: null,
-      instructions: ['Ini adalah mode Sandbox (testing). Gunakan tombol "Simulasi Bayar" di bawah untuk mensimulasikan pembayaran.'],
+      instructions: ['Mode Sandbox (testing). Gunakan tombol Simulasi Bayar di bawah.'],
     });
   }
 
-  // ── Coba ambil dari DB order dulu (data disimpan saat create) ─────────────
-  // Field paymentQrUrl dan paymentPayCode ada di order baru
-  const hasStoredData =
-    order.paymentQrUrl !== undefined ||
-    order.paymentPayCode !== undefined;
-
-  if (hasStoredData) {
-    const qrUrl = order.paymentQrUrl ?? null;
-    const payCode = order.paymentPayCode ?? null;
-    const expiredAt = new Date(Date.now() + 55 * 60 * 1000).toISOString();
-
-    // Jika ada QR URL, kembalikan langsung tanpa hit Tripay API
-    if (qrUrl || payCode) {
-      return NextResponse.json({
-        type,
-        status: 'UNPAID',
-        amount: order.totalAmount,
-        expiredAt,
-        reference: order.paymentReference,
-        channelName: order.paymentChannelName,
-        qrUrl,
-        qrString: null,
-        payCode,
-        checkoutUrl: order.paymentUrl ?? null,
-        instructions: [],
-      });
-    }
-  }
-
-  // ── Fallback: fetch dari Tripay API (untuk order lama atau data kosong) ───
+  // ── Production: selalu fetch dari Tripay /transaction/detail ─────────────
+  // Tripay mengembalikan qr_url, qr_string, pay_code di endpoint ini
   const { apiKey } = getTripayCredentials(db.settings);
   if (!apiKey) {
-    return NextResponse.json({ error: 'Konfigurasi Tripay belum lengkap.' }, { status: 503 });
+    return buildFallback(order, 'Konfigurasi Tripay belum lengkap. Hubungi admin.');
   }
 
   const endpoint = db.settings.gateways.tripayProduction
@@ -126,48 +119,35 @@ export async function GET(
     });
 
     if (!res.ok) {
-      // Kembalikan data minimal dari DB order agar page tidak crash
-      return NextResponse.json({
-        type,
-        status: 'UNPAID',
-        amount: order.totalAmount,
-        expiredAt: new Date(Date.now() + 55 * 60 * 1000).toISOString(),
-        reference: order.paymentReference,
-        channelName: order.paymentChannelName,
-        qrUrl: null,
-        payCode: null,
-        checkoutUrl: order.paymentUrl ?? null,
-        instructions: ['Hubungi CS BloxFi jika QR code tidak muncul dalam 1 menit.'],
-      });
+      console.error(`[BloxFi] Tripay detail HTTP ${res.status} for ${order.paymentReference}`);
+      return buildFallback(order, 'Gagal mengambil data dari Tripay. Coba refresh halaman.');
     }
 
     const json = (await res.json()) as TripayDetailResponse;
 
     if (!json.success || !json.data) {
-      return NextResponse.json({
-        type,
-        status: 'UNPAID',
-        amount: order.totalAmount,
-        expiredAt: new Date(Date.now() + 55 * 60 * 1000).toISOString(),
-        reference: order.paymentReference,
-        channelName: order.paymentChannelName,
-        qrUrl: null,
-        payCode: null,
-        checkoutUrl: order.paymentUrl ?? null,
-        instructions: [],
-      });
+      console.error(`[BloxFi] Tripay detail API gagal: ${json.message ?? 'unknown'}`);
+      return buildFallback(order, json.message ?? 'Gagal mengambil detail pembayaran.');
     }
 
     const d = json.data;
 
+    // Flatten instructions
     const instructions: string[] = [];
     if (d.instructions) {
       for (const block of d.instructions) {
         for (const step of block.steps ?? []) {
-          instructions.push(step);
+          // Strip HTML tags dari instruksi Tripay
+          instructions.push(step.replace(/<[^>]*>/g, ''));
         }
       }
     }
+
+    // qr_url: dari Tripay detail API langsung
+    // Jika tidak ada qr_url tapi ada checkout_url, kita kirim checkout_url
+    // agar PaymentEmbed bisa embed sebagai iframe
+    const qrUrl = d.qr_url || null;
+    const checkoutUrl = d.checkout_url || order.paymentUrl || null;
 
     return NextResponse.json({
       type: classifyChannel(d.payment_method),
@@ -176,27 +156,16 @@ export async function GET(
       expiredAt: new Date(d.expired_time * 1000).toISOString(),
       reference: d.reference,
       channelName: d.payment_name,
-      qrUrl: d.qr_url ?? null,
+      qrUrl,
       qrString: d.qr_string ?? null,
       payCode: d.pay_code ?? null,
-      checkoutUrl: d.checkout_url ?? null,
+      checkoutUrl,
       instructions,
     });
+
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'unknown';
-    console.error(`[BloxFi] payment-detail fetch error: ${msg}`);
-    // Kembalikan data minimal agar halaman tidak crash
-    return NextResponse.json({
-      type,
-      status: 'UNPAID',
-      amount: order.totalAmount,
-      expiredAt: new Date(Date.now() + 55 * 60 * 1000).toISOString(),
-      reference: order.paymentReference,
-      channelName: order.paymentChannelName,
-      qrUrl: null,
-      payCode: null,
-      checkoutUrl: order.paymentUrl ?? null,
-      instructions: ['Koneksi ke Tripay gagal. Coba refresh halaman ini.'],
-    });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[BloxFi] payment-detail exception: ${msg}`);
+    return buildFallback(order, 'Koneksi ke Tripay gagal. Refresh halaman dalam beberapa detik.');
   }
 }

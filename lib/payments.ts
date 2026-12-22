@@ -203,8 +203,8 @@ export async function createGatewayPayment(
               sku: order.serviceType,
               name: order.itemName
                 ? `${order.gameName} - ${order.itemName}`
-                : `${order.robuxAmount} Robux (${order.serviceType})`,
-              price: order.totalAmount,  // harus sama dengan amount agar Tripay tidak reject
+                : `${order.robuxAmount} Robux`,
+              price: order.subtotal,  // harga produk tanpa fee — Tripay tambah fee sendiri
               quantity: 1,
             },
           ],

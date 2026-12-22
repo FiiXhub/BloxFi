@@ -196,23 +196,18 @@ export default function PaymentEmbed({
 
       {/* QRIS tanpa qrUrl — tampilkan checkout URL sebagai fallback */}
       {detail.type === 'qris' && !detail.qrUrl && detail.checkoutUrl && (
-        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-4 flex flex-col items-center gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
+        <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-2 overflow-hidden">
+          <div className="mb-2 flex items-center gap-2 px-2 pt-1 text-xs font-semibold text-[#0F172A]">
             <SmartphoneNfc className="h-4 w-4 text-[#0047FF]" />
-            <span>Bayar via QRIS</span>
+            <span>Scan QR Code untuk Bayar</span>
           </div>
-          <a
-            href={detail.checkoutUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0047FF] text-sm font-semibold text-white hover:bg-[#0036CC] transition-colors"
-          >
-            <SmartphoneNfc className="h-4 w-4" />
-            Buka Halaman Pembayaran QRIS
-          </a>
-          <p className="text-center text-xs text-[#64748B]">
-            DANA · GoPay · ShopeePay · OVO · m-Banking
-          </p>
+          <iframe
+            src={detail.checkoutUrl}
+            title="Halaman Pembayaran Tripay"
+            className="w-full rounded-lg border-0"
+            style={{ height: '480px' }}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          />
         </div>
       )}
 
