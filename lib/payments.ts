@@ -179,9 +179,14 @@ export async function createGatewayPayment(
       ? 'https://tripay.co.id/api/transaction/create'
       : 'https://tripay.co.id/api-sandbox/transaction/create';
 
+    // Kirim subtotal ke Tripay sebagai amount.
+    // Fee dihitung Tripay dari subtotal sesuai pengaturan di dashboard (Customer/Merchant).
+    // "Izinkan Inkonsistensi Nilai = Ya" harus aktif di Tripay merchant settings.
+    const tripayAmount = order.subtotal;
+
     const signature = crypto
       .createHmac('sha256', privateKey)
-      .update(`${merchantCode}${order.invoiceCode}${order.totalAmount}`)
+      .update(`${merchantCode}${order.invoiceCode}${tripayAmount}`)
       .digest('hex');
 
     try {
@@ -194,7 +199,7 @@ export async function createGatewayPayment(
         body: JSON.stringify({
           method: mapTripayMethodCode(channel.code),
           merchant_ref: order.invoiceCode,
-          amount: order.totalAmount,
+          amount: tripayAmount,
           customer_name: order.robloxUsername,
           customer_email:
             order.customerEmail || `${order.robloxUsername}@bloxfi.id`,
