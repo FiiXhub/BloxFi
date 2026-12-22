@@ -708,7 +708,7 @@ export default function InvoicePage() {
                           <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#334155] whitespace-pre-line break-words">
                             {review.comment}
                           </p>
-                          <p className="mt-2 text-xs text-[#526075]">
+                          <p className="mt-2 text-xs text-[#526075]" suppressHydrationWarning>
                             Dikirim pada{' '}
                             {new Date(review.createdAt).toLocaleString('id-ID')}
                           </p>
@@ -891,7 +891,7 @@ export default function InvoicePage() {
                         <span className="text-lg font-bold text-[#0047FF] tabular-nums">{formatIDR(order.totalAmount)}</span>
                       </div>
                     </div>
-                    <div className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-xs font-medium text-[#166534]">
+                    <div className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-xs font-medium text-[#166534]" suppressHydrationWarning>
                       Pembayaran diterima pada{' '}
                       {order.paidAt ? new Date(order.paidAt).toLocaleString('id-ID') : 'sistem BloxFi'}.
                       Simpan kode invoice ini sebagai bukti transaksi.

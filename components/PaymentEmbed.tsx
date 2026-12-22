@@ -295,14 +295,13 @@ export default function PaymentEmbed({
               detail.checkoutUrl ? (
                 <div className="space-y-2">
                   <p className="text-xs text-[#64748B]">Klik tombol di bawah untuk melihat nomor Virtual Account di halaman pembayaran.</p>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.href = detail.checkoutUrl!; }}
+                  <a
+                    href={detail.checkoutUrl}
                     className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0047FF] text-sm font-semibold text-white hover:bg-[#0036CC] transition-colors cursor-pointer"
                   >
                     <Building2 className="h-4 w-4" />
                     Lihat Nomor {channelName}
-                  </button>
+                  </a>
                 </div>
               ) : (
                 <p className="text-xs text-[#64748B] text-center py-4">Nomor VA sedang diproses. Refresh halaman dalam beberapa detik.</p>
@@ -330,14 +329,13 @@ export default function PaymentEmbed({
               </div>
             )}
             {detail.checkoutUrl && (
-              <button
-                type="button"
-                onClick={() => { window.location.href = detail.checkoutUrl!; }}
+              <a
+                href={detail.checkoutUrl}
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0047FF] text-sm font-semibold text-white hover:bg-[#0036CC] transition-colors cursor-pointer"
               >
                 <Wallet className="h-4 w-4" />
                 Lanjutkan Pembayaran via {channelName}
-              </button>
+              </a>
             )}
             <p className="text-center text-xs text-[#64748B]">Kamu akan diarahkan ke aplikasi {channelName} untuk menyelesaikan pembayaran</p>
           </div>
