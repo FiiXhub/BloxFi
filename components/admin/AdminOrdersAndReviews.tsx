@@ -173,6 +173,91 @@ interface AdminOrdersPanelProps {
   onDeleteAll?: () => void;
 }
 
+// ─── StatusDropdown — custom dropdown yang mewah untuk ubah status order ──────
+
+const STATUS_OPTIONS: Array<{
+  value: OrderStatus;
+  label: string;
+  badgeClass: string;
+  dotColor: string;
+}> = [
+  { value: 'pending_payment', label: 'Menunggu Bayar', badgeClass: 'text-[#B45309] bg-[#FEF3C7] border-[#FDE68A]', dotColor: 'bg-[#F59E0B]' },
+  { value: 'paid',            label: 'Dibayar',         badgeClass: 'text-[#0369A1] bg-[#E0F2FE] border-[#BAE6FD]', dotColor: 'bg-[#0EA5E9]' },
+  { value: 'processing',      label: 'Diproses',        badgeClass: 'text-[#003EE0] bg-[#EFF6FF] border-[#BFDBFE]', dotColor: 'bg-[#0047FF]' },
+  { value: 'completed',       label: 'Selesai',         badgeClass: 'text-[#15803D] bg-[#F0FDF4] border-[#BBF7D0]', dotColor: 'bg-[#16A34A]' },
+  { value: 'failed',          label: 'Gagal',           badgeClass: 'text-[#B91C1C] bg-[#FEF2F2] border-[#FECACA]', dotColor: 'bg-[#EF4444]' },
+  { value: 'cancelled',       label: 'Dibatalkan',      badgeClass: 'text-[#475569] bg-[#F1F5F9] border-[#E2E8F0]', dotColor: 'bg-[#94A3B8]' },
+];
+
+function StatusDropdown({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: OrderStatus;
+  onChange: (s: OrderStatus) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useState<HTMLDivElement | null>(null);
+  const domRef = containerRef[0];
+  const setDomRef = containerRef[1];
+
+  const current = STATUS_OPTIONS.find(o => o.value === value) ?? STATUS_OPTIONS[0];
+
+  // Close on outside click
+  useState(() => {
+    const handler = (e: MouseEvent) => {
+      if (domRef && !domRef.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  });
+
+  return (
+    <div className="relative" ref={setDomRef as unknown as React.Ref<HTMLDivElement>}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => !disabled && setOpen(p => !p)}
+        className={`inline-flex h-10 min-w-[150px] items-center justify-between gap-2 rounded-xl border px-3 text-xs font-semibold transition-all cursor-pointer select-none ${current.badgeClass} ${open ? 'ring-2 ring-[#0047FF]/20' : ''} disabled:opacity-50 disabled:cursor-not-allowed`}
+      >
+        <span className="flex items-center gap-1.5">
+          <span className={`h-2 w-2 rounded-full shrink-0 ${current.dotColor}`} />
+          {current.label}
+        </span>
+        <svg className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_8px_32px_rgba(15,23,42,0.14)]">
+          <div className="p-1.5 space-y-0.5">
+            {STATUS_OPTIONS.map((opt) => {
+              const isActive = opt.value === value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => { onChange(opt.value); setOpen(false); }}
+                  className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                    isActive ? `${opt.badgeClass} border` : 'text-[#334155] hover:bg-[#F8FAFD]'
+                  }`}
+                >
+                  <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${opt.dotColor}`} />
+                  <span className="flex-1">{opt.label}</span>
+                  {isActive && (
+                    <svg className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const STATUS_FILTERS: Array<{ id: string; label: string }> = [
   { id: 'all', label: 'Semua' },
   { id: 'pending_payment', label: 'Pending' },
@@ -549,25 +634,16 @@ export function AdminOrdersPanel({
 
                   {/* Right: Actions */}
                   <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-                    <select
-                      aria-label={`Ubah status ${order.invoiceCode}`}
+                    <StatusDropdown
                       value={order.status}
                       disabled={isBusy}
-                      onChange={(e) =>
+                      onChange={(newStatus) =>
                         onOrderAction(order.invoiceCode, {
                           action: 'update_status',
-                          status: e.target.value as OrderStatus,
+                          status: newStatus,
                         })
                       }
-                      className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:border-[#0041E0] focus:outline-none"
-                    >
-                      <option value="pending_payment">Menunggu Bayar</option>
-                      <option value="paid">Dibayar</option>
-                      <option value="processing">Diproses</option>
-                      <option value="completed">Selesai</option>
-                      <option value="failed">Gagal</option>
-                      <option value="cancelled">Dibatalkan</option>
-                    </select>
+                    />
 
                     {/* Tandai Selesai — Via Username & Via Login */}
                     {(order.serviceType === 'robux_username' ||

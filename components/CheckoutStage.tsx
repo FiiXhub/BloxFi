@@ -23,6 +23,7 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useMemo, useRef } from 'react';
 import { PaymentProviderLogo } from '@/components/BrandIcons';
 import { RobuxCoin3D } from '@/components/RobuxPackageCard';
@@ -485,10 +486,27 @@ export default function CheckoutStage({
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="mt-3.5 flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]"
+                  className="mt-3.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-xs text-[#991B1B]"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                  {/* Deteksi invoice code dalam pesan error — tampilkan tombol langsung ke invoice */}
+                  {(() => {
+                    const match = formError.match(/\((BF\d{6}-[A-Z0-9]+)\)/);
+                    if (!match) return null;
+                    const invoiceCode = match[1];
+                    return (
+                      <Link
+                        href={`/invoice/${encodeURIComponent(invoiceCode)}`}
+                        className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#991B1B] font-display text-xs font-semibold text-white hover:bg-[#7F1D1D] transition-colors cursor-pointer"
+                      >
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                        Bayar Invoice {invoiceCode} →
+                      </Link>
+                    );
+                  })()}
                 </motion.div>
               )}
             </AnimatePresence>
