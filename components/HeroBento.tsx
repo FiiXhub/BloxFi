@@ -537,6 +537,48 @@ export default function HeroBento({
           const isActive = activeService === card.id;
           const isAvailable = data.serviceAvailability[card.id];
 
+          // SVG decoration backgrounds per service — elegant abstracted shapes
+          const svgDecorations: Record<ServiceType, React.ReactNode> = {
+            robux_username: (
+              <svg className="absolute -right-3 -top-3 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="currentColor" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="70" cy="30" r="28" />
+                <circle cx="85" cy="65" r="18" />
+                <circle cx="55" cy="75" r="12" />
+                <circle cx="40" cy="20" r="8" />
+              </svg>
+            ),
+            robux_5hari: (
+              <svg className="absolute -right-2 -top-4 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 100 100" aria-hidden="true">
+                <path d="M50 10 L60 35 L88 35 L65 55 L75 80 L50 62 L25 80 L35 55 L12 35 L40 35 Z" />
+                <circle cx="50" cy="50" r="38" strokeDasharray="8 4" />
+              </svg>
+            ),
+            robux_instan: (
+              <svg className="absolute -right-3 -top-3 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="currentColor" viewBox="0 0 100 100" aria-hidden="true">
+                <polygon points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5" />
+                <polygon points="50,20 80,35 80,65 50,80 20,65 20,35" fillOpacity="0.5" />
+              </svg>
+            ),
+            item_game: (
+              <svg className="absolute -right-3 -top-3 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="currentColor" viewBox="0 0 100 100" aria-hidden="true">
+                <rect x="10" y="30" width="80" height="55" rx="12" />
+                <rect x="30" y="15" width="40" height="22" rx="8" />
+                <circle cx="40" cy="58" r="6" fill="white" />
+                <rect x="34" y="52" width="12" height="12" rx="2" fill="white" />
+                <circle cx="60" cy="58" r="6" fill="white" />
+                <circle cx="70" cy="58" r="6" fill="white" />
+              </svg>
+            ),
+          };
+
+          // Per-service accent color for the icon bg when active
+          const accentColors: Record<ServiceType, string> = {
+            robux_username: 'from-[#0047FF] to-[#002EB8]',
+            robux_5hari: 'from-[#7C3AED] to-[#5B21B6]',
+            robux_instan: 'from-[#0891B2] to-[#0E7490]',
+            item_game: 'from-[#059669] to-[#047857]',
+          };
+
           return (
             <motion.button
               key={card.id}
@@ -557,13 +599,16 @@ export default function HeroBento({
                   : 'border-[#DCE4F0] bg-white hover:border-[#94B5FF] shadow-[0_1px_4px_rgba(15,23,42,0.03)]'
               }`}
             >
-              <div>
+              {/* SVG decoration in background */}
+              {svgDecorations[card.id]}
+
+              <div className="relative z-10">
                 <div className="flex items-center justify-between gap-1.5">
                   <div
-                    className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg border transition-colors ${
+                    className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg transition-colors ${
                       isActive
-                        ? 'border-[#003EE0] bg-[#003EE0] text-white'
-                        : 'border-[#E2EAF6] bg-[#F4F8FF] text-[#003EE0] group-hover:bg-[#EAF1FF]'
+                        ? `bg-gradient-to-br ${accentColors[card.id]} text-white shadow-sm border-0`
+                        : 'border border-[#E2EAF6] bg-[#F4F8FF] text-[#003EE0] group-hover:bg-[#EAF1FF]'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -588,7 +633,7 @@ export default function HeroBento({
                 </div>
               </div>
 
-              <div className="mt-2 sm:mt-2.5 flex items-center justify-between border-t border-[#EEF2F7] pt-2">
+              <div className="relative z-10 mt-2 sm:mt-2.5 flex items-center justify-between border-t border-[#EEF2F7] pt-2">
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#003EE0] tabular-nums truncate">
                   {card.showRobuxIcon && (
                     <RobuxCoin3D className="h-3.5 w-3.5 shrink-0" sizes="14px" />

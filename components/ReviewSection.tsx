@@ -825,18 +825,41 @@ export default function ReviewSection({
             </p>
           </div>
         ) : (
-          <div
-            className="mt-4 -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
-            {visibleReviews.map((review) => (
-              <div
-                key={review.id}
-                className="w-[220px] shrink-0 snap-start sm:w-[260px]"
-              >
-                <ReviewCard review={review} compact />
-              </div>
-            ))}
+          /* scrollable row — overflow harus di container ini sendiri, bukan parent */
+          <div className="mt-4 -mx-4 sm:-mx-6">
+            <div
+              className="flex gap-3 overflow-x-auto px-4 sm:px-6 pb-3"
+              style={{
+                scrollbarWidth: 'none',
+                msOverflowStyle: 'none',
+                WebkitOverflowScrolling: 'touch',
+              }}
+            >
+              {visibleReviews.map((review) => (
+                <div
+                  key={review.id}
+                  className="w-[240px] min-w-[240px] flex-shrink-0 sm:w-[270px] sm:min-w-[270px]"
+                >
+                  <ReviewCard review={review} compact />
+                </div>
+              ))}
+              {/* Tombol lihat semua jika inline di dalam scroll row */}
+              {reviews.length > 5 && (
+                <div className="flex w-[160px] min-w-[160px] flex-shrink-0 items-center justify-center sm:w-[180px] sm:min-w-[180px]">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setModalOpen(true)}
+                    className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] transition-colors hover:border-[#0047FF] hover:bg-[#DBEAFE] cursor-pointer"
+                  >
+                    <ArrowRight className="h-6 w-6" />
+                    <span className="text-xs font-bold text-center leading-snug px-2">
+                      +{reviews.length - 5} ulasan lainnya
+                    </span>
+                  </motion.button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </motion.div>
