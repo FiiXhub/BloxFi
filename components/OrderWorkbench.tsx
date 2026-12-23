@@ -483,7 +483,16 @@ export default function OrderWorkbench({
       return;
     }
 
-    setCheckoutError(null);
+    if (activeService === 'robux_instan' && backupCodeNote.trim().length < 3) {
+      setStageError('Backup Code 2FA wajib diisi. Lihat tutorial di halaman Via Login jika belum punya backup code.');
+      return;
+    }
+
+    if (activeService === 'robux_instan' && !rulesConfirmed) {
+      setStageError('Wajib mengonfirmasi bahwa Passkey/Sidik Jari sudah dimatikan sebelum melanjutkan.');
+      return;
+    }
+
     setStage('checkout');
     smoothScrollToTop();
   }
@@ -1073,68 +1082,130 @@ export default function OrderWorkbench({
                     )}
 
                     {activeService === 'robux_instan' && (
-                      <div className="mt-3 space-y-2.5 border-t border-[#EEF2F7] pt-3">
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          <div>
-                            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155] mb-1">
-                              <Lock className="h-3.5 w-3.5 text-[#003EE0]" />
-                              <span>Password Akun Roblox (Terenkripsi)</span>
+                      <div className="mt-3 space-y-3 border-t border-[#EEF2F7] pt-3">
+
+                        {/* Info box keamanan */}
+                        <div className="rounded-xl border border-[#BFDBFE] bg-gradient-to-br from-[#EFF6FF] to-[#F8FAFD] p-3.5">
+                          <div className="flex items-center gap-2 mb-2">
+                            <ShieldCheck className="h-4 w-4 text-[#0047FF] shrink-0" />
+                            <p className="text-xs font-bold text-[#0F172A]">Keamanan Data Via Login</p>
+                          </div>
+                          <ul className="space-y-1 text-xs leading-relaxed text-[#334155]">
+                            <li className="flex items-start gap-1.5"><span className="text-[#0047FF] mt-0.5 shrink-0">✦</span><span>Password dienkripsi AES-256-GCM dan dihapus permanen setelah transaksi selesai.</span></li>
+                            <li className="flex items-start gap-1.5"><span className="text-[#0047FF] mt-0.5 shrink-0">✦</span><span>Kami tidak pernah mengubah password, email, atau data akun kamu.</span></li>
+                            <li className="flex items-start gap-1.5"><span className="text-[#0047FF] mt-0.5 shrink-0">✦</span><span>Proses instan 1–10 menit setelah pembayaran terkonfirmasi.</span></li>
+                          </ul>
+                        </div>
+
+                        {/* Password field */}
+                        <div>
+                          <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155] mb-1.5">
+                            <Lock className="h-3.5 w-3.5 text-[#003EE0]" />
+                            <span>Password Akun Roblox</span>
+                            <span className="text-red-500 ml-0.5">*</span>
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={showPassword ? 'text' : 'password'}
+                              value={loginPassword}
+                              onChange={(e) => setLoginPassword(e.target.value)}
+                              placeholder="Masukkan password akun Roblox kamu"
+                              autoComplete="new-password"
+                              className={`h-11 w-full rounded-xl border bg-[#F8FAFD] pl-3.5 pr-10 text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] transition-colors focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12 ${
+                                loginPassword.trim().length > 0 && loginPassword.trim().length < 4
+                                  ? 'border-[#FECACA] focus:border-[#DC2626]'
+                                  : loginPassword.trim().length >= 4
+                                    ? 'border-[#BBF7D0] focus:border-[#16A34A] bg-white'
+                                    : 'border-[#CBD5E1] focus:border-[#0041E0]'
+                              }`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((prev) => !prev)}
+                              aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#526075] hover:text-[#0F172A] cursor-pointer"
+                            >
+                              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          </div>
+                          {loginPassword.trim().length > 0 && loginPassword.trim().length < 4 && (
+                            <p className="mt-1 text-[11px] text-[#EF4444]">Password minimal 4 karakter.</p>
+                          )}
+                          {loginPassword.trim().length >= 4 && (
+                            <p className="mt-1 text-[11px] text-[#15803D] flex items-center gap-1">
+                              <Check className="h-3 w-3" /> Password siap dienkripsi
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Backup Code field — WAJIB */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155]">
+                              <KeyRound className="h-3.5 w-3.5 text-[#003EE0]" />
+                              <span>Backup Code 2FA</span>
+                              <span className="text-red-500 ml-0.5">*</span>
                             </label>
-                            <div className="relative">
-                              <input
-                                type={showPassword ? 'text' : 'password'}
-                                value={loginPassword}
-                                onChange={(e) =>
-                                  setLoginPassword(e.target.value)
-                                }
-                                placeholder="Masukkan password akun"
-                                autoComplete="new-password"
-                                className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-3 pr-9 text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setShowPassword((prev) => !prev)}
-                                aria-label={
-                                  showPassword
-                                    ? 'Sembunyikan password'
-                                    : 'Lihat password'
-                                }
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#526075] hover:text-[#0F172A] cursor-pointer"
-                              >
-                                {showPassword ? (
-                                  <EyeOff className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Eye className="h-3.5 w-3.5" />
-                                )}
-                              </button>
+                            {/* Link tutorial YouTube */}
+                            <a
+                              href="https://youtube.com/shorts/7O0RzV8Z8-0?si=iVwfI8f_llXqTewn"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
+                            >
+                              <svg className="h-3 w-3 fill-[#DC2626]" viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8z"/><polygon fill="white" points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"/></svg>
+                              Tutorial
+                            </a>
+                          </div>
+                          <input
+                            type="text"
+                            value={backupCodeNote}
+                            onChange={(e) => setBackupCodeNote(e.target.value)}
+                            placeholder="Contoh: a1b2c3d4 (8 karakter kode backup Roblox)"
+                            className={`h-11 w-full rounded-xl border bg-[#F8FAFD] px-3.5 font-mono text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] placeholder:font-sans transition-colors focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12 ${
+                              backupCodeNote.trim().length > 0
+                                ? 'border-[#BBF7D0] focus:border-[#16A34A] bg-white'
+                                : 'border-[#CBD5E1] focus:border-[#0041E0]'
+                            }`}
+                          />
+                          <p className="mt-1 text-[11px] text-[#526075]">
+                            Backup code ada di Pengaturan Roblox → Keamanan → Verifikasi 2 Langkah. Lihat tutorial ↑
+                          </p>
+                        </div>
+
+                        {/* Validasi wajib matikan Passkey */}
+                        <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
+                          <div className="flex items-start gap-2 mb-3">
+                            <ShieldCheck className="h-4 w-4 text-[#B45309] shrink-0 mt-0.5" />
+                            <div>
+                              <p className="text-xs font-bold text-[#92400E]">Wajib: Matikan Passkey/Sidik Jari</p>
+                              <p className="text-[11px] text-[#78350F] mt-0.5">Passkey aktif akan menghambat proses login. Ikuti langkah berikut:</p>
                             </div>
                           </div>
-
-                          <div>
-                            <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155] mb-1">
-                              <KeyRound className="h-3.5 w-3.5 text-[#003EE0]" />
-                              <span>Backup Code (Opsional)</span>
-                            </label>
+                          <ol className="space-y-1.5 text-[11px] leading-relaxed text-[#78350F] mb-3 ml-1">
+                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">1.</span><span>Buka Roblox → <strong>Pengaturan → Info Akun</strong></span></li>
+                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">2.</span><span>Scroll ke bagian <strong>Passkey → Kelola → Hapus</strong></span></li>
+                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">3.</span><span>Jika tidak bisa hapus langsung, lakukan <strong>Reset Password</strong> via Gmail yang terhubung</span></li>
+                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">4.</span><span>Setelah reset password → kembali ke langkah 1 dan hapus passkey</span></li>
+                          </ol>
+                          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-white p-2.5 text-xs text-[#78350F]">
                             <input
-                              type="text"
-                              value={backupCodeNote}
-                              onChange={(e) =>
-                                setBackupCodeNote(e.target.value)
-                              }
-                              placeholder="Opsional jika aktif 2FA"
-                              className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
+                              type="checkbox"
+                              checked={rulesConfirmed}
+                              onChange={(e) => setRulesConfirmed(e.target.checked)}
+                              className="mt-0.5 h-4 w-4 cursor-pointer rounded accent-[#B45309]"
                             />
-                          </div>
+                            <span className="font-semibold">
+                              Saya konfirmasi sudah <strong>mematikan Passkey/Sidik Jari</strong> di akun Roblox saya sebelum melanjutkan.
+                            </span>
+                          </label>
                         </div>
 
                         <p className="rounded-lg border border-[#E5ECF6] bg-[#F8FAFD] px-3 py-2 text-xs leading-relaxed text-[#475569]">
-                          <strong className="text-[#0F172A]">
-                            Via Login:{' '}
-                          </strong>
-                          Kelipatan 80 ({formatIDR(data.instanRates.rate80)}),
-                          500 ({formatIDR(data.instanRates.rate500)}), atau
-                          bundling. Kredensial terenkripsi AES-256-GCM, masuk
-                          instan 1-10 menit tanpa pending.
+                          <strong className="text-[#0F172A]">Kelipatan:</strong>{' '}
+                          80 R$ = {formatIDR(data.instanRates.rate80)},
+                          500 R$ = {formatIDR(data.instanRates.rate500)}, atau bundling.
+                          Proses instan 1–10 menit.
                         </p>
                       </div>
                     )}
