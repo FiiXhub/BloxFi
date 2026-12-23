@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     // Gabungkan channel live dari Tripay + DB agar channel apapun yang aktif di
     // dashboard Tripay bisa digunakan — tidak hanya yang tersimpan di DB.
     const liveChannels = await fetchTripayLiveChannels(settings);
-    const availableChannels: PaymentChannel[] = liveChannels && liveChannels.length > 0
+    const allChannels: PaymentChannel[] = liveChannels && liveChannels.length > 0
       ? liveChannels
       : settings.paymentChannels.filter((c) => c.enabled);
 
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const channel = availableChannels.find(
+    const channel = allChannels.find(
       (c) => c.code === body.paymentChannelCode
     );
     if (!channel) {
@@ -249,6 +249,17 @@ export async function POST(req: NextRequest) {
 
     const paymentFee = calculatePaymentFee(subtotal, channel);
     const totalAmount = subtotal + paymentFee;
+
+    // Validasi minimum amount channel (mis. VA Tripay minimum Rp 10.000)
+    const channelMinAmount = typeof channel.minAmount === 'number' ? channel.minAmount : 0;
+    if (channelMinAmount > 0 && totalAmount < channelMinAmount) {
+      return NextResponse.json(
+        {
+          error: `Metode pembayaran ${channel.name} hanya tersedia untuk transaksi minimal ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(channelMinAmount)}. Pilih metode lain seperti QRIS atau DANA.`,
+        },
+        { status: 400 }
+      );
+    }
 
     // Best-effort Roblox username verification
     const lookup = await lookupRobloxUser(robloxUsername);

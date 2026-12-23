@@ -54,6 +54,7 @@ export interface PaymentChannel {
   feeFlat: number;
   feePercent: number;
   feeMin: number;
+  minAmount: number;
   enabled: boolean;
 }
 

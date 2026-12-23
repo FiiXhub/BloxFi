@@ -241,6 +241,9 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
       ? (cfg.payment_channels as StoreSettings['paymentChannels']).map((ch) => ({
           ...ch,
           feeMin: typeof ch.feeMin === 'number' ? ch.feeMin : 0,
+          minAmount: typeof ch.minAmount === 'number'
+            ? ch.minAmount
+            : ch.group === 'Virtual Account' ? 10000 : 0,
         }))
       : d.paymentChannels,
     robloxAccount: {

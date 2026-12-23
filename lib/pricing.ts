@@ -183,6 +183,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     feeFlat: 750,
     feePercent: 0.7,
     feeMin: 0,
+    minAmount: 0,
     enabled: true,
   },
   {
@@ -193,6 +194,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     feeFlat: 0,
     feePercent: 2.5,
     feeMin: 0,
+    minAmount: 0,
     enabled: true,
   },
   {
@@ -203,6 +205,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     feeFlat: 0,
     feePercent: 3.0,
     feeMin: 1000,
+    minAmount: 0,
     enabled: true,
   },
   {
@@ -213,6 +216,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     feeFlat: 0,
     feePercent: 2.5,
     feeMin: 0,
+    minAmount: 0,
     enabled: true,
   },
   {
@@ -223,6 +227,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     feeFlat: 4250,
     feePercent: 0,
     feeMin: 0,
+    minAmount: 10000,
     enabled: true,
   },
   {
@@ -233,6 +238,7 @@ export const DEFAULT_PAYMENT_CHANNELS: PaymentChannel[] = [
     feeFlat: 3500,
     feePercent: 0,
     feeMin: 0,
+    minAmount: 0,
     enabled: true,
   },
 ];

@@ -116,7 +116,11 @@ export default function CheckoutStage({
     const retail: PaymentChannel[] = [];
 
     for (const ch of paymentChannels) {
-      if (ch.code === 'QRIS_TRIPAY') {
+      // Filter channel yang minAmount-nya tidak terpenuhi oleh subtotal order ini
+      const minAmt = typeof ch.minAmount === 'number' ? ch.minAmount : 0;
+      if (minAmt > 0 && selectedSummary.subtotal < minAmt) continue;
+
+      if (ch.code === 'QRIS_TRIPAY' || ch.code === 'QRIS2_TRIPAY') {
         qr.push(ch);
       } else if (ch.group === 'QRIS & E-Wallet') {
         ewallet.push(ch);
@@ -138,7 +142,7 @@ export default function CheckoutStage({
       },
       { id: 'retail', label: 'Gerai Retail', icon: Store, channels: retail },
     ].filter((s) => s.channels.length > 0);
-  }, [paymentChannels]);
+  }, [paymentChannels, selectedSummary.subtotal]);
 
   const cleanWhatsapp = customerWhatsapp.replace(/[^\d+]/g, '').trim();
   const isWhatsappReady = cleanWhatsapp.length >= 9;

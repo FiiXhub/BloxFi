@@ -252,6 +252,7 @@ export async function PATCH(req: NextRequest) {
         feeFlat: Math.max(0, Math.round(Number(c.feeFlat) || 0)),
         feePercent: Math.max(0, Math.min(25, Number(c.feePercent) || 0)),
         feeMin: Math.max(0, Math.round(Number(c.feeMin) || 0)),
+        minAmount: Math.max(0, Math.round(Number(c.minAmount) || 0)),
         enabled: Boolean(c.enabled),
       }));
     }

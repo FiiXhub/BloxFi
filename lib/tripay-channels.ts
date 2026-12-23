@@ -148,14 +148,18 @@ export async function fetchTripayLiveChannels(
       .filter((item) => item.active)
       .map((item): PaymentChannel => {
         const bloxfiCode = TRIPAY_TO_BLOXFI[item.code] ?? `${item.code}_TRIPAY`;
+        const group = mapGroup(item.group);
+        // VA Tripay memiliki minimum transaksi Rp 10.000 (kebijakan global Tripay)
+        const minAmount = group === 'Virtual Account' ? 10000 : 0;
         return {
           code:       bloxfiCode,
           name:       item.name,
-          group:      mapGroup(item.group),
+          group,
           gateway:    'tripay',
           feeFlat:    item.fee_customer?.flat    ?? 0,
           feePercent: item.fee_customer?.percent ?? 0,
           feeMin:     item.minimum_fee           ?? 0,
+          minAmount,
           enabled:    true,
         };
       });
