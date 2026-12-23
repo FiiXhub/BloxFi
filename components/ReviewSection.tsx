@@ -498,18 +498,19 @@ export default function ReviewSection({
         className="rounded-2xl border border-[#DCE4F0] bg-white p-4 sm:p-6 shadow-[0_2px_14px_rgba(15,23,42,0.03)]"
       >
         {/* Header Bar */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="shrink-0">
             <h2 className="font-display text-lg sm:text-[21px] font-bold text-[#0F172A]">
               Ulasan Pembeli Terverifikasi
             </h2>
-            <p className="mt-0.5 text-xs sm:text-[13px] text-[#526075]">
+            <p className="mt-0.5 max-w-sm text-xs sm:text-[13px] text-[#526075]">
               Hanya pembeli yang telah menyelesaikan transaksi di BloxFi yang
               dapat mengirimkan rating beserta avatar akun Roblox asli mereka.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {/* Kanan: rating + panah + lihat semua — sejajar satu baris di desktop */}
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             {summary.totalReviews > 0 && (
               <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] px-3 py-2">
                 <StarDisplay rating={summary.averageRating} size="md" />
@@ -519,38 +520,6 @@ export default function ReviewSection({
                 <span className="text-xs text-[#526075]">
                   ({summary.totalReviews} ulasan)
                 </span>
-              </div>
-            )}
-
-            {/* Tombol panah scroll — desktop only */}
-            {reviews.length > 0 && (
-              <div className="hidden sm:flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Scroll kiri"
-                  onClick={() => scrollBy('left')}
-                  disabled={!canScrollLeft}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all cursor-pointer ${
-                    canScrollLeft
-                      ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] hover:bg-[#DBEAFE]'
-                      : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#CBD5E1] cursor-not-allowed'
-                  }`}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Scroll kanan"
-                  onClick={() => scrollBy('right')}
-                  disabled={!canScrollRight}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all cursor-pointer ${
-                    canScrollRight
-                      ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] hover:bg-[#DBEAFE]'
-                      : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#CBD5E1] cursor-not-allowed'
-                  }`}
-                >
-                  <ChevronRightIcon className="h-4 w-4" />
-                </button>
               </div>
             )}
 
@@ -566,6 +535,38 @@ export default function ReviewSection({
                 <span>Lihat Semua</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </motion.button>
+            )}
+
+            {/* Tombol panah scroll — desktop only, setelah lihat semua */}
+            {reviews.length > 0 && (
+              <div className="hidden sm:flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Scroll kiri"
+                  onClick={() => scrollBy('left')}
+                  disabled={!canScrollLeft}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all cursor-pointer ${
+                    canScrollLeft
+                      ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] hover:bg-[#DBEAFE] hover:border-[#0047FF]'
+                      : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#CBD5E1] cursor-not-allowed opacity-50'
+                  }`}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Scroll kanan"
+                  onClick={() => scrollBy('right')}
+                  disabled={!canScrollRight}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all cursor-pointer ${
+                    canScrollRight
+                      ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] hover:bg-[#DBEAFE] hover:border-[#0047FF]'
+                      : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#CBD5E1] cursor-not-allowed opacity-50'
+                  }`}
+                >
+                  <ChevronRightIcon className="h-4 w-4" />
+                </button>
+              </div>
             )}
 
             <motion.button
