@@ -7,6 +7,8 @@ import {
   ArrowRight,
   BadgeCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight as ChevronRightIcon,
   Loader2,
   MessageSquarePlus,
   SearchCheck,
@@ -15,7 +17,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RobuxIcon } from '@/components/BrandIcons';
 import { formatRobux } from '@/lib/pricing';
 import type {
@@ -322,6 +324,31 @@ export default function ReviewSection({
   const [modalOpen, setModalOpen] = useState(false);
   const [modalFilter, setModalFilter] = useState<'all' | ServiceType>('all');
 
+  // Scroll controls
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
+  const updateScrollState = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 8);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  }, []);
+
+  const scrollBy = useCallback((dir: 'left' | 'right') => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === 'right' ? 280 : -280, behavior: 'smooth' });
+  }, []);
+
+  // Inisialisasi scroll state setelah mount + update saat reviews berubah
+  useEffect(() => {
+    // Delay kecil agar DOM sudah dirender
+    const t = setTimeout(updateScrollState, 100);
+    return () => clearTimeout(t);
+  }, [reviews, updateScrollState]);
+
   const visibleReviews = reviews.slice(0, 5);
   const filteredReviews =
     modalFilter === 'all'
@@ -482,7 +509,7 @@ export default function ReviewSection({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {summary.totalReviews > 0 && (
               <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] px-3 py-2">
                 <StarDisplay rating={summary.averageRating} size="md" />
@@ -495,16 +522,49 @@ export default function ReviewSection({
               </div>
             )}
 
-            {reviews.length > 5 && (
+            {/* Tombol panah scroll — desktop only */}
+            {reviews.length > 0 && (
+              <div className="hidden sm:flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Scroll kiri"
+                  onClick={() => scrollBy('left')}
+                  disabled={!canScrollLeft}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all cursor-pointer ${
+                    canScrollLeft
+                      ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] hover:bg-[#DBEAFE]'
+                      : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#CBD5E1] cursor-not-allowed'
+                  }`}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Scroll kanan"
+                  onClick={() => scrollBy('right')}
+                  disabled={!canScrollRight}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all cursor-pointer ${
+                    canScrollRight
+                      ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] hover:bg-[#DBEAFE]'
+                      : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#CBD5E1] cursor-not-allowed'
+                  }`}
+                >
+                  <ChevronRightIcon className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Lihat Semua — tampil selalu jika ada ulasan */}
+            {reviews.length > 0 && (
               <motion.button
                 type="button"
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setModalOpen(true)}
-                className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#15803D] px-4 font-display text-[13px] font-semibold text-white shadow-[0_6px_16px_rgba(22,163,74,0.22)] transition-all hover:brightness-105 cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#15803D] px-4 font-display text-xs font-semibold text-white shadow-[0_4px_12px_rgba(22,163,74,0.2)] transition-all hover:brightness-105 cursor-pointer"
               >
                 <span>Lihat Semua</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </motion.button>
             )}
 
@@ -828,6 +888,8 @@ export default function ReviewSection({
           /* scrollable row — overflow harus di container ini sendiri, bukan parent */
           <div className="mt-4 -mx-4 sm:-mx-6">
             <div
+              ref={scrollRef}
+              onScroll={updateScrollState}
               className="flex gap-3 overflow-x-auto px-4 sm:px-6 pb-3"
               style={{
                 scrollbarWidth: 'none',
@@ -843,22 +905,8 @@ export default function ReviewSection({
                   <ReviewCard review={review} compact />
                 </div>
               ))}
-              {/* Tombol lihat semua jika inline di dalam scroll row */}
-              {reviews.length > 5 && (
-                <div className="flex w-[160px] min-w-[160px] flex-shrink-0 items-center justify-center sm:w-[180px] sm:min-w-[180px]">
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => setModalOpen(true)}
-                    className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF] transition-colors hover:border-[#0047FF] hover:bg-[#DBEAFE] cursor-pointer"
-                  >
-                    <ArrowRight className="h-6 w-6" />
-                    <span className="text-xs font-bold text-center leading-snug px-2">
-                      +{reviews.length - 5} ulasan lainnya
-                    </span>
-                  </motion.button>
-                </div>
-              )}
+              {/* Spacer di akhir agar card terakhir tidak rapat di tepi */}
+              <div className="w-4 min-w-[16px] flex-shrink-0 sm:w-6 sm:min-w-[24px]" />
             </div>
           </div>
         )}
