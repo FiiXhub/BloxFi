@@ -179,12 +179,12 @@ export async function createGatewayPayment(
       ? 'https://tripay.co.id/api/transaction/create'
       : 'https://tripay.co.id/api-sandbox/transaction/create';
 
-    // Kirim totalAmount ke Tripay sebagai amount.
-    // order_items[0].price = subtotal (harga produk tanpa fee).
-    // "Izinkan Inkonsistensi Nilai = Ya" di Tripay dashboard memperbolehkan
-    // sum(items) != amount sehingga Tripay tidak reject request.
-    // Ini diperlukan terutama untuk VA yang punya nominal minimum.
-    const tripayAmount = order.totalAmount;
+    // Untuk QRIS & E-Wallet: kirim subtotal agar Tripay hitung fee dari subtotal
+    // (fee customer dibebankan Tripay otomatis, tidak double-count)
+    // Untuk VA & Retail: kirim totalAmount karena ada minimum nominal Tripay
+    // "Izinkan Inkonsistensi Nilai = Ya" di Tripay memperbolehkan sum(items) != amount
+    const isQrisOrEwallet = channel.group === 'QRIS & E-Wallet';
+    const tripayAmount = isQrisOrEwallet ? order.subtotal : order.totalAmount;
 
     const signature = crypto
       .createHmac('sha256', privateKey)

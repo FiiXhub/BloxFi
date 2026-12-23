@@ -376,9 +376,13 @@ export function OrderTrackerView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foundOrder, setFoundOrder] = useState<TrackedOrder | null>(null);
+  const [foundOrders, setFoundOrders] = useState<TrackedOrder[]>([]);
 
   // Order aktif: hanya pending_payment, paid, processing
   const ACTIVE_STATUSES: OrderStatus[] = ['pending_payment', 'paid', 'processing'];
+
+  // Deteksi apakah input adalah invoice code atau username
+  const isInvoiceCode = (q: string) => q.startsWith('BF') && q.includes('-');
 
   async function handleTrack(e: React.FormEvent) {
     e.preventDefault();
@@ -391,24 +395,45 @@ export function OrderTrackerView({
     setLoading(true);
     setError(null);
     setFoundOrder(null);
+    setFoundOrders([]);
 
     try {
-      // Coba sebagai invoice code dulu
-      const res = await fetch(`/api/orders/${encodeURIComponent(query)}`);
-      const json = (await res.json()) as { order?: TrackedOrder; error?: string };
+      if (isInvoiceCode(query)) {
+        // Search by invoice code
+        const res = await fetch(`/api/orders/${encodeURIComponent(query)}`);
+        const json = (await res.json()) as { order?: TrackedOrder; error?: string };
 
-      if (res.ok && json.order) {
-        // Hanya tampilkan order aktif
-        if (!ACTIVE_STATUSES.includes(json.order.status)) {
-          setError(`Pesanan ${json.order.invoiceCode} sudah ${json.order.status === 'completed' ? 'selesai' : 'dibatalkan/kadaluarsa'}. Hanya pesanan aktif yang ditampilkan.`);
+        if (res.ok && json.order) {
+          if (!ACTIVE_STATUSES.includes(json.order.status)) {
+            setError(`Pesanan ${json.order.invoiceCode} sudah ${json.order.status === 'completed' ? 'selesai terkirim' : 'dibatalkan/kadaluarsa'}. Hanya pesanan aktif yang ditampilkan. Buat pesanan baru jika diperlukan.`);
+            return;
+          }
+          setFoundOrder(json.order);
+        } else {
+          setError(json.error || 'Nomor invoice tidak ditemukan atau pesanan sudah tidak aktif.');
+        }
+      } else {
+        // Search by username — gunakan endpoint baru
+        const usernameRaw = invoiceQuery.trim().replace(/^@/, '');
+        const res = await fetch(`/api/orders/search?username=${encodeURIComponent(usernameRaw)}`);
+        const json = (await res.json()) as {
+          orders?: TrackedOrder[];
+          username?: string;
+          message?: string;
+          error?: string;
+        };
+
+        if (!res.ok) {
+          setError(json.error || 'Gagal mencari pesanan.');
           return;
         }
-        setFoundOrder(json.order);
-        return;
-      }
 
-      // Jika tidak ditemukan, beri pesan yang jelas
-      setError(json.error || 'Nomor invoice tidak ditemukan atau pesanan sudah tidak aktif.');
+        if (json.orders && json.orders.length > 0) {
+          setFoundOrders(json.orders);
+        } else {
+          setError(json.message || `Tidak ada pesanan aktif untuk @${usernameRaw}.`);
+        }
+      }
     } catch {
       setError('Gagal menghubungi server. Coba lagi.');
     } finally {
@@ -467,8 +492,7 @@ export function OrderTrackerView({
             </h2>
           </div>
           <p className="mt-1 text-xs sm:text-[13px] text-[#526075]">
-            Masukkan kode invoice (BF...) untuk melihat status pesanan aktif kamu.
-            Hanya pesanan yang sedang aktif (belum bayar / diproses) yang ditampilkan.
+            Masukkan kode invoice (BF...) atau username Roblox untuk melihat pesanan aktif. Pesanan selesai/dibatalkan tidak ditampilkan.
           </p>
 
           <form onSubmit={handleTrack} className="mt-4 space-y-2.5">
@@ -478,8 +502,8 @@ export function OrderTrackerView({
                 type="text"
                 value={invoiceQuery}
                 onChange={(e) => setInvoiceQuery(e.target.value)}
-                placeholder="Masukkan kode invoice (BF261216-...)"
-                className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-10 pr-3.5 font-mono text-[13px] text-[#0F172A] placeholder:font-sans placeholder:text-[#5B6B82] transition-colors focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
+                placeholder="Invoice (BF261216-...) atau Username Roblox"
+                className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-10 pr-3.5 text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] transition-colors focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
               />
             </div>
             <motion.button
@@ -568,6 +592,51 @@ export function OrderTrackerView({
                   <span>Buka Halaman Invoice Lengkap</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
+              </motion.div>
+            )}
+
+            {/* Multiple results from username search */}
+            {foundOrders.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.24, ease: IOS_EASE }}
+                className="mt-4 space-y-2.5"
+              >
+                <p className="text-xs font-semibold text-[#526075]">
+                  {foundOrders.length} pesanan aktif ditemukan untuk @{foundOrders[0]?.robloxUsername}:
+                </p>
+                {foundOrders.map((order) => (
+                  <div key={order.invoiceCode} className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-[#0F172A]">{order.invoiceCode}</span>
+                      <span className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${STATUS_LABELS[order.status].tone}`}>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {STATUS_LABELS[order.status].text}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#475569] space-y-1 border-t border-[#E8EEF7] pt-2">
+                      <p className="flex items-center justify-between gap-2">
+                        <span>Pesanan</span>
+                        <strong className="inline-flex items-center gap-1 text-[#0F172A]">
+                          {order.itemName ? `${order.gameName}: ${order.itemName}` : <><RobuxIcon className="h-3 w-3 text-[#003EE0]" />{formatRobux(order.robuxAmount)} Robux</>}
+                        </strong>
+                      </p>
+                      <p className="flex items-center justify-between gap-2">
+                        <span>Total Bayar</span>
+                        <strong className="text-[#003EE0] tabular-nums">{formatIDR(order.totalAmount)}</strong>
+                      </p>
+                    </div>
+                    <Link
+                      href={`/invoice/${encodeURIComponent(order.invoiceCode)}`}
+                      className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-white px-4 text-xs font-semibold text-[#003EE0] hover:bg-[#EEF4FF] transition-colors"
+                    >
+                      <span>Buka Invoice</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                ))}
               </motion.div>
             )}
           </AnimatePresence>
