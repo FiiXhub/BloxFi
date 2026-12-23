@@ -228,6 +228,7 @@ export default function HeroBento({
       id="beranda"
       className="mx-auto max-w-6xl px-3.5 pt-3 pb-3 sm:px-6 sm:pt-5"
     >
+      <div className="blx-mesh-bg" aria-hidden="true" />
       {/* Slim Single-Line BloxFi Promo / Info Bar (mobile & desktop) */}
       {data.announcement && (
         <motion.div
@@ -260,7 +261,7 @@ export default function HeroBento({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.42, ease: IOS_EASE }}
-        className="blx-luxury-card overflow-hidden rounded-xl"
+        className="blx-card-shine blx-luxury-card overflow-hidden rounded-xl"
       >
         <div
           aria-hidden="true"
@@ -295,7 +296,7 @@ export default function HeroBento({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.42, delay: 0.08, ease: IOS_EASE }}
-              className="mt-2 sm:mt-3 font-display text-[1.6rem] sm:text-[2.25rem] lg:text-[2.55rem] font-bold leading-[1.14] tracking-[-0.02em] text-[#0F172A] [text-wrap:balance]"
+              className="blx-gradient-text mt-2 sm:mt-3 font-display text-[1.6rem] sm:text-[2.25rem] lg:text-[2.55rem] font-bold leading-[1.14] tracking-[-0.02em] text-[#0F172A] [text-wrap:balance]"
             >
               Beli Robux & Item Roblox Sekarang.
             </motion.h1>
@@ -550,9 +551,9 @@ export default function HeroBento({
               }}
               whileTap={{ scale: 0.975 }}
               onClick={() => openServicePage(card.id)}
-              className={`relative group flex flex-col justify-between overflow-hidden rounded-xl border p-2.5 sm:p-3.5 text-left transition-[border-color,box-shadow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0041E0] ${
+              className={`blx-card-shine relative group flex flex-col justify-between overflow-hidden rounded-xl border p-2.5 sm:p-3.5 text-left transition-[border-color,box-shadow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0041E0] ${
                 isActive
-                  ? 'border-[#0041E0] bg-gradient-to-br from-white via-[#F6FAFF] to-[#EEF5FF] ring-1 ring-[#0041E0]/15 shadow-[0_6px_18px_rgba(0,65,224,0.1)]'
+                  ? 'blx-active-service-card border-[#0041E0] bg-gradient-to-br from-white via-[#F6FAFF] to-[#EEF5FF] ring-1 ring-[#0041E0]/15 shadow-[0_6px_18px_rgba(0,65,224,0.1)]'
                   : 'border-[#DCE4F0] bg-white hover:border-[#94B5FF] shadow-[0_1px_4px_rgba(15,23,42,0.03)]'
               }`}
             >

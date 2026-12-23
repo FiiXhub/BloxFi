@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /panel.control.bloxfi
+Disallow: /api/
+
+Sitemap: https://bloxfi.id/sitemap.xml

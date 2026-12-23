@@ -1,0 +1,12 @@
+{
+  "name": "BloxFi - Top Up Robux",
+  "short_name": "BloxFi",
+  "description": "Platform top-up Robux terpercaya di Indonesia",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7FB",
+  "theme_color": "#0047FF",
+  "icons": [
+    { "src": "/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
