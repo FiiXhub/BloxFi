@@ -56,9 +56,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.status === 'PAID' && order.status === 'pending_payment') {
-      // Validasi nominal dihapus — Tripay menghitung fee sendiri sehingga
-      // total_amount bisa berbeda dari kalkulasi BloxFi. Keamanan sudah
-      // dijamin oleh verifikasi HMAC-SHA256 signature di atas.
+      // Validasi nominal — toleransi 1% untuk perbedaan rounding antara
+      // kalkulasi BloxFi dan Tripay. Keamanan utama tetap dari HMAC-SHA256 di atas.
+      if (typeof payload.total_amount === 'number') {
+        const tolerance = Math.ceil(order.totalAmount * 0.01); // 1%
+        if (payload.total_amount < order.totalAmount - tolerance) {
+          console.warn(
+            `[BloxFi] Webhook amount mismatch: expected ${order.totalAmount}, received ${payload.total_amount} for ${order.invoiceCode}`
+          );
+          return NextResponse.json(
+            { error: 'Nominal pembayaran tidak sesuai dengan total invoice.' },
+            { status: 400 }
+          );
+        }
+      }
 
       const now = new Date().toISOString();
       order.status = 'paid';

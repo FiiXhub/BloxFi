@@ -116,3 +116,42 @@ export function extToMime(ext: DetectedImageExt): string {
       return 'image/webp';
   }
 }
+
+// ─── Bot & suspicious request detection ──────────────────────────────────────
+
+const SUSPICIOUS_UA_PATTERNS = [
+  /curl\//i,
+  /python-requests/i,
+  /go-http-client/i,
+  /java\//i,
+  /wget\//i,
+  /scrapy/i,
+  /libwww/i,
+  /zgrab/i,
+  /masscan/i,
+  /nmap/i,
+];
+
+/**
+ * Returns true if the User-Agent looks like an automated scanner or bot
+ * that should not be making storefront orders.
+ */
+export function isSuspiciousUserAgent(ua: string | null): boolean {
+  if (!ua) return false; // missing UA is handled by rate limiting
+  return SUSPICIOUS_UA_PATTERNS.some((p) => p.test(ua));
+}
+
+/**
+ * Validates that a JSON body size is within acceptable limits.
+ * Returns false if content-length exceeds maxBytes.
+ */
+export function isBodySizeAcceptable(
+  req: { headers: { get(key: string): string | null } },
+  maxBytes = 32_768 // 32 KB
+): boolean {
+  const cl = req.headers.get('content-length');
+  if (!cl) return true; // no content-length header — let parsing handle it
+  const size = parseInt(cl, 10);
+  if (isNaN(size)) return true;
+  return size <= maxBytes;
+}

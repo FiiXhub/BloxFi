@@ -7,18 +7,12 @@ const globalForCrypto = globalThis as unknown as {
 };
 
 function getSessionSecret(): Buffer {
-  if (process.env.ADMIN_SESSION_SECRET) {
-    return crypto
-      .createHash('sha256')
-      .update(process.env.ADMIN_SESSION_SECRET)
-      .digest();
+  const envKey = process.env.ADMIN_SESSION_SECRET?.trim() || process.env.DATA_ENCRYPTION_KEY?.trim();
+  if (envKey) {
+    // scrypt membuat key derivation lebih aman dari brute-force
+    return crypto.scryptSync(envKey, 'bloxfi-session-v1', 32);
   }
-  if (process.env.DATA_ENCRYPTION_KEY) {
-    return crypto
-      .createHash('sha256')
-      .update(`session:${process.env.DATA_ENCRYPTION_KEY}`)
-      .digest();
-  }
+  // Fallback in-memory — semua token invalid jika server restart
   if (!globalForCrypto.__bloxfiiSessionSecret) {
     globalForCrypto.__bloxfiiSessionSecret = crypto.randomBytes(32);
   }
@@ -26,10 +20,12 @@ function getSessionSecret(): Buffer {
 }
 
 function getEncryptionKey(): Buffer {
-  const envKey = process.env.DATA_ENCRYPTION_KEY || process.env.ADMIN_PASSCODE;
-  if (envKey && envKey.trim().length > 0) {
-    return crypto.createHash('sha256').update(envKey).digest();
+  const envKey = process.env.DATA_ENCRYPTION_KEY?.trim() || process.env.ADMIN_PASSCODE?.trim();
+  if (envKey) {
+    // scrypt dengan salt berbeda dari session secret agar key independen
+    return crypto.scryptSync(envKey, 'bloxfi-enc-key-v1', 32);
   }
+  // Fallback in-memory — semua encrypted data tidak bisa dibaca jika server restart
   if (!globalForCrypto.__bloxfiiEncKey) {
     globalForCrypto.__bloxfiiEncKey = crypto.randomBytes(32);
   }

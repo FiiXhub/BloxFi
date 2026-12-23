@@ -12,6 +12,7 @@ import { lookupRobloxUser } from '@/lib/roblox-fulfillment';
 import {
   isValidEmail,
   isValidGamepassInput,
+  isBodySizeAcceptable,
   sanitizePlainText,
 } from '@/lib/security';
 import { readDatabase, sanitizeOrderForPublic, writeDatabase } from '@/lib/store';
@@ -39,6 +40,11 @@ function generateInvoiceCode(): string {
 }
 
 export async function POST(req: NextRequest) {
+  // Tolak request body yang terlalu besar (> 32 KB)
+  if (!isBodySizeAcceptable(req)) {
+    return NextResponse.json({ error: 'Permintaan terlalu besar.' }, { status: 413 });
+  }
+
   const rate = checkRateLimit('create-order', getClientIp(req), 25, 10 * 60 * 1000);
   if (!rate.allowed) {
     return NextResponse.json(
