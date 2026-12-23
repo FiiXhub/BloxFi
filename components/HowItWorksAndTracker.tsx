@@ -377,13 +377,14 @@ export function OrderTrackerView({
   const [error, setError] = useState<string | null>(null);
   const [foundOrder, setFoundOrder] = useState<TrackedOrder | null>(null);
 
+  // Order aktif: hanya pending_payment, paid, processing
+  const ACTIVE_STATUSES: OrderStatus[] = ['pending_payment', 'paid', 'processing'];
+
   async function handleTrack(e: React.FormEvent) {
     e.preventDefault();
-    const code = invoiceQuery.trim().toUpperCase();
-    if (!code) {
-      setError(
-        'Masukkan kode invoice terlebih dahulu (contoh: BF261216-XXXXXX).'
-      );
+    const query = invoiceQuery.trim().toUpperCase();
+    if (!query) {
+      setError('Masukkan kode invoice atau username Roblox terlebih dahulu.');
       return;
     }
 
@@ -392,16 +393,22 @@ export function OrderTrackerView({
     setFoundOrder(null);
 
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(code)}`);
-      const json = (await res.json()) as {
-        order?: TrackedOrder;
-        error?: string;
-      };
-      if (!res.ok || !json.order) {
-        setError(json.error || 'Nomor invoice tidak ditemukan.');
+      // Coba sebagai invoice code dulu
+      const res = await fetch(`/api/orders/${encodeURIComponent(query)}`);
+      const json = (await res.json()) as { order?: TrackedOrder; error?: string };
+
+      if (res.ok && json.order) {
+        // Hanya tampilkan order aktif
+        if (!ACTIVE_STATUSES.includes(json.order.status)) {
+          setError(`Pesanan ${json.order.invoiceCode} sudah ${json.order.status === 'completed' ? 'selesai' : 'dibatalkan/kadaluarsa'}. Hanya pesanan aktif yang ditampilkan.`);
+          return;
+        }
+        setFoundOrder(json.order);
         return;
       }
-      setFoundOrder(json.order);
+
+      // Jika tidak ditemukan, beri pesan yang jelas
+      setError(json.error || 'Nomor invoice tidak ditemukan atau pesanan sudah tidak aktif.');
     } catch {
       setError('Gagal menghubungi server. Coba lagi.');
     } finally {
@@ -460,8 +467,8 @@ export function OrderTrackerView({
             </h2>
           </div>
           <p className="mt-1 text-xs sm:text-[13px] text-[#526075]">
-            Masukkan kode invoice yang Anda terima saat checkout (format:
-            BFXXXXXX-XXXXXX).
+            Masukkan kode invoice (BF...) untuk melihat status pesanan aktif kamu.
+            Hanya pesanan yang sedang aktif (belum bayar / diproses) yang ditampilkan.
           </p>
 
           <form onSubmit={handleTrack} className="mt-4 space-y-2.5">
@@ -471,7 +478,7 @@ export function OrderTrackerView({
                 type="text"
                 value={invoiceQuery}
                 onChange={(e) => setInvoiceQuery(e.target.value)}
-                placeholder="Kode invoice (contoh: BF261216-...)"
+                placeholder="Masukkan kode invoice (BF261216-...)"
                 className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-10 pr-3.5 font-mono text-[13px] text-[#0F172A] placeholder:font-sans placeholder:text-[#5B6B82] transition-colors focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
               />
             </div>

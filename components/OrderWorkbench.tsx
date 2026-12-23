@@ -138,6 +138,7 @@ export default function OrderWorkbench({
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [backupCodeNote, setBackupCodeNote] = useState('');
+  const [backupCodes, setBackupCodes] = useState<string[]>(['']);
 
   // Step 2: Nominal / Package / Item selection — TIDAK ada default; buyer wajib pilih sendiri
   const [selectedUsernamePkgId, setSelectedUsernamePkgId] = useState<string>('');
@@ -483,11 +484,13 @@ export default function OrderWorkbench({
       return;
     }
 
-    if (activeService === 'robux_instan' && backupCodeNote.trim().length < 3) {
-      setStageError('Backup Code 2FA wajib diisi. Lihat tutorial di halaman Via Login jika belum punya backup code.');
-      return;
+    if (activeService === 'robux_instan') {
+      const filledCodes = backupCodes.filter(c => c.trim().length >= 3);
+      if (filledCodes.length === 0) {
+        setStageError('Minimal 1 Backup Code 2FA wajib diisi. Lihat tutorial jika belum punya.');
+        return;
+      }
     }
-
     if (activeService === 'robux_instan' && !rulesConfirmed) {
       setStageError('Wajib mengonfirmasi bahwa Passkey/Sidik Jari sudah dimatikan sebelum melanjutkan.');
       return;
@@ -539,7 +542,9 @@ export default function OrderWorkbench({
         loginPassword:
           activeService === 'robux_instan' ? loginPassword : undefined,
         backupCodeNote:
-          activeService === 'robux_instan' ? backupCodeNote.trim() : undefined,
+          activeService === 'robux_instan'
+            ? backupCodes.filter(c => c.trim()).join(' | ')
+            : undefined,
         ageConfirmation:
           activeService === 'robux_username' && ageConfirmation !== null
             ? ageConfirmation
@@ -1138,7 +1143,7 @@ export default function OrderWorkbench({
                           )}
                         </div>
 
-                        {/* Backup Code field — WAJIB */}
+                        {/* Backup Code field — multi-input */}
                         <div>
                           <div className="flex items-center justify-between mb-1.5">
                             <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155]">
@@ -1146,7 +1151,6 @@ export default function OrderWorkbench({
                               <span>Backup Code 2FA</span>
                               <span className="text-red-500 ml-0.5">*</span>
                             </label>
-                            {/* Link tutorial YouTube */}
                             <a
                               href="https://youtube.com/shorts/7O0RzV8Z8-0?si=iVwfI8f_llXqTewn"
                               target="_blank"
@@ -1157,18 +1161,62 @@ export default function OrderWorkbench({
                               Tutorial
                             </a>
                           </div>
-                          <input
-                            type="text"
-                            value={backupCodeNote}
-                            onChange={(e) => setBackupCodeNote(e.target.value)}
-                            placeholder="Contoh: a1b2c3d4 (8 karakter kode backup Roblox)"
-                            className={`h-11 w-full rounded-xl border bg-[#F8FAFD] px-3.5 font-mono text-[13px] text-[#0F172A] placeholder:text-[#5B6B82] placeholder:font-sans transition-colors focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12 ${
-                              backupCodeNote.trim().length > 0
-                                ? 'border-[#BBF7D0] focus:border-[#16A34A] bg-white'
-                                : 'border-[#CBD5E1] focus:border-[#0041E0]'
-                            }`}
-                          />
-                          <p className="mt-1 text-[11px] text-[#526075]">
+
+                          {/* Paste all 10 codes sekaligus */}
+                          <div className="mb-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2.5 text-[11px] text-[#0047FF]">
+                            <p className="font-semibold mb-1">💡 Cara cepat: Paste semua 10 backup codes sekaligus</p>
+                            <textarea
+                              rows={2}
+                              placeholder="Paste semua backup codes dari Roblox (pisahkan dengan spasi/enter/koma)"
+                              className="w-full rounded-lg border border-[#BFDBFE] bg-white px-2.5 py-1.5 font-mono text-xs text-[#0F172A] placeholder:text-[#94A3B8] placeholder:font-sans focus:border-[#0047FF] focus:outline-none resize-none"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const codes = raw.split(/[\s,;\n]+/).map(c => c.trim()).filter(c => c.length > 0);
+                                if (codes.length > 0) {
+                                  setBackupCodes(codes.length > 0 ? codes : ['']);
+                                }
+                              }}
+                            />
+                          </div>
+
+                          {/* Individual code inputs */}
+                          <div className="space-y-1.5">
+                            {backupCodes.map((code, idx) => (
+                              <div key={idx} className="flex items-center gap-2">
+                                <span className="shrink-0 w-5 text-[11px] font-bold text-[#64748B] text-right">{idx + 1}.</span>
+                                <input
+                                  type="text"
+                                  value={code}
+                                  onChange={(e) => {
+                                    const updated = [...backupCodes];
+                                    updated[idx] = e.target.value;
+                                    setBackupCodes(updated);
+                                  }}
+                                  placeholder={`Backup code ${idx + 1} (contoh: a1b2c3d4)`}
+                                  className={`h-9 flex-1 rounded-lg border bg-[#F8FAFD] px-3 font-mono text-xs text-[#0F172A] placeholder:font-sans placeholder:text-[#94A3B8] transition-colors focus:outline-none focus:ring-1 focus:ring-[#0047FF]/20 ${
+                                    code.trim().length > 0 ? 'border-[#BBF7D0] bg-white focus:border-[#16A34A]' : 'border-[#CBD5E1] focus:border-[#0047FF]'
+                                  }`}
+                                />
+                                {backupCodes.length > 1 && (
+                                  <button type="button"
+                                    onClick={() => setBackupCodes(prev => prev.filter((_, i) => i !== idx))}
+                                    className="shrink-0 h-7 w-7 flex items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2] cursor-pointer text-xs font-bold">
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          {backupCodes.length < 10 && (
+                            <button type="button"
+                              onClick={() => setBackupCodes(prev => [...prev, ''])}
+                              className="mt-2 inline-flex h-7 items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFD] px-3 text-[11px] font-semibold text-[#526075] hover:border-[#0047FF] hover:text-[#0047FF] cursor-pointer transition-colors">
+                              + Tambah Code
+                            </button>
+                          )}
+
+                          <p className="mt-1.5 text-[11px] text-[#526075]">
                             Backup code ada di Pengaturan Roblox → Keamanan → Verifikasi 2 Langkah. Lihat tutorial ↑
                           </p>
                         </div>

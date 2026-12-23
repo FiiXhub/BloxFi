@@ -643,6 +643,36 @@ export default function InvoicePage() {
                     Status Pesanan
                   </p>
                   <OrderProgressSteps status={order.status} order={order} />
+
+                  {/* Tombol Batalkan Pesanan — hanya saat pending_payment */}
+                  {order.status === 'pending_payment' && (
+                    <div className="mt-4 pt-4 border-t border-[#EEF2F7]">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm('Batalkan pesanan ini? Kamu bisa membuat pesanan baru setelah membatalkan.')) return;
+                          try {
+                            const res = await fetch(`/api/orders/${encodeURIComponent(order.invoiceCode)}/cancel`, {
+                              method: 'POST',
+                            });
+                            const json = await res.json() as { cancelled?: boolean; error?: string };
+                            if (!res.ok || !json.cancelled) {
+                              alert(json.error || 'Gagal membatalkan pesanan.');
+                              return;
+                            }
+                            void loadOrder(false);
+                          } catch {
+                            alert('Gagal membatalkan pesanan. Coba lagi.');
+                          }
+                        }}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 text-xs font-semibold text-[#DC2626] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
+                      >
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        Batalkan & Buat Pesanan Baru
+                      </button>
+                      <p className="mt-1.5 text-[11px] text-[#64748B]">Setelah dibatalkan, kamu bisa kembali ke toko dan membuat pesanan baru.</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
