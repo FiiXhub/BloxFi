@@ -154,6 +154,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Validasi invoice ganda: username + layanan yang sama masih punya
+    // invoice pending_payment yang dibuat < 1 jam yang lalu.
+    if (serviceType !== 'item_game') {
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const duplicate = db.orders.find(
+        (o) =>
+          o.robloxUsername.toLowerCase() === robloxUsername.toLowerCase() &&
+          o.serviceType === serviceType &&
+          o.status === 'pending_payment' &&
+          o.createdAt > oneHourAgo
+      );
+      if (duplicate) {
+        return NextResponse.json(
+          {
+            error: `Kamu masih memiliki invoice yang belum dibayar (${duplicate.invoiceCode}). Selesaikan pembayaran tersebut terlebih dahulu, atau tunggu hingga invoice kadaluarsa (1 jam).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Authoritative server-side price computation
     let robuxAmount = 0;
     let subtotal = 0;

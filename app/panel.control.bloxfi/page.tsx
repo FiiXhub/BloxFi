@@ -109,6 +109,9 @@ export default function HiddenAdminPage() {
   const [busyOrderCode, setBusyOrderCode] = useState<string | null>(null);
   const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
   const [serviceFilter, setServiceFilter] = useState<string>('all');
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(
+    new Set()
+  );
 
   // Editable settings buffers
   const [usernameRates, setUsernameRates] = useState<UsernameBaseRates>({
@@ -171,6 +174,7 @@ export default function HiddenAdminPage() {
 
   const [saving, setSaving] = useState(false);
   const [deletingAllOrders, setDeletingAllOrders] = useState(false);
+  const [deletingSelectedOrders, setDeletingSelectedOrders] = useState(false);
   const [deletingAllReviews, setDeletingAllReviews] = useState(false);
   const [testingGateway, setTestingGateway] = useState<
     'tripay' | null
@@ -640,6 +644,28 @@ export default function HiddenAdminPage() {
       { gameItems: nextItems },
       `Item "${created.name}" ditambahkan ke katalog.`
     );
+  }
+
+  async function handleDeleteSelectedOrders(ids: string[]) {
+    if (!token || ids.length === 0) return;
+    setDeletingSelectedOrders(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/orders', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ids }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) { setFeedback({ type: 'error', text: json.error || 'Gagal.' }); return; }
+      setSelectedOrderIds(new Set());
+      setFeedback({ type: 'success', text: json.message || 'Transaksi terpilih dihapus.' });
+      await fetchDashboard(token);
+    } catch { setFeedback({ type: 'error', text: 'Koneksi gagal.' }); }
+    finally { setDeletingSelectedOrders(false); }
   }
 
   async function handleDeleteAllOrders() {
@@ -1116,6 +1142,10 @@ export default function HiddenAdminPage() {
                       onServiceFilterChange={setServiceFilter}
                       onOrderSearchChange={setOrderSearch}
                       onOrderAction={handleOrderAction}
+                      selectedIds={selectedOrderIds}
+                      deletingSelected={deletingSelectedOrders}
+                      onSelectedIdsChange={setSelectedOrderIds}
+                      onDeleteSelected={handleDeleteSelectedOrders}
                       deletingAll={deletingAllOrders}
                       onDeleteAll={handleDeleteAllOrders}
                     />

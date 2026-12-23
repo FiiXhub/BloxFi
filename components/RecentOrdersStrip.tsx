@@ -3,11 +3,12 @@
 import Image from 'next/image';
 import { motion } from 'motion/react';
 import { ArrowRight, CheckCircle2, Clock, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { RobuxIcon } from '@/components/BrandIcons';
 import type { QuickPickTarget } from '@/components/HeroBento';
 import { RobuxCoin3D } from '@/components/RobuxPackageCard';
 import { formatIDR, formatRobux } from '@/lib/pricing';
-import type { PublicStorefrontData, ServiceType } from '@/lib/types';
+import type { PublicRecentOrder, PublicStorefrontData, ServiceType } from '@/lib/types';
 
 interface RecentOrdersStripProps {
   data: PublicStorefrontData;
@@ -23,11 +24,106 @@ const SERVICE_SHORT_LABEL: Record<ServiceType, string> = {
 
 const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
+const MAX_RECENT_ORDERS = 8;
+const AUTO_ADVANCE_MS = 3000;
+const CARD_GAP = 12; // gap-3
+const CARD_WIDTH_DESKTOP = 240;
+const CARD_WIDTH_MOBILE = 280; // kartu sedikit lebih lebar di mobile
+
+function formatOrderTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function RecentOrderCard({ order }: { order: PublicRecentOrder }) {
+  return (
+    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#DCE4F0] bg-white px-3 py-2.5 shadow-[0_1px_6px_rgba(15,23,42,0.025)]">
+      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F4F8FF]">
+        {order.avatarUrl ? (
+          <Image
+            src={order.avatarUrl}
+            alt={order.maskedUsername}
+            fill
+            sizes="36px"
+            className="object-cover"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-[#0047FF]">
+            <User className="h-4 w-4" />
+          </div>
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1 text-[13px] font-bold tabular-nums">
+          {order.itemName ? (
+            <span className="truncate text-[#0F172A]">{order.itemName}</span>
+          ) : (
+            <>
+              <RobuxIcon className="h-3 w-3 shrink-0 text-[#0047FF]" />
+              <span className="text-[#0047FF]">{formatRobux(order.robuxAmount)} R$</span>
+            </>
+          )}
+        </p>
+        <p className="text-xs text-[#475569] truncate">
+          {SERVICE_SHORT_LABEL[order.serviceType]} ·{' '}
+          <span className="font-medium text-[#0F172A]">{order.maskedUsername}</span>
+        </p>
+        <p className="text-[10px] text-[#526075]">{formatOrderTime(order.createdAt)}</p>
+      </div>
+
+      <span className="shrink-0" title={order.status}>
+        {order.status === 'completed' ? (
+          <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
+        ) : (
+          <Clock className="h-3.5 w-3.5 text-[#0047FF]" />
+        )}
+      </span>
+    </div>
+  );
+}
+
 export default function RecentOrdersStrip({
   data,
   onQuickPick,
 }: RecentOrdersStripProps) {
   const hasRealOrders = data.recentOrders.length > 0;
+  const recentOrders = data.recentOrders.slice(0, MAX_RECENT_ORDERS);
+
+  // Carousel state
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // Reset index whenever the underlying order list changes.
+  useEffect(() => {
+    setCurrentIndex(0);
+  }, [recentOrders.length]);
+
+  // Auto-advance every 3 seconds; cleanup on unmount.
+  useEffect(() => {
+    if (!hasRealOrders || recentOrders.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % recentOrders.length);
+    }, AUTO_ADVANCE_MS);
+    return () => clearInterval(interval);
+  }, [hasRealOrders, recentOrders.length]);
+
+  const cardWidth = isMobile ? CARD_WIDTH_MOBILE : CARD_WIDTH_DESKTOP;
 
   const popularShortcuts: Array<{
     id: string;
@@ -86,79 +182,58 @@ export default function RecentOrdersStrip({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.3 }}
         transition={{ duration: 0.26, ease: EASE_OUT }}
-        className="flex flex-wrap items-end justify-between gap-2 mb-3"
+        className="mb-3"
       >
-        <div>
-          <h2 className="font-display text-lg sm:text-[19px] font-bold text-[#0F172A]">
-            {hasRealOrders ? 'Pembelian Terakhir' : 'Pilihan Cepat Populer'}
-          </h2>
-          <p className="text-xs text-[#526075]">
-            {hasRealOrders
-              ? 'Aktivitas transaksi terbaru yang sudah terkonfirmasi di BloxFi.'
-              : 'Klik salah satu paket di bawah untuk langsung mengisi form order. Transaksi nyata yang lunas akan tampil otomatis di sini.'}
-          </p>
-        </div>
+        <h2 className="font-display text-lg sm:text-[19px] font-bold text-[#0F172A]">
+          {hasRealOrders ? 'Pembelian Terakhir' : 'Pilihan Cepat Populer'}
+        </h2>
+        <p className="text-xs text-[#526075]">
+          {hasRealOrders
+            ? 'Aktivitas transaksi terbaru yang sudah terkonfirmasi di BloxFi.'
+            : 'Klik salah satu paket di bawah untuk langsung mengisi form order. Transaksi nyata yang lunas akan tampil otomatis di sini.'}
+        </p>
       </motion.div>
 
       {hasRealOrders ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {data.recentOrders.slice(0, 4).map((order, idx) => (
+        <div>
+          {/* Auto-scrolling horizontal carousel */}
+          <div className="overflow-hidden">
             <motion.div
-              key={order.id}
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.25, delay: idx * 0.04, ease: EASE_OUT }}
-              whileHover={{ y: -2 }}
-              className="flex items-center gap-2.5 rounded-xl border border-[#DCE4F0] bg-white px-3 py-2.5 shadow-[0_1px_6px_rgba(15,23,42,0.025)]"
+              className="flex"
+              style={{ gap: `${CARD_GAP}px` }}
+              animate={{ x: -currentIndex * (cardWidth + CARD_GAP) }}
+              transition={{ duration: 0.55, ease: EASE_OUT }}
             >
-              <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F4F8FF]">
-                {order.avatarUrl ? (
-                  <Image
-                    src={order.avatarUrl}
-                    alt={order.maskedUsername}
-                    fill
-                    sizes="36px"
-                    className="object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-[#0047FF]">
-                    <User className="h-4 w-4" />
-                  </div>
-                )}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1 text-[13px] font-bold text-[#0047FF] truncate tabular-nums">
-                  {order.itemName ? (
-                    <span className="truncate text-[#0F172A]">
-                      {order.itemName}
-                    </span>
-                  ) : (
-                    <>
-                      <RobuxIcon className="h-3 w-3 shrink-0" />
-                      <span>{formatRobux(order.robuxAmount)} R$</span>
-                    </>
-                  )}
-                </p>
-                <p className="text-xs text-[#475569] truncate">
-                  {SERVICE_SHORT_LABEL[order.serviceType]} ·{' '}
-                  <span className="font-medium text-[#0F172A]">
-                    {order.maskedUsername}
-                  </span>
-                </p>
-              </div>
-
-              <span className="shrink-0 text-[#0047FF]" title={order.status}>
-                {order.status === 'completed' ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
-                ) : (
-                  <Clock className="h-3.5 w-3.5 text-[#0047FF]" />
-                )}
-              </span>
+              {recentOrders.map((order) => (
+                <div
+                  key={order.id}
+                  className="shrink-0"
+                  style={{ width: `${cardWidth}px` }}
+                >
+                  <RecentOrderCard order={order} />
+                </div>
+              ))}
             </motion.div>
-          ))}
+          </div>
+
+          {/* Dot indicators */}
+          {recentOrders.length > 1 && (
+            <div className="mt-3 flex items-center justify-center gap-1.5">
+              {recentOrders.map((order, idx) => (
+                <button
+                  key={`dot-${order.id}`}
+                  type="button"
+                  aria-label={`Lihat pesanan ${idx + 1}`}
+                  onClick={() => setCurrentIndex(idx)}
+                  className={`h-1.5 cursor-pointer rounded-full transition-all duration-200 ${
+                    idx === currentIndex
+                      ? 'w-5 bg-[#0047FF]'
+                      : 'w-1.5 bg-[#CBD5E1] hover:bg-[#94A3B8]'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">

@@ -36,9 +36,13 @@ interface AdminOrdersPanelProps {
   busyOrderCode: string | null;
   revealedPasswords: Record<string, string>;
   deletingAll?: boolean;
+  selectedIds?: Set<string>;
+  deletingSelected?: boolean;
   onStatusFilterChange: (next: string) => void;
   onServiceFilterChange: (next: string) => void;
   onOrderSearchChange: (next: string) => void;
+  onSelectedIdsChange?: (next: Set<string>) => void;
+  onDeleteSelected?: (ids: string[]) => void;
   onOrderAction: (
     invoiceCode: string,
     payload: Record<string, unknown>
@@ -72,14 +76,33 @@ export function AdminOrdersPanel({
   busyOrderCode,
   revealedPasswords,
   deletingAll,
+  selectedIds,
+  deletingSelected,
   onStatusFilterChange,
   onServiceFilterChange,
   onOrderSearchChange,
+  onSelectedIdsChange,
+  onDeleteSelected,
   onOrderAction,
   onDeleteAll,
 }: AdminOrdersPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
+
+  const activeSelectedIds = selectedIds ?? new Set<string>();
+  const selectedCount = activeSelectedIds.size;
+
+  function toggleOrderSelected(invoiceCode: string, checked: boolean) {
+    if (!onSelectedIdsChange) return;
+    const next = new Set(activeSelectedIds);
+    if (checked) {
+      next.add(invoiceCode);
+    } else {
+      next.delete(invoiceCode);
+    }
+    onSelectedIdsChange(next);
+  }
 
   const filteredOrders = orders.filter((order) => {
     if (statusFilter !== 'all' && order.status !== statusFilter) return false;
@@ -118,6 +141,20 @@ export function AdminOrdersPanel({
         onConfirm={() => { onDeleteAll?.(); setConfirmDeleteAll(false); }}
         onCancel={() => !deletingAll && setConfirmDeleteAll(false)}
       />
+      <ConfirmModal
+        open={confirmDeleteSelected}
+        title="Hapus Transaksi Terpilih?"
+        message={`${selectedCount} transaksi terpilih akan dihapus permanen dari database. Tindakan ini tidak dapat dibatalkan.`}
+        confirmLabel="Ya, Hapus Terpilih"
+        cancelLabel="Batal"
+        variant="danger"
+        loading={deletingSelected}
+        onConfirm={() => {
+          onDeleteSelected?.(Array.from(activeSelectedIds));
+          setConfirmDeleteSelected(false);
+        }}
+        onCancel={() => !deletingSelected && setConfirmDeleteSelected(false)}
+      />
       {/* Header + Search */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -130,7 +167,18 @@ export function AdminOrdersPanel({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedCount > 0 && onDeleteSelected && (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteSelected(true)}
+              disabled={deletingSelected}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#DC2626] px-3 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:opacity-60 cursor-pointer shrink-0"
+            >
+              {deletingSelected ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              <span>Hapus Terpilih ({selectedCount})</span>
+            </button>
+          )}
           {orders.length > 0 && onDeleteAll && (
             <button
               type="button"
@@ -239,8 +287,17 @@ export function AdminOrdersPanel({
                 className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3.5 sm:p-4 transition-colors hover:border-[#BFDBFE] hover:bg-white"
               >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                  {/* Left: Buyer Avatar + Order Info */}
+                  {/* Left: Selection Checkbox + Buyer Avatar + Order Info */}
                   <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      aria-label={`Pilih pesanan ${order.invoiceCode}`}
+                      checked={activeSelectedIds.has(order.invoiceCode)}
+                      onChange={(e) =>
+                        toggleOrderSelected(order.invoiceCode, e.target.checked)
+                      }
+                      className="mt-3.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0041E0]"
+                    />
                     <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-white">
                       {order.robloxAvatarUrl ? (
                         <Image
