@@ -1,6 +1,7 @@
 import makeWASocket, {
   DisconnectReason,
   initAuthCreds,
+  Browsers,
   type WASocket,
   type ConnectionState,
 } from '@whiskeysockets/baileys';
@@ -106,7 +107,7 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     auth: state,
     logger: silentLogger,
     printQRInTerminal: false,
-    browser: ['Ubuntu', 'Chrome', '22.04.5'],
+    browser: Browsers.ubuntu('Chrome'),
     connectTimeoutMs: 30_000,
     defaultQueryTimeoutMs: 20_000,
     keepAliveIntervalMs: 25_000,
