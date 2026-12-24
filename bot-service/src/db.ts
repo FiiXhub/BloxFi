@@ -40,6 +40,12 @@ export async function initTables(): Promise<void> {
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_order_reminders (
+      invoice_code TEXT PRIMARY KEY,
+      sent_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
   await pool.query(`INSERT INTO wa_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
 }
 
@@ -77,6 +83,31 @@ export async function saveOrderMessage(messageId: string, invoiceCode: string): 
 export async function getInvoiceByMessageId(messageId: string): Promise<string | null> {
   const r = await getPool().query('SELECT invoice_code FROM wa_order_messages WHERE message_id=$1', [messageId]);
   return r.rows[0]?.invoice_code ?? null;
+}
+
+export async function getPendingReminderOrders(): Promise<any[]> {
+  try {
+    const r = await getPool().query(`
+      SELECT o.invoice_code, o.data
+      FROM orders o
+      LEFT JOIN wa_order_reminders r ON r.invoice_code = o.invoice_code
+      WHERE o.status = 'pending_payment'
+        AND r.invoice_code IS NULL
+        AND o.created_at <= NOW() - INTERVAL '10 minutes'
+        AND o.created_at >= NOW() - INTERVAL '2 hours'
+      LIMIT 10
+    `);
+    return r.rows.map((row) => row.data).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export async function markOrderReminderSent(invoiceCode: string): Promise<void> {
+  await getPool().query(
+    `INSERT INTO wa_order_reminders(invoice_code) VALUES($1) ON CONFLICT(invoice_code) DO NOTHING`,
+    [invoiceCode]
+  );
 }
 
 export async function getConfig(): Promise<any> {

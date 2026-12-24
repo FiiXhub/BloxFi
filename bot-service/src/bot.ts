@@ -3,6 +3,7 @@ import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
   initAuthCreds,
+  proto,
   type WASocket,
   type ConnectionState,
 } from '@whiskeysockets/baileys';
@@ -14,10 +15,12 @@ import {
   clearAllSessions,
   saveOrderMessage,
   getInvoiceByMessageId,
+  getPendingReminderOrders,
+  markOrderReminderSent,
   getConfig,
   updateConfig,
 } from './db';
-import { formatNewOrder, formatOrderComplete, formatWelcome } from './format';
+import { formatNewOrder, formatOrderComplete, formatOrderReminder, formatWelcome } from './format';
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let sock: WASocket | null = null;
@@ -28,6 +31,17 @@ let lastError: string | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let connectGen = 0;
 const msgToInvoice = new Map<string, string>();
+const sentMessages = new Map<string, any>();
+
+function rememberSentMessage(sent: any): void {
+  if (sent?.key?.id && sent?.message) {
+    sentMessages.set(sent.key.id, sent.message);
+    if (sentMessages.size > 500) {
+      const firstKey = sentMessages.keys().next().value;
+      if (firstKey) sentMessages.delete(firstKey);
+    }
+  }
+}
 
 const silentLogger = {
   level: 'silent',
@@ -72,8 +86,13 @@ async function usePgAuthState() {
         const data: any = {};
         await Promise.all(
           ids.map(async (id) => {
-            const v = await getSessionKey(`key:${type}:${id}`);
-            if (v !== null) data[id] = v;
+            let v = await getSessionKey(`key:${type}:${id}`);
+            if (v !== null) {
+              if (type === 'app-state-sync-key') {
+                v = proto.Message.AppStateSyncKeyData.fromObject(v);
+              }
+              data[id] = v;
+            }
           })
         );
         return data;
@@ -145,16 +164,18 @@ async function handleDone(msg: any, groupJid: string) {
     if (r.ok && json.marked) {
       // Note: PATCH /api/admin/orders/[code] already triggers notifyOrderComplete(order)
       if (sock) {
-        await sock.sendMessage(groupJid, {
+        const sent = await sock.sendMessage(groupJid, {
           text: `✅ *Done!* Invoice *${invoiceCode}* berhasil ditandai selesai & notifikasi telah dikirim ke buyer.`,
         });
+        rememberSentMessage(sent);
       }
     } else {
       console.warn('[Bot] Gagal mark_sent:', json.error);
       if (sock) {
-        await sock.sendMessage(groupJid, {
+        const sent = await sock.sendMessage(groupJid, {
           text: `⚠️ Gagal menandai *${invoiceCode}*: ${json.error || 'Unknown error'}`,
         });
+        rememberSentMessage(sent);
       }
     }
   } catch (e) {
@@ -203,6 +224,9 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     keepAliveIntervalMs: 25_000,
     markOnlineOnConnect: false,
     syncFullHistory: false,
+    getMessage: async (key: any) => {
+      return key?.id ? sentMessages.get(key.id) : undefined;
+    },
   });
   sock = newSock;
 
@@ -343,7 +367,9 @@ export async function sendNewOrder(order: any): Promise<void> {
   const cfg = await getConfig();
   if (!cfg.notify_new_order || !cfg.group_jid) return;
   try {
+    await sock.groupMetadata(cfg.group_jid).catch(() => null);
     const sent = await sock.sendMessage(cfg.group_jid, { text: formatNewOrder(order) });
+    rememberSentMessage(sent);
     if (sent?.key?.id) {
       msgToInvoice.set(sent.key.id, order.invoiceCode);
       await saveOrderMessage(sent.key.id, order.invoiceCode).catch(() => null);
@@ -361,7 +387,8 @@ export async function sendOrderComplete(order: any): Promise<void> {
   try {
     const phone = normalizePhone(String(order.customerWhatsapp));
     const jid = `${phone}@s.whatsapp.net`;
-    await sock.sendMessage(jid, { text: formatOrderComplete(order) });
+    const sent = await sock.sendMessage(jid, { text: formatOrderComplete(order) });
+    rememberSentMessage(sent);
     console.log(`[Bot] Notif selesai → ${jid}`);
   } catch (e) {
     console.error('[Bot] Gagal kirim notif selesai:', e);
@@ -370,7 +397,27 @@ export async function sendOrderComplete(order: any): Promise<void> {
 
 export async function sendWelcome(groupJid: string, groupName: string): Promise<void> {
   if (status !== 'connected' || !sock) return;
-  await sock.sendMessage(groupJid, { text: formatWelcome(groupName) });
+  await sock.groupMetadata(groupJid).catch(() => null);
+  const sent = await sock.sendMessage(groupJid, { text: formatWelcome(groupName) });
+  rememberSentMessage(sent);
+}
+
+export async function sendPendingReminders(): Promise<void> {
+  if (status !== 'connected' || !sock) return;
+  const orders = await getPendingReminderOrders();
+  for (const order of orders) {
+    if (!order?.customerWhatsapp || !order?.invoiceCode) continue;
+    try {
+      const phone = normalizePhone(String(order.customerWhatsapp));
+      const jid = `${phone}@s.whatsapp.net`;
+      const sent = await sock.sendMessage(jid, { text: formatOrderReminder(order) });
+      rememberSentMessage(sent);
+      await markOrderReminderSent(order.invoiceCode);
+      console.log(`[Bot] ⏰ Reminder 10 menit terkirim → ${order.invoiceCode} (${jid})`);
+    } catch (e) {
+      console.error(`[Bot] Gagal kirim reminder ${order.invoiceCode}:`, e);
+    }
+  }
 }
 
 export async function getGroups(): Promise<{ jid: string; name: string }[]> {

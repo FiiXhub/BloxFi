@@ -46,6 +46,30 @@ export function formatOrderComplete(order: any): string {
   ].join('\n');
 }
 
+export function formatOrderReminder(order: any): string {
+  const idr = (n: number) =>
+    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+  const item = order.itemName
+    ? `${order.gameName}: _${order.itemName}_`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `⏰ *Pengingat Pembayaran BloxFi*`,
+    `━━━━━━━━━━━━━━━━`,
+    `Halo *${order.robloxUsername}*! 👋`,
+    ``,
+    `Pesananmu masih menunggu pembayaran nih:`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `💎 Pesanan: ${item}`,
+    `💰 Total: *${idr(order.totalAmount)}*`,
+    `💳 Metode: *${order.paymentChannelName}*`,
+    ``,
+    `Segera selesaikan pembayaran agar pesananmu langsung diproses ya!`,
+    `🔗 https://bloxfi.id/invoice/${encodeURIComponent(order.invoiceCode)}`,
+    `━━━━━━━━━━━━━━━━`,
+    `_Abaikan pesan ini jika kamu sudah membayar._`,
+  ].join('\n');
+}
+
 export function formatWelcome(groupName: string): string {
   return [
     `🤖 *BloxFi Bot Aktif!*`,

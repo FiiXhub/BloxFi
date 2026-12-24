@@ -145,6 +145,7 @@ export async function PATCH(
     // ── Update status manual (dropdown) ──────────────────────────────────────
     if (body.status && VALID_STATUSES.includes(body.status)) {
       const now = new Date().toISOString();
+      const wasPaid = order.status === 'paid';
       const wasCompleted = order.status === 'completed';
       order.status = body.status;
       if (body.status === 'paid' && !order.paidAt) {
@@ -170,6 +171,17 @@ export async function PATCH(
           `Admin memperbarui status pesanan menjadi ${body.status}.`,
       });
       await writeDatabase(db);
+
+      if (body.status === 'paid' && !wasPaid) {
+        void import('@/lib/whatsapp/proxy').then(({ notifyNewOrder }) =>
+          notifyNewOrder(order).catch(() => null)
+        );
+      } else if (body.status === 'completed' && !wasCompleted) {
+        void import('@/lib/whatsapp/proxy').then(({ notifyOrderComplete }) =>
+          notifyOrderComplete(order).catch(() => null)
+        );
+      }
+
       return NextResponse.json({ updated: true, status: order.status });
     }
 

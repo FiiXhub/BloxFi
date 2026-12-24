@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { initTables, getConfig, updateConfig } from './db';
-import { connect, disconnect, shutdown, sendNewOrder, sendOrderComplete, sendWelcome, getGroups, getStatus } from './bot';
+import { connect, disconnect, shutdown, sendNewOrder, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getStatus } from './bot';
 
 const app = express();
 app.use(express.json());
@@ -112,6 +112,11 @@ async function main() {
   app.listen(PORT, () => {
     console.log(`[Bot] Service berjalan di port ${PORT}`);
   });
+
+  // Cek order belum dibayar > 10 menit setiap 60 detik
+  setInterval(() => {
+    void sendPendingReminders().catch((e) => console.error('[Bot] Reminder loop error:', e));
+  }, 60_000);
 }
 
 main().catch(console.error);
