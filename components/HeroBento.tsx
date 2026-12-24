@@ -193,6 +193,10 @@ export default function HeroBento({
     subtitle: string;
     badge: string;
     badgeClass: string;
+    cardGradient: string;
+    cardBorder: string;
+    cardShadow: string;
+    orbColor: string;
     rateLabel: string;
     showRobuxIcon: boolean;
     eta: string;
@@ -208,12 +212,16 @@ export default function HeroBento({
       subtitle: 'Tanpa kata sandi',
       badge: 'Paling banyak dipilih',
       badgeClass: 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]',
+      cardGradient: 'from-[#EFF6FF] via-white to-[#DBEAFE]/70',
+      cardBorder: 'border-[#93C5FD] hover:border-[#0047FF]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(0,71,255,0.13)] hover:shadow-[0_16px_36px_rgba(0,71,255,0.2)]',
+      orbColor: 'bg-[#0047FF]/12',
       rateLabel: `${formatIDR(data.usernameRates.rate25)} / 25`,
       showRobuxIcon: true,
       eta: '± 1–15 Menit',
       prep: 'Username Roblox saja',
       suitableFor: 'Pemula & anti ribet',
-      characterImg: '/assets/aistudio/image_1b9263f8.png',
+      characterImg: '/assets/mascots/mascot-username.png',
       icon: UserCheck,
     },
     {
@@ -223,12 +231,16 @@ export default function HeroBento({
       subtitle: 'Via Gamepass, lebih hemat',
       badge: 'Paling hemat',
       badgeClass: 'bg-[#EDE9FE] text-[#6D28D9] border-[#DDD6FE]',
+      cardGradient: 'from-[#F5F3FF] via-white to-[#EDE9FE]/80',
+      cardBorder: 'border-[#C4B5FD] hover:border-[#7C3AED]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(109,40,217,0.12)] hover:shadow-[0_16px_36px_rgba(109,40,217,0.2)]',
+      orbColor: 'bg-[#7C3AED]/12',
       rateLabel: `${formatIDR(data.gamepassRatePer100)} / 100`,
       showRobuxIcon: true,
       eta: '5–8 Hari',
       prep: 'Link Gamepass publik',
       suitableFor: 'Borong Robux harga miring',
-      characterImg: '/assets/aistudio/image_2e567dee.png',
+      characterImg: '/assets/mascots/mascot-5hari.png',
       icon: Clock,
     },
     {
@@ -238,12 +250,16 @@ export default function HeroBento({
       subtitle: 'Langsung masuk saldo',
       badge: 'Tercepat & Instan',
       badgeClass: 'bg-[#CFFAFE] text-[#0E7490] border-[#A5F3FC]',
+      cardGradient: 'from-[#ECFEFF] via-white to-[#CFFAFE]/70',
+      cardBorder: 'border-[#67E8F9] hover:border-[#0891B2]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(8,145,178,0.12)] hover:shadow-[0_16px_36px_rgba(8,145,178,0.2)]',
+      orbColor: 'bg-[#0891B2]/12',
       rateLabel: `${formatIDR(data.instanRates.rate80)} / 80`,
       showRobuxIcon: true,
       eta: '1–10 Menit',
       prep: 'Username & Password',
       suitableFor: 'Butuh masuk super cepat',
-      characterImg: '/assets/aistudio/image_306a544e.png',
+      characterImg: '/assets/mascots/mascot-login.png',
       icon: KeyRound,
     },
     {
@@ -253,12 +269,16 @@ export default function HeroBento({
       subtitle: 'Gift Gamepass & item',
       badge: 'Populer',
       badgeClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
+      cardGradient: 'from-[#ECFDF5] via-white to-[#D1FAE5]/75',
+      cardBorder: 'border-[#6EE7B7] hover:border-[#059669]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(5,150,105,0.12)] hover:shadow-[0_16px_36px_rgba(5,150,105,0.2)]',
+      orbColor: 'bg-[#059669]/12',
       rateLabel: `${inStockItems.length} Item Ready`,
       showRobuxIcon: false,
       eta: 'Gift Langsung',
       prep: 'Username & Nama Game',
       suitableFor: 'Blox Fruits & game favorit',
-      characterImg: '/assets/aistudio/image_4b6bb4a6.png',
+      characterImg: '/assets/mascots/mascot-item.png',
       icon: Gamepad2,
     },
   ];
@@ -689,8 +709,8 @@ export default function HeroBento({
         </div>
       </motion.div>
 
-      {/* 4-Column Vibrant Character Service Cards */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 4-Column Vibrant Luxury Character Service Cards */}
+      <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {serviceCards.map((card, idx) => {
           const Icon = card.icon;
           const isActive = activeService === card.id;
@@ -716,43 +736,45 @@ export default function HeroBento({
                 delay: idx * 0.05,
                 ease: IOS_EASE,
               }}
-              whileHover={{ y: -3 }}
+              whileHover={{ y: -4 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => openServicePage(card.id)}
-              className={`blx-card-shine relative group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-[border-color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0041E0] ${
+              className={`relative group flex flex-col justify-between rounded-3xl border bg-gradient-to-br ${card.cardGradient} p-4 text-left transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0041E0] ${card.cardShadow} ${
                 isRecommended
-                  ? 'mt-2 border-2 border-[#0047FF] bg-gradient-to-br from-white via-[#F6FAFF] to-[#EAF2FF] shadow-[0_10px_28px_rgba(0,71,255,0.14)]'
+                  ? 'border-2 border-[#0047FF] ring-2 ring-[#0047FF]/15'
                   : isActive
-                    ? 'border-[#0041E0] bg-gradient-to-br from-white via-[#F6FAFF] to-[#EEF5FF] ring-1 ring-[#0041E0]/15 shadow-[0_6px_18px_rgba(0,65,224,0.1)]'
-                    : 'border-[#DCE4F0] bg-white hover:border-[#93C5FD] shadow-[0_2px_10px_rgba(15,23,42,0.04)]'
+                    ? 'border-2 border-[#0041E0] ring-1 ring-[#0041E0]/15'
+                    : card.cardBorder
               }`}
             >
               {isRecommended && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1 rounded-full bg-[#0047FF] px-3 py-0.5 text-[11px] font-bold text-white shadow-md whitespace-nowrap">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#002EB8] to-[#0047FF] px-3 py-0.5 text-[11px] font-bold text-white shadow-[0_6px_16px_rgba(0,71,255,0.35)] whitespace-nowrap">
                   <Check className="h-3 w-3" />
                   <span>Cocok untukmu</span>
                 </span>
               )}
 
-              {/* Character Illustration */}
-              <div className="pointer-events-none absolute -right-2 bottom-9 h-28 w-28 opacity-90 transition-transform duration-300 group-hover:scale-105">
+              {/* Clipped Decorative Glow Layer */}
+              <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+                <div className={`absolute -right-8 -top-8 h-36 w-36 rounded-full blur-2xl ${card.orbColor}`} />
+                <div className={`absolute -bottom-8 -left-8 h-28 w-28 rounded-full blur-2xl ${card.orbColor}`} />
+              </div>
+
+              {/* Transparent Mascot Illustration */}
+              <div className="pointer-events-none absolute right-0.5 bottom-11 z-10 h-32 w-24 sm:h-36 sm:w-28 transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5">
                 <Image
                   src={card.characterImg}
                   alt={card.title}
                   fill
                   sizes="112px"
-                  className="object-contain object-bottom drop-shadow-md"
+                  className="object-contain object-bottom drop-shadow-[0_8px_14px_rgba(15,23,42,0.18)]"
                 />
               </div>
 
-              <div className="relative z-10 pr-16">
+              <div className="relative z-10 pr-20 sm:pr-24">
                 <div className="flex items-center gap-2">
                   <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                      isActive || isRecommended
-                        ? `bg-gradient-to-br ${accentColors[card.id]} text-white shadow-xs`
-                        : 'border border-[#E2EAF6] bg-[#F4F8FF] text-[#003EE0]'
-                    }`}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${accentColors[card.id]} text-white shadow-sm`}
                   >
                     <Icon className="h-4 w-4" />
                   </div>
@@ -770,26 +792,26 @@ export default function HeroBento({
                   </p>
                 </div>
 
-                <div className="mt-2.5 space-y-1.5">
-                  <div className="rounded-xl border border-[#EEF2F7] bg-[#F8FAFD]/95 px-2.5 py-1.5">
+                <div className="mt-3 space-y-1.5">
+                  <div className="rounded-xl border border-white/80 bg-white/85 px-2.5 py-1.5 shadow-2xs backdrop-blur-xs">
                     <p className="text-[10px] text-[#64748B]">Waktu masuk</p>
                     <p className="text-xs font-bold text-[#0F172A]">{card.eta}</p>
                   </div>
-                  <div className="rounded-xl border border-[#EEF2F7] bg-[#F8FAFD]/95 px-2.5 py-1.5">
+                  <div className="rounded-xl border border-white/80 bg-white/85 px-2.5 py-1.5 shadow-2xs backdrop-blur-xs">
                     <p className="text-[10px] text-[#64748B]">Yang perlu disiapkan</p>
                     <p className="text-xs font-bold text-[#0F172A] truncate">{card.prep}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="relative z-10 mt-3 flex items-center justify-between border-t border-[#EEF2F7] pt-2.5">
+              <div className="relative z-10 mt-3.5 flex items-center justify-between border-t border-[#DCE4F0]/80 pt-2.5">
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-[#003EE0] tabular-nums">
                   {card.showRobuxIcon && (
                     <RobuxCoin3D className="h-3.5 w-3.5 shrink-0" sizes="14px" />
                   )}
                   <span>{card.rateLabel}</span>
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] px-2 py-1 text-[11px] font-bold text-[#0047FF] group-hover:bg-[#0047FF] group-hover:text-white transition-colors">
+                <span className="inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-1 text-[11px] font-bold text-[#0047FF] shadow-2xs border border-[#DBEAFE] group-hover:bg-[#0047FF] group-hover:text-white transition-colors">
                   <span>Pilih</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </span>
