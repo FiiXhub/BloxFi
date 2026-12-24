@@ -106,7 +106,7 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     auth: state,
     logger: silentLogger,
     printQRInTerminal: false,
-    browser: ['BloxFi Bot', 'Chrome', '120.0.0'],
+    browser: ['Ubuntu', 'Chrome', '22.04.5'],
     connectTimeoutMs: 30_000,
     defaultQueryTimeoutMs: 20_000,
     keepAliveIntervalMs: 25_000,
@@ -141,6 +141,10 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
       if (code === DisconnectReason.loggedOut) {
         console.log('[Bot] Logged out — hapus session');
         await clearAllSessions();
+      } else if (opts?.usePairingCode) {
+        // Jangan auto-reconnect saat pairing — tunggu user coba lagi
+        console.log(`[Bot] Disconnect (${code}) saat pairing — tidak reconnect`);
+        sock = null;
       } else {
         console.log(`[Bot] Disconnect (${code}) — reconnect 5s...`);
         if (reconnectTimer) clearTimeout(reconnectTimer);
