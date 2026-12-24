@@ -13,13 +13,19 @@ const headers = {
   'X-Bot-Secret': SECRET,
 };
 
-async function botFetch(path: string, init?: RequestInit & { signal?: AbortSignal }): Promise<any> {
-  const res = await fetch(`${BOT_URL}${path}`, {
-    ...init,
-    headers: { ...headers, ...(init?.headers ?? {}) },
-    signal: init?.signal ?? AbortSignal.timeout(15_000),
-  });
-  return res.json();
+async function botFetch(path: string, init?: RequestInit, timeoutMs = 15_000): Promise<any> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${BOT_URL}${path}`, {
+      ...init,
+      headers: { ...headers, ...(init?.headers ?? {}) },
+      signal: controller.signal,
+    });
+    return res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function getWaBotStatus() {
@@ -31,8 +37,7 @@ export async function connectWaBot(method: 'qr'|'pairing', phone?: string) {
   return botFetch('/connect', {
     method: 'POST',
     body: JSON.stringify({ method, phone }),
-    signal: AbortSignal.timeout(25_000),
-  } as RequestInit);
+  }, 25_000);
 }
 
 export async function disconnectWaBot() {
