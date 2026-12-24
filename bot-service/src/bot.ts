@@ -183,17 +183,22 @@ async function extractInvoiceFromQuoted(msg: any): Promise<string | null> {
 }
 
 async function handleDone(msg: any, groupJid: string) {
-  const text = (
+  const rawText = (
     msg.message?.conversation ||
     msg.message?.extendedTextMessage?.text ||
     ''
-  )
-    .trim()
-    .toLowerCase();
-  if (text !== 'done') return;
+  ).trim();
+  const lower = rawText.toLowerCase();
+  const directMatch = lower.match(/^done\s+(bf\d{6}-[a-z0-9]+)$/i);
+  if (lower !== 'done' && !directMatch) return;
 
-  const invoiceCode = await extractInvoiceFromQuoted(msg);
-  if (!invoiceCode) return;
+  const invoiceCode = directMatch
+    ? directMatch[1].toUpperCase()
+    : await extractInvoiceFromQuoted(msg);
+  if (!invoiceCode) {
+    console.warn('[Bot] Reply "done" terdeteksi tapi invoice code tidak ditemukan');
+    return;
+  }
 
   console.log(`[Bot] Admin reply "done" → invoice ${invoiceCode}`);
 
@@ -386,7 +391,8 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     const cfg = await getConfig();
     if (!cfg.group_jid) return;
     for (const msg of messages) {
-      if (!msg.message || msg.key.fromMe) continue;
+      if (!msg.message) continue;
+      if (msg.key.fromMe && sentMessages.has(msg.key.id)) continue;
       if (msg.key.remoteJid !== cfg.group_jid) continue;
       await handleDone(msg, cfg.group_jid);
     }

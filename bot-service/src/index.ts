@@ -3,6 +3,13 @@ import express from 'express';
 import { initTables, getConfig, updateConfig } from './db';
 import { connect, disconnect, shutdown, sendNewOrder, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getStatus } from './bot';
 
+process.on('uncaughtException', (err) => {
+  console.error('[Bot] uncaughtException:', err?.message || err);
+});
+process.on('unhandledRejection', (err: any) => {
+  console.error('[Bot] unhandledRejection:', err?.message || err);
+});
+
 const app = express();
 app.use(express.json());
 
@@ -113,10 +120,13 @@ async function main() {
     console.log(`[Bot] Service berjalan di port ${PORT}`);
   });
 
-  // Cek order belum dibayar > 10 menit setiap 60 detik
+  // Cek order belum dibayar / belum selesai > 10 menit setiap 30 detik
+  setTimeout(() => {
+    void sendPendingReminders().catch((e) => console.error('[Bot] Reminder init error:', e));
+  }, 10_000);
   setInterval(() => {
     void sendPendingReminders().catch((e) => console.error('[Bot] Reminder loop error:', e));
-  }, 60_000);
+  }, 30_000);
 }
 
 main().catch(console.error);
