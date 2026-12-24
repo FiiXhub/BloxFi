@@ -1,7 +1,7 @@
 import makeWASocket, {
   DisconnectReason,
+  fetchLatestBaileysVersion,
   initAuthCreds,
-  Browsers,
   type WASocket,
   type ConnectionState,
 } from '@whiskeysockets/baileys';
@@ -18,13 +18,14 @@ let status: 'disconnected'|'connecting'|'connected'|'pairing_qr'|'pairing_code' 
 let currentQr: string | null = null;
 let currentPairingCode: string | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let pairingCodePrinted = false;
 const msgToInvoice = new Map<string, string>();
 
 // ─── PostgreSQL auth state ─────────────────────────────────────────────────────
 async function usePgAuthState() {
-  const creds = await getSessionKey('creds');
+  const savedCreds = await getSessionKey('creds');
   const state: any = {
-    creds: creds ?? initAuthCreds(),
+    creds: savedCreds ?? initAuthCreds(),
     keys: {
       get: async (type: string, ids: string[]) => {
         const data: any = {};
@@ -82,7 +83,9 @@ async function handleDone(msg: any, groupJid: string) {
       const orRes = await fetch(`${appUrl}/api/orders/${encodeURIComponent(invoiceCode)}`);
       const orJson: any = await orRes.json();
       if (orJson.order && sock) {
-        await sock.sendMessage(groupJid, { text: `✅ *Done!* Invoice *${invoiceCode}* (@${orJson.order.robloxUsername}) selesai diproses.` });
+        await sock.sendMessage(groupJid, {
+          text: `✅ *Done!* Invoice *${invoiceCode}* (@${orJson.order.robloxUsername}) selesai diproses.`,
+        });
         const cfg = await getConfig();
         if (cfg.notify_complete && orJson.order.customerWhatsapp) {
           const jid = `${orJson.order.customerWhatsapp.replace(/\D/g, '')}@s.whatsapp.net`;
@@ -100,14 +103,29 @@ async function handleDone(msg: any, groupJid: string) {
 
 // ─── Connect ──────────────────────────────────────────────────────────────────
 export async function connect(opts?: { usePairingCode?: boolean; phone?: string }): Promise<void> {
+  // Reset pairing flag setiap kali connect baru
+  pairingCodePrinted = false;
+  currentQr = null;
+  currentPairingCode = null;
+
   const { state, saveCreds } = await usePgAuthState();
-  const silentLogger = { level: 'silent', trace:()=>{}, debug:()=>{}, info:()=>{}, warn:()=>{}, error:()=>{}, fatal:()=>{}, child:()=>silentLogger } as any;
+
+  // Fetch versi Baileys terbaru — seperti di LoyalPeace index.js
+  const { version } = await fetchLatestBaileysVersion();
+
+  const silentLogger = {
+    level: 'silent',
+    trace: () => {}, debug: () => {}, info: () => {},
+    warn: () => {}, error: () => {}, fatal: () => {},
+    child: () => silentLogger,
+  } as any;
 
   sock = makeWASocket({
+    version,
     auth: state,
     logger: silentLogger,
     printQRInTerminal: false,
-    browser: Browsers.ubuntu('Chrome'),
+    // Tidak set browser custom — biarkan Baileys pakai default
     connectTimeoutMs: 30_000,
     defaultQueryTimeoutMs: 20_000,
     keepAliveIntervalMs: 25_000,
@@ -120,16 +138,49 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
   sock.ev.on('connection.update', async (update: Partial<ConnectionState>) => {
     const { connection, lastDisconnect, qr } = update;
 
-    if (qr && !opts?.usePairingCode) {
-      currentQr = qr;
-      status = 'pairing_qr';
-      console.log('[Bot] QR tersedia');
+    // ── QR muncul: tampilkan QR ATAU request pairing code
+    // Pola ini persis sama dengan LoyalPeace index.js:
+    // "if (qr && !sock.authState.creds.registered && !pairingCodePrinted)"
+    if (qr && !(state.creds as any).registered && !pairingCodePrinted) {
+      pairingCodePrinted = true;
+
+      if (opts?.usePairingCode && opts.phone) {
+        // Mode pairing code: request kode 3 detik setelah QR event
+        status = 'connecting';
+        console.log('[Bot] QR event diterima, menyiapkan pairing code...');
+        setTimeout(async () => {
+          try {
+            const phone = opts.phone!.replace(/\D/g, '');
+            const code = await (sock as any).requestPairingCode(phone);
+            currentPairingCode = code;
+            status = 'pairing_code';
+            console.log(`[Bot] Pairing code: ${code}`);
+            // Auto-retry setelah 60 detik jika belum connected
+            setTimeout(() => {
+              if (status !== 'connected') {
+                pairingCodePrinted = false;
+                console.log('[Bot] Pairing belum berhasil, siap untuk kode baru...');
+              }
+            }, 60_000);
+          } catch (e: any) {
+            console.error('[Bot] Gagal request pairing code:', e.message);
+            pairingCodePrinted = false;
+            status = 'disconnected';
+          }
+        }, 3000);
+      } else {
+        // Mode QR code
+        currentQr = qr;
+        status = 'pairing_qr';
+        console.log('[Bot] QR tersedia');
+      }
     }
 
     if (connection === 'open') {
       status = 'connected';
       currentQr = null;
       currentPairingCode = null;
+      pairingCodePrinted = false;
       const phone = (sock!.user?.id || '').split(':')[0];
       await updateConfig({ is_connected: true, bot_phone: phone, connected_at: new Date().toISOString() });
       console.log(`[Bot] ✅ Terhubung sebagai +${phone}`);
@@ -138,16 +189,22 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     if (connection === 'close') {
       const code = (lastDisconnect?.error as Boom)?.output?.statusCode;
       status = 'disconnected';
+      currentQr = null;
       await updateConfig({ is_connected: false });
+
       if (code === DisconnectReason.loggedOut) {
         console.log('[Bot] Logged out — hapus session');
         await clearAllSessions();
+        pairingCodePrinted = false;
       } else if (opts?.usePairingCode) {
-        // Jangan auto-reconnect saat pairing — tunggu user coba lagi
-        console.log(`[Bot] Disconnect (${code}) saat pairing — tidak reconnect`);
+        // Saat pairing, jangan auto-reconnect — biarkan user coba lagi manual
+        console.log(`[Bot] Disconnect (${code}) saat pairing — tunggu user coba lagi`);
         sock = null;
+        pairingCodePrinted = false;
       } else {
+        // Reconnect normal (setelah sudah pernah connected)
         console.log(`[Bot] Disconnect (${code}) — reconnect 5s...`);
+        pairingCodePrinted = false;
         if (reconnectTimer) clearTimeout(reconnectTimer);
         reconnectTimer = setTimeout(() => connect(opts), 5_000);
       }
@@ -166,21 +223,6 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
       await handleDone(msg, cfg.group_jid);
     }
   });
-
-  if (opts?.usePairingCode && opts.phone) {
-    // Tunggu sebentar agar WebSocket establish dulu ke server WhatsApp
-    // initAuthCreds() sudah generate noiseKey & signedPreKey sehingga pairing bisa langsung diminta
-    await new Promise(r => setTimeout(r, 3000));
-    try {
-      const phone = opts.phone.replace(/\D/g, '');
-      const code = await (sock as any).requestPairingCode(phone);
-      currentPairingCode = code;
-      status = 'pairing_code';
-      console.log(`[Bot] Pairing code: ${code}`);
-    } catch (e) {
-      console.error('[Bot] Gagal request pairing code:', e);
-    }
-  }
 }
 
 // ─── Disconnect ───────────────────────────────────────────────────────────────
@@ -196,6 +238,7 @@ export async function disconnect(): Promise<void> {
   status = 'disconnected';
   currentQr = null;
   currentPairingCode = null;
+  pairingCodePrinted = false;
   msgToInvoice.clear();
   console.log('[Bot] Disconnected + session dihapus');
 }
