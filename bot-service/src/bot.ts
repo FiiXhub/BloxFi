@@ -162,29 +162,27 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
   });
 
   if (opts?.usePairingCode && opts.phone) {
-    // Tunggu sampai socket siap (creds ter-generate) sebelum request pairing code
-    // Baileys perlu melakukan handshake noise protocol dulu sebelum creds.noiseKey.public tersedia
+    // Tunggu sampai Baileys siap dengan mendengarkan connection.update
+    // 'creds' ter-generate saat koneksi noise protocol selesai (sebelum 'open')
     await new Promise<void>((resolve) => {
       let resolved = false;
-      // Polling creds setiap 500ms, max 15 detik
-      const interval = setInterval(() => {
-        if (resolved) return;
-        const creds = (sock as any)?.authState?.creds;
-        if (creds?.noiseKey?.public && creds?.signedPreKey?.public) {
-          resolved = true;
-          clearInterval(interval);
-          clearTimeout(timeout);
-          resolve();
-        }
-      }, 500);
-      // Fallback timeout 15 detik
-      const timeout = setTimeout(() => {
+
+      const done = () => {
         if (!resolved) {
           resolved = true;
-          clearInterval(interval);
           resolve();
         }
-      }, 15_000);
+      };
+
+      // Baileys emit 'creds.update' setelah noise handshake selesai
+      // yang berarti creds.noiseKey dan creds.signedPreKey sudah ter-generate
+      sock!.ev.once('creds.update', () => {
+        // Tunggu sedikit agar semua keys ter-generate sempurna
+        setTimeout(done, 1000);
+      });
+
+      // Fallback: timeout 20 detik
+      setTimeout(done, 20_000);
     });
 
     try {
