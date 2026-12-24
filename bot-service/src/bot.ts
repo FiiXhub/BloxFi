@@ -30,6 +30,10 @@ import {
   formatOrderReminder,
   formatOrderProcessingDelay,
   formatGroupOrderReminder,
+  formatPriceList,
+  formatStockList,
+  formatItemList,
+  formatBotMenu,
   formatWelcome,
 } from './format.js';
 
@@ -44,6 +48,10 @@ let connectGen = 0;
 const msgToInvoice = new Map<string, string>();
 const sentMessages = new Map<string, any>();
 const groupMetaCache = new Map<string, { meta: any; exp: number }>();
+const pendingStockConfirm = new Map<
+  string,
+  { username: string; displayName: string; userId: number | null; avatarUrl: string | null; balance: number; expiresAt: number }
+>();
 
 const retryStore = new Map<string, { val: number; exp: number }>();
 const msgRetryCounterCache = {
@@ -184,6 +192,208 @@ async function extractInvoiceFromQuoted(msg: any): Promise<string | null> {
     '';
   const match = quotedText.match(/\b(BF\d{6}-[A-Z0-9]+)\b/i);
   return match ? match[1].toUpperCase() : null;
+}
+
+async function callInternalBotApi(path: string, method: 'GET' | 'POST', body?: Record<string, unknown>) {
+  const appUrl = process.env.APP_URL || 'https://bloxfi.id';
+  const secret = process.env.INTERNAL_BOT_SECRET || 'bloxfi-bot-internal';
+  const res = await fetch(`${appUrl}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Internal-Secret': secret },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const json: any = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, json };
+}
+
+async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean> {
+  const rawText = (
+    msg.message?.conversation ||
+    msg.message?.extendedTextMessage?.text ||
+    ''
+  ).trim();
+  if (!rawText || !sock) return false;
+  const lower = rawText.toLowerCase();
+
+  // 1. Konfirmasi "ya" untuk pending stok Robux
+  if (lower === 'ya' || lower === 'yes') {
+    const pending = pendingStockConfirm.get(groupJid);
+    if (!pending) return false;
+    if (Date.now() > pending.expiresAt) {
+      pendingStockConfirm.delete(groupJid);
+      await sendWithOptionalAvatar(groupJid, '⏰ Konfirmasi stok sudah kedaluwarsa. Ulangi perintah `stok <username> <jumlah>`.');
+      return true;
+    }
+    pendingStockConfirm.delete(groupJid);
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'upsert_stock',
+      username: pending.username,
+      balance: pending.balance,
+      userId: pending.userId,
+      avatarUrl: pending.avatarUrl,
+    });
+    if (ok && json.saved) {
+      await sendWithOptionalAvatar(
+        groupJid,
+        [
+          `✅ *Stok Robux Tersimpan!*`,
+          `• Akun: *${pending.displayName}* (@${pending.username})`,
+          `• Saldo Akun: *${new Intl.NumberFormat('id-ID').format(pending.balance)} R$*`,
+          `• Total Stok Live Website: *${new Intl.NumberFormat('id-ID').format(json.totalStock)} R$*`,
+        ].join('\n'),
+        pending.avatarUrl
+      );
+    } else {
+      await sendWithOptionalAvatar(groupJid, `❌ Gagal menyimpan stok: ${json.error || 'Unknown error'}`);
+    }
+    return true;
+  }
+
+  // 2. Menu / Help
+  if (lower === 'menu' || lower === 'help' || lower === '!menu') {
+    await sendWithOptionalAvatar(groupJid, formatBotMenu());
+    return true;
+  }
+
+  // 3. Cek harga website
+  if (lower === 'harga' || lower === 'cekharga') {
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
+    await sendWithOptionalAvatar(groupJid, ok ? formatPriceList(json) : `❌ Gagal mengambil harga: ${json.error || 'Error'}`);
+    return true;
+  }
+
+  // 4. Ubah harga: setharga <username|login|5hari> ...
+  const setHargaMatch = rawText.match(/^setharga\s+(username|login|5hari)\s+(.+)$/i);
+  if (setHargaMatch) {
+    const svc = setHargaMatch[1].toLowerCase();
+    const args = setHargaMatch[2].trim().split(/\s+/);
+    let tier: number | undefined;
+    let price = 0;
+    if (svc === '5hari') {
+      price = Number(args[0]?.replace(/\D/g, ''));
+    } else {
+      tier = Number(args[0]?.replace(/\D/g, ''));
+      price = Number(args[1]?.replace(/\D/g, ''));
+    }
+    if (!price || price < 100) {
+      await sendWithOptionalAvatar(
+        groupJid,
+        '⚠️ Format salah. Contoh:\n• `setharga username 100 15500`\n• `setharga login 80 15500`\n• `setharga 5hari 14000`'
+      );
+      return true;
+    }
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'set_price',
+      service: svc,
+      tier,
+      price,
+    });
+    if (ok && json.saved) {
+      const infoRes = await callInternalBotApi('/api/internal/bot', 'GET');
+      await sendWithOptionalAvatar(
+        groupJid,
+        `✅ *Harga ${svc.toUpperCase()} diperbarui & tersinkron ke website!*\n\n${infoRes.ok ? formatPriceList(infoRes.json) : ''}`
+      );
+    } else {
+      await sendWithOptionalAvatar(groupJid, `❌ Gagal ubah harga: ${json.error || 'Unknown error'}`);
+    }
+    return true;
+  }
+
+  // 5. Cek stok
+  if (lower === 'stok' || lower === 'stock' || lower === 'cekstok') {
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
+    await sendWithOptionalAvatar(groupJid, ok ? formatStockList(json) : `❌ Gagal mengambil stok: ${json.error || 'Error'}`);
+    return true;
+  }
+
+  // 6. Tambah/update stok: stok <username> <jumlah>
+  const stokMatch = rawText.match(/^(?:stok|stock)\s+@?([a-zA-Z0-9_]{3,20})\s+(\d+)$/i);
+  if (stokMatch) {
+    const username = stokMatch[1];
+    const balance = parseInt(stokMatch[2], 10);
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'validate_stock',
+      username,
+      balance,
+    });
+    if (!ok || !json.profile) {
+      await sendWithOptionalAvatar(groupJid, `❌ ${json.error || 'Akun Roblox tidak ditemukan.'}`);
+      return true;
+    }
+    const p = json.profile;
+    pendingStockConfirm.set(groupJid, {
+      username: p.username,
+      displayName: p.displayName || p.username,
+      userId: p.userId ?? null,
+      avatarUrl: p.avatarUrl ?? null,
+      balance,
+      expiresAt: Date.now() + 3 * 60 * 1000,
+    });
+    await sendWithOptionalAvatar(
+      groupJid,
+      [
+        `🔍 *VALIDASI AKUN ROBLOX*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `👤 Display Name: *${p.displayName}*`,
+        `🆔 Username: *@${p.username}*`,
+        `💎 Saldo Baru: *${new Intl.NumberFormat('id-ID').format(balance)} R$*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `Jika akun sudah benar, ketik *ya* untuk menyimpan ke stok live website.`,
+      ].join('\n'),
+      p.avatarUrl
+    );
+    return true;
+  }
+
+  // 7. Katalog Item Game
+  if (lower === 'item' || lower === 'items' || lower === 'cekitem') {
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
+    await sendWithOptionalAvatar(groupJid, ok ? formatItemList(json) : `❌ Gagal mengambil item: ${json.error || 'Error'}`);
+    return true;
+  }
+
+  const setItemMatch = rawText.match(/^setitem\s+(.+)\s+(\d+)$/i);
+  if (setItemMatch) {
+    const query = setItemMatch[1].trim();
+    const price = parseInt(setItemMatch[2], 10);
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'update_item',
+      query,
+      price,
+    });
+    if (ok && json.saved) {
+      await sendWithOptionalAvatar(
+        groupJid,
+        `✅ Harga *${json.item.name}* diubah menjadi *${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(json.item.price)}* (tersinkron ke website).`
+      );
+    } else {
+      await sendWithOptionalAvatar(groupJid, `❌ ${json.error || 'Gagal ubah harga item.'}`);
+    }
+    return true;
+  }
+
+  const stokItemMatch = rawText.match(/^stokitem\s+(.+)\s+(ada|habis)$/i);
+  if (stokItemMatch) {
+    const query = stokItemMatch[1].trim();
+    const inStock = stokItemMatch[2].toLowerCase() === 'ada';
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'update_item',
+      query,
+      inStock,
+    });
+    if (ok && json.saved) {
+      await sendWithOptionalAvatar(
+        groupJid,
+        `✅ Status stok *${json.item.name}* diubah menjadi *${inStock ? 'Stok Ada' : 'Habis'}* (tersinkron ke website).`
+      );
+    } else {
+      await sendWithOptionalAvatar(groupJid, `❌ ${json.error || 'Gagal ubah stok item.'}`);
+    }
+    return true;
+  }
+
+  return false;
 }
 
 async function handleDone(msg: any, groupJid: string) {
@@ -398,7 +608,10 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
       if (!msg.message) continue;
       if (msg.key.fromMe && sentMessages.has(msg.key.id)) continue;
       if (msg.key.remoteJid !== cfg.group_jid) continue;
-      await handleDone(msg, cfg.group_jid);
+      const handled = await handleGroupCommands(msg, cfg.group_jid);
+      if (!handled) {
+        await handleDone(msg, cfg.group_jid);
+      }
     }
   });
 }

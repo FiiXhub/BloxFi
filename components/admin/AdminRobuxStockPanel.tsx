@@ -256,19 +256,19 @@ export default function AdminRobuxStockPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {accounts.map((acc, idx) => (
             <motion.div
               key={acc.id}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, delay: idx * 0.04, ease: ADMIN_EASE }}
-              className={`rounded-2xl blx-luxury-card p-4 sm:p-5 ${!acc.enabled ? 'opacity-60' : ''}`}
+              className={`rounded-2xl blx-luxury-card p-3.5 sm:p-4 flex flex-col justify-between gap-3 ${!acc.enabled ? 'opacity-60' : ''}`}
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start justify-between gap-3">
                 {/* Kiri: avatar + info */}
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-white">
+                  <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-white">
                     {acc.avatarUrl ? (
                       <Image
                         src={acc.avatarUrl}

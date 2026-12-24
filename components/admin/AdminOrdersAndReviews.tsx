@@ -421,8 +421,8 @@ export function AdminOrdersPanel({
         </div>
       </div>
 
-      {/* Status Filter Bar (wraps cleanly, zero ugly scrollbar) */}
-      <div className="mt-3.5 flex flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-3.5">
+      {/* Status Filter Bar (horizontal scroll on mobile, wrap on desktop) */}
+      <div className="mt-3 flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-2.5 no-scrollbar">
         {STATUS_FILTERS.map((item) => {
           const active = statusFilter === item.id;
           return (
@@ -430,9 +430,9 @@ export function AdminOrdersPanel({
               key={item.id}
               type="button"
               onClick={() => onStatusFilterChange(item.id)}
-              className={`h-9 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`h-8 shrink-0 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#0F172A] text-white'
+                  ? 'bg-[#0F172A] text-white shadow-xs'
                   : 'border border-[#DCE4F0] bg-[#FAFBFD] text-[#475569] hover:border-[#0041E0]/40 hover:text-[#0F172A]'
               }`}
             >
@@ -443,7 +443,7 @@ export function AdminOrdersPanel({
       </div>
 
       {/* Service Filter Bar */}
-      <div className="mt-2 flex flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-3.5">
+      <div className="mt-2 flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-2.5 no-scrollbar">
         {SERVICE_FILTERS.map((item) => {
           const active = serviceFilter === item.id;
           return (
@@ -451,9 +451,9 @@ export function AdminOrdersPanel({
               key={item.id}
               type="button"
               onClick={() => onServiceFilterChange(item.id)}
-              className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`h-7 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#0047FF] text-white'
+                  ? 'bg-[#0047FF] text-white shadow-xs'
                   : 'border border-[#DCE4F0] bg-[#FAFBFD] text-[#526075] hover:text-[#0F172A]'
               }`}
             >
@@ -492,11 +492,19 @@ export function AdminOrdersPanel({
                   delay: Math.min(idx * 0.03, 0.18),
                   ease: ADMIN_EASE,
                 }}
-                className="rounded-2xl border border-[#DCE4F0] bg-white p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD]"
+                className={`rounded-2xl border border-[#DCE4F0] border-l-4 ${
+                  order.status === 'completed'
+                    ? 'border-l-[#16A34A]'
+                    : order.status === 'paid' || order.status === 'processing'
+                      ? 'border-l-[#0047FF]'
+                      : order.status === 'pending_payment'
+                        ? 'border-l-[#F59E0B]'
+                        : 'border-l-[#94A3B8]'
+                } bg-white p-3 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD]`}
               >
-                <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
                   {/* Left: Selection Checkbox + Buyer Avatar + Order Info */}
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     <input
                       type="checkbox"
                       aria-label={`Pilih pesanan ${order.invoiceCode}`}
@@ -504,34 +512,34 @@ export function AdminOrdersPanel({
                       onChange={(e) =>
                         toggleOrderSelected(order.invoiceCode, e.target.checked)
                       }
-                      className="mt-3.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0041E0]"
+                      className="mt-2.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0041E0]"
                     />
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-[#F8FAFD] shadow-xs">
+                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-[#F8FAFD]">
                       {order.robloxAvatarUrl ? (
                         <Image
                           src={order.robloxAvatarUrl}
                           alt={order.robloxUsername}
                           fill
-                          sizes="48px"
+                          sizes="40px"
                           className="object-cover"
                           referrerPolicy="no-referrer"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-[#0041E0]">
-                          <User className="h-5 w-5" />
+                          <User className="h-4 w-4" />
                         </div>
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-2">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       {/* Header: Invoice + Status + Service */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() =>
                             handleCopy(`inv-${order.id}`, order.invoiceCode)
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 py-1 font-mono font-bold text-[#0F172A] hover:border-[#0041E0]/40 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#DCE4F0] bg-[#F8FAFD] px-2 py-0.5 font-mono font-bold text-[#0F172A] hover:border-[#0041E0]/40 cursor-pointer"
                           title="Salin kode invoice"
                         >
                           <span>{order.invoiceCode}</span>
@@ -543,30 +551,28 @@ export function AdminOrdersPanel({
                         </button>
 
                         <span
-                          className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 font-semibold ${statusMeta.badgeClass}`}
                         >
                           {statusMeta.label}
                         </span>
 
-                        <span className="inline-flex items-center rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#003EE0]">
+                        <span className="inline-flex items-center rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 font-semibold text-[#003EE0]">
                           {SERVICE_NAMES[order.serviceType]}
                         </span>
                       </div>
 
                       {/* Identity + Copy Username + Item/Robux */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="min-w-0">
-                          <p className="font-display text-sm sm:text-base font-bold text-[#0F172A] truncate">
-                            {order.robloxDisplayName && order.robloxDisplayName.toLowerCase() !== order.robloxUsername.toLowerCase()
-                              ? `${order.robloxDisplayName} (@${order.robloxUsername})`
-                              : `@${order.robloxUsername}`}
-                          </p>
-                        </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-display text-sm font-bold text-[#0F172A] truncate">
+                          {order.robloxDisplayName && order.robloxDisplayName.toLowerCase() !== order.robloxUsername.toLowerCase()
+                            ? `${order.robloxDisplayName} (@${order.robloxUsername})`
+                            : `@${order.robloxUsername}`}
+                        </p>
 
                         <button
                           type="button"
                           onClick={() => handleCopy(`user-${order.id}`, order.robloxUsername)}
-                          className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 text-[11px] font-bold text-[#0047FF] hover:bg-[#DBEAFE] cursor-pointer transition-colors"
+                          className="inline-flex h-6 items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 text-[11px] font-bold text-[#0047FF] hover:bg-[#DBEAFE] cursor-pointer transition-colors"
                           title="Salin username Roblox"
                         >
                           {copiedId === `user-${order.id}` ? (
@@ -574,66 +580,68 @@ export function AdminOrdersPanel({
                           ) : (
                             <Copy className="h-3 w-3" />
                           )}
-                          <span>{copiedId === `user-${order.id}` ? 'Disalin' : 'Salin Username'}</span>
+                          <span>{copiedId === `user-${order.id}` ? 'Disalin' : 'Salin'}</span>
                         </button>
 
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#FAFBFD] px-2.5 py-1 text-xs font-bold text-[#003EE0] tabular-nums">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#FAFBFD] px-2 py-0.5 text-[11px] font-bold text-[#003EE0] tabular-nums">
                           {order.itemName ? (
                             <span className="text-[#0F172A]">
                               {order.gameName}: {order.itemName}
                             </span>
                           ) : (
                             <>
-                              <RobuxIcon className="h-3.5 w-3.5" />
+                              <RobuxIcon className="h-3 w-3" />
                               <span>{formatRobux(order.robuxAmount)} R$</span>
                             </>
                           )}
                         </span>
                       </div>
 
-                      {/* Metadata Grid (Mobile & Desktop Friendly) */}
-                      <div className="grid grid-cols-1 gap-1.5 rounded-xl border border-[#EEF2F7] bg-[#F8FAFD] p-2.5 text-xs text-[#526075] sm:grid-cols-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#64748B]">WhatsApp:</span>
+                      {/* Compact 4-Metric Strip */}
+                      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#EEF2F7] bg-[#F8FAFD] px-2.5 py-2 text-[11px] sm:grid-cols-4">
+                        <div className="min-w-0">
+                          <span className="block text-[10px] text-[#64748B]">WhatsApp</span>
                           <button
                             type="button"
                             onClick={() =>
                               handleCopy(`wa-${order.id}`, order.customerWhatsapp)
                             }
-                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#0F172A] hover:text-[#003EE0] cursor-pointer"
+                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#0F172A] hover:text-[#003EE0] cursor-pointer truncate max-w-full"
                             title="Salin WhatsApp pembeli"
                           >
-                            <span>{order.customerWhatsapp}</span>
+                            <span className="truncate">{order.customerWhatsapp}</span>
                             {copiedId === `wa-${order.id}` ? (
-                              <Check className="h-3 w-3 text-[#16A34A]" />
+                              <Check className="h-2.5 w-2.5 shrink-0 text-[#16A34A]" />
                             ) : (
-                              <Copy className="h-3 w-3 text-[#64748B]" />
+                              <Copy className="h-2.5 w-2.5 shrink-0 text-[#64748B]" />
                             )}
                           </button>
                         </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#64748B]">Total Bayar:</span>
+                        <div>
+                          <span className="block text-[10px] text-[#64748B]">Total Bayar</span>
                           <strong className="font-mono font-bold text-[#0F172A] tabular-nums">
                             {formatIDR(order.totalAmount)}
                           </strong>
                         </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#64748B]">Metode:</span>
-                          <span className="font-medium text-[#334155] truncate">
-                            {order.paymentChannelName} ({order.paymentGateway.toUpperCase()} {order.paymentMode})
+                        <div className="min-w-0">
+                          <span className="block text-[10px] text-[#64748B]">Metode</span>
+                          <span className="block font-medium text-[#334155] truncate">
+                            {order.paymentChannelName}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#64748B]">Waktu:</span>
-                          <span className="font-medium text-[#334155]">
-                            {new Date(order.createdAt).toLocaleString('id-ID')}
+                        <div className="min-w-0">
+                          <span className="block text-[10px] text-[#64748B]">Waktu</span>
+                          <span className="block font-medium text-[#334155] truncate">
+                            {new Date(order.createdAt).toLocaleString('id-ID', {
+                              day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+                            })}
                           </span>
                         </div>
                       </div>
 
                       {order.gamepassPriceRequired && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-2 text-xs text-[#0369A1]">
-                          <p className="font-mono font-semibold">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1.5 text-[11px] text-[#0369A1]">
+                          <p className="font-mono font-semibold truncate">
                             Wajib Gamepass: {formatRobux(order.gamepassPriceRequired)} R$
                             {order.gamepassUrl ? ` · ${order.gamepassUrl}` : ''}
                           </p>
@@ -641,10 +649,10 @@ export function AdminOrdersPanel({
                             <button
                               type="button"
                               onClick={() => handleCopy(`gp-${order.id}`, order.gamepassUrl!)}
-                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#7DD3FC] bg-white px-2 text-[11px] font-bold text-[#0369A1] hover:bg-[#E0F2FE] cursor-pointer"
+                              className="inline-flex h-6 items-center gap-1 rounded-md border border-[#7DD3FC] bg-white px-2 text-[11px] font-bold text-[#0369A1] hover:bg-[#E0F2FE] cursor-pointer"
                             >
                               {copiedId === `gp-${order.id}` ? <Check className="h-3 w-3 text-[#16A34A]" /> : <Copy className="h-3 w-3" />}
-                              <span>{copiedId === `gp-${order.id}` ? 'Disalin' : 'Salin Link/ID'}</span>
+                              <span>{copiedId === `gp-${order.id}` ? 'Disalin' : 'Salin Link'}</span>
                             </button>
                           )}
                         </div>
@@ -837,7 +845,7 @@ export function AdminReviewsPanel({
           </p>
         </div>
       ) : (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-2">
           {reviews.map((rev, idx) => (
             <motion.div
               key={rev.id}
@@ -848,88 +856,90 @@ export function AdminReviewsPanel({
                 delay: Math.min(idx * 0.03, 0.18),
                 ease: ADMIN_EASE,
               }}
-              className="flex flex-col gap-3 rounded-2xl border border-[#DCE4F0] bg-white p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD] sm:flex-row sm:items-start sm:justify-between"
+              className="flex flex-col justify-between gap-3 rounded-2xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD]"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-white">
-                  {rev.robloxAvatarUrl ? (
-                    <Image
-                      src={rev.robloxAvatarUrl}
-                      alt={rev.robloxUsername}
-                      fill
-                      sizes="44px"
-                      className="object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-[#0041E0]">
-                      <User className="h-5 w-5" />
-                    </div>
-                  )}
-                </div>
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-[#F8FAFD]">
+                    {rev.robloxAvatarUrl ? (
+                      <Image
+                        src={rev.robloxAvatarUrl}
+                        alt={rev.robloxUsername}
+                        fill
+                        sizes="40px"
+                        className="object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[#0041E0]">
+                        <User className="h-4 w-4" />
+                      </div>
+                    )}
+                  </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#0F172A]">
-                      @{rev.robloxUsername}
-                      <BadgeCheck className="h-3.5 w-3.5 text-[#0041E0]" />
-                    </span>
-                    <span className="font-mono text-[#526075]">
-                      {rev.invoiceCode}
-                    </span>
-                    <span className="text-[#526075]">·</span>
-                    <span className="font-semibold text-[#003EE0]">
-                      {SERVICE_NAMES[rev.serviceType]}
-                    </span>
-                    <span className="text-[#526075]">·</span>
-                    <span className="text-[#334155]">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#0F172A]">
+                        @{rev.robloxUsername}
+                        <BadgeCheck className="h-3.5 w-3.5 text-[#0041E0]" />
+                      </span>
+                      <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFD] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#526075]">
+                        {rev.invoiceCode}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#526075] truncate">
+                      <span className="font-semibold text-[#003EE0]">{SERVICE_NAMES[rev.serviceType]}</span>
+                      {' · '}
                       {rev.itemName
                         ? `${rev.gameName}: ${rev.itemName}`
                         : `${formatRobux(rev.robuxAmount)} R$`}
-                    </span>
+                    </p>
                   </div>
-
-                  <div className="mt-1.5 flex items-center gap-1.5">
-                    <span className="inline-flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star
-                          key={star}
-                          className={`h-3.5 w-3.5 ${
-                            star <= rev.rating
-                              ? 'fill-[#F59E0B] text-[#F59E0B]'
-                              : 'fill-[#E2E8F0] text-[#CBD5E1]'
-                          }`}
-                        />
-                      ))}
-                    </span>
-                    <span className="font-mono text-xs font-bold text-[#0F172A] tabular-nums">
-                      {rev.rating}.0
-                    </span>
-                    <span className="text-xs text-[#526075]">
-                      · {new Date(rev.createdAt).toLocaleString('id-ID')}
-                    </span>
-                  </div>
-
-                  <p className="mt-2 text-sm leading-relaxed text-[#334155] whitespace-pre-line break-words">
-                    {rev.comment}
-                  </p>
                 </div>
+
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  disabled={busyReviewId === rev.id}
+                  onClick={() => onDeleteReview(rev.id)}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                  title="Hapus ulasan"
+                >
+                  {busyReviewId === rev.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                </motion.button>
               </div>
 
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                disabled={busyReviewId === rev.id}
-                onClick={() => onDeleteReview(rev.id)}
-                className="inline-flex h-10 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-white px-3.5 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
-              >
-                {busyReviewId === rev.id ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
-                )}
-                <span>Hapus</span>
-              </motion.button>
+              <div className="rounded-xl border border-[#EEF2F7] bg-[#F8FAFD] px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`h-3 w-3 ${
+                          star <= rev.rating
+                            ? 'fill-[#F59E0B] text-[#F59E0B]'
+                            : 'fill-[#E2E8F0] text-[#CBD5E1]'
+                        }`}
+                      />
+                    ))}
+                    <span className="ml-1 font-mono text-[11px] font-bold text-[#0F172A]">
+                      {rev.rating}.0
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-[#64748B]">
+                    {new Date(rev.createdAt).toLocaleString('id-ID', {
+                      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#334155] whitespace-pre-line break-words">
+                  {rev.comment}
+                </p>
+              </div>
             </motion.div>
           ))}
         </div>

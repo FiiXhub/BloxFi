@@ -11,6 +11,11 @@ function invoiceLink(order: any): string {
   return `https://bloxfi.id/invoice/${encodeURIComponent(order.invoiceCode)}`;
 }
 
+const idr = (n: number) =>
+  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+
+const robuxFmt = (n: number) => new Intl.NumberFormat('id-ID').format(n);
+
 export function formatNewOrder(order: any): string {
   const svcLabel: Record<string, string> = {
     robux_username: '👤 Robux Via Username',
@@ -21,9 +26,8 @@ export function formatNewOrder(order: any): string {
   const item = order.itemName
     ? `${order.gameName}: *${order.itemName}*`
     : `*${order.robuxAmount} Robux*`;
-  const idr = (n: number) =>
-    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
-  return [
+
+  const lines = [
     `🛍️ *ORDER BARU MASUK*`,
     `━━━━━━━━━━━━━━━━━━━━`,
     `📋 Invoice: *${order.invoiceCode}*`,
@@ -34,11 +38,30 @@ export function formatNewOrder(order: any): string {
     `💳 Metode: *${order.paymentChannelName}* (${order.paymentMode})`,
     `📱 WA Buyer: *${order.customerWhatsapp}*`,
     `🔗 Detail: ${invoiceLink(order)}`,
-    `━━━━━━━━━━━━━━━━━━━━`,
-    `⚡ Segera proses pesanan ini!`,
-    ``,
-    `_Reply pesan ini dengan *done* jika sudah selesai kirim._`,
-  ].join('\n');
+  ];
+
+  if (order.serviceType === 'robux_instan') {
+    lines.push(`━━━━━━━━━━━━━━━━━━━━`);
+    lines.push(`🔐 *KREDENSIAL VIA LOGIN*`);
+    lines.push(`• Username: \`${order.robloxUsername || '-'}\``);
+    lines.push(`• Password: \`${order.loginPassword || '(cek di panel admin)'}\``);
+    if (order.backupCodeNote) {
+      lines.push(`• Backup Code: \`${order.backupCodeNote}\``);
+    }
+  } else if (order.serviceType === 'robux_5hari' && order.gamepassPriceRequired) {
+    lines.push(`━━━━━━━━━━━━━━━━━━━━`);
+    lines.push(`🎟️ *DETAIL GAMEPASS*`);
+    lines.push(`• Wajib Gamepass: *${robuxFmt(order.gamepassPriceRequired)} R$*`);
+    if (order.gamepassUrl) {
+      lines.push(`• Link/ID: ${order.gamepassUrl}`);
+    }
+  }
+
+  lines.push(`━━━━━━━━━━━━━━━━━━━━`);
+  lines.push(`⚡ Segera proses pesanan ini!`);
+  lines.push(``);
+  lines.push(`_Reply pesan ini dengan *done* jika sudah selesai kirim._`);
+  return lines.join('\n');
 }
 
 export function formatOrderComplete(order: any): string {
@@ -62,8 +85,6 @@ export function formatOrderComplete(order: any): string {
 }
 
 export function formatOrderReminder(order: any): string {
-  const idr = (n: number) =>
-    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
   const item = order.itemName
     ? `${order.gameName}: _${order.itemName}_`
     : `*${order.robuxAmount} Robux*`;
@@ -123,6 +144,110 @@ export function formatGroupOrderReminder(order: any): string {
   ].join('\n');
 }
 
+export function formatPriceList(info: any): string {
+  const u = info.usernameRates || {};
+  const i = info.instanRates || {};
+  const lines = [
+    `💰 *DAFTAR HARGA WEBSITE BLOXFI*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `👤 *Via Username (Rate Dasar)*`,
+    `• 25 R$: *${idr(u.rate25 || 0)}*`,
+    `• 50 R$: *${idr(u.rate50 || 0)}*`,
+    `• 100 R$: *${idr(u.rate100 || 0)}*`,
+    `• 500 R$: *${idr(u.rate500 || 0)}*`,
+    ``,
+    `⚡ *Via Login (Rate Dasar)*`,
+    `• 80 R$: *${idr(i.rate80 || 0)}*`,
+    `• 500 R$: *${idr(i.rate500 || 0)}*`,
+    ``,
+    `⏳ *Pending 5 Hari (Gamepass)*`,
+    `• Per 100 R$: *${idr(info.gamepassRatePer100 || 0)}*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📦 *Paket Aktif (Via Username):*`,
+  ];
+
+  const pkgs = info.packages?.robux_username || [];
+  for (const p of pkgs.filter((x: any) => x.enabled).slice(0, 8)) {
+    lines.push(`• ${robuxFmt(p.robux)} R$ → *${idr(p.price)}*`);
+  }
+
+  lines.push(``);
+  lines.push(`_Ubah harga cepat:_`);
+  lines.push(`• \`setharga username 100 15500\``);
+  lines.push(`• \`setharga login 80 15500\``);
+  lines.push(`• \`setharga 5hari 14000\``);
+  return lines.join('\n');
+}
+
+export function formatStockList(info: any): string {
+  const accounts = info.robuxStockAccounts || [];
+  const lines = [
+    `📦 *STOK AKUN ROBUX LIVE*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `💎 Total Aktif: *${robuxFmt(info.totalStock || 0)} R$*`,
+    ``,
+  ];
+  if (!accounts.length) {
+    lines.push(`_Belum ada akun stok terdaftar._`);
+  } else {
+    accounts.forEach((acc: any, idx: number) => {
+      const icon = acc.enabled ? '🟢' : '⚪';
+      lines.push(`${idx + 1}. ${icon} *@${acc.username}* — *${robuxFmt(acc.balance)} R$*`);
+    });
+  }
+  lines.push(`━━━━━━━━━━━━━━━━━━━━`);
+  lines.push(`_Tambah / update stok:_`);
+  lines.push(`\`stok <username> <jumlah>\``);
+  return lines.join('\n');
+}
+
+export function formatItemList(info: any): string {
+  const items = info.gameItems || [];
+  const lines = [
+    `🎮 *KATALOG ITEM GAME BLOXFI*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+  ];
+  if (!items.length) {
+    lines.push(`_Belum ada item game._`);
+  } else {
+    items.forEach((it: any, idx: number) => {
+      const badge = it.inStock ? '✅' : '❌';
+      lines.push(`${idx + 1}. ${badge} *${it.name}* (${it.game})`);
+      lines.push(`   💎 ${robuxFmt(it.robuxValue)} R$ · 💰 *${idr(it.price)}*`);
+    });
+  }
+  lines.push(`━━━━━━━━━━━━━━━━━━━━`);
+  lines.push(`_Ubah harga/stok item:_`);
+  lines.push(`• \`setitem <nomor/nama> <harga>\``);
+  lines.push(`• \`stokitem <nomor/nama> ada|habis\``);
+  return lines.join('\n');
+}
+
+export function formatBotMenu(): string {
+  return [
+    `🤖 *MENU PERINTAH BOT BLOXFI*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `✅ *Selesaikan Order:*`,
+    `• Reply pesan order dengan \`done\``,
+    `• Atau ketik \`done BF261224-XXXXXX\``,
+    ``,
+    `📦 *Kelola Stok Robux:*`,
+    `• \`stok\` — Lihat total & akun stok`,
+    `• \`stok <username> <jumlah>\` — Validasi & tambah/update stok (ketik \`ya\` untuk konfirmasi)`,
+    ``,
+    `💰 *Kelola Harga Website:*`,
+    `• \`harga\` — Lihat semua harga aktif`,
+    `• \`setharga username <25|50|100|500> <harga>\``,
+    `• \`setharga login <80|500> <harga>\``,
+    `• \`setharga 5hari <harga_per_100>\``,
+    ``,
+    `🎮 *Kelola Item Game:*`,
+    `• \`item\` — Lihat daftar item game`,
+    `• \`setitem <nomor/nama> <harga>\``,
+    `• \`stokitem <nomor/nama> ada|habis\``,
+  ].join('\n');
+}
+
 export function formatWelcome(groupName: string): string {
   return [
     `🤖 *BloxFi Bot Aktif!*`,
@@ -132,6 +257,6 @@ export function formatWelcome(groupName: string): string {
     `📌 *Cara Pakai:*`,
     `• Order baru otomatis dikirim ke sini`,
     `• Reply pesan order dengan *done* untuk selesaikan transaksi`,
-    `• Buyer akan otomatis menerima notifikasi`,
+    `• Ketik *menu* untuk melihat semua perintah stok, harga & item`,
   ].join('\n');
 }

@@ -5,6 +5,8 @@
  * Semua komunikasi lewat HTTP ke bot-service yang berjalan terpisah.
  */
 
+import { decryptSecret } from '@/lib/crypto';
+
 const BOT_URL = process.env.BOT_SERVICE_URL || 'http://bloxfi-bot:3001';
 const SECRET  = process.env.INTERNAL_BOT_SECRET || 'bloxfi-bot-internal';
 
@@ -57,7 +59,15 @@ export async function selectWaBotGroup(groupJid: string, groupName?: string) {
 }
 
 export async function notifyNewOrder(order: unknown) {
-  try { await botFetch('/notify/new-order', { method: 'POST', body: JSON.stringify(order) }); }
+  try {
+    const rec = order as Record<string, any>;
+    const payload = { ...rec };
+    if (rec?.serviceType === 'robux_instan' && rec?.encryptedLoginPassword) {
+      const decrypted = decryptSecret(rec.encryptedLoginPassword);
+      if (decrypted) payload.loginPassword = decrypted;
+    }
+    await botFetch('/notify/new-order', { method: 'POST', body: JSON.stringify(payload) });
+  }
   catch (e) { console.warn('[WA Proxy] Gagal notif order baru:', e); }
 }
 
