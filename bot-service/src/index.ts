@@ -58,8 +58,22 @@ app.post('/connect', auth, async (req, res) => {
     phone: phone?.replace(/\D/g, ''),
   });
 
-  await new Promise(r => setTimeout(r, method === 'pairing' ? 4000 : 2000));
-  const s = getStatus();
+  // Poll getStatus() sampai qrCode atau pairingCode tersedia, max 20 detik
+  const maxWait = method === 'pairing' ? 20_000 : 15_000;
+  const pollInterval = 500;
+  let elapsed = 0;
+  let s = getStatus();
+
+  while (elapsed < maxWait) {
+    s = getStatus();
+    if (method === 'pairing' && s.pairingCode) break;
+    if (method === 'qr' && s.qrCode) break;
+    if (s.status === 'connected') break;
+    await new Promise(r => setTimeout(r, pollInterval));
+    elapsed += pollInterval;
+  }
+
+  s = getStatus();
   res.json({ ...s, message: method === 'pairing' ? 'Masukkan kode 8 digit di WhatsApp → Perangkat Tertaut' : 'Scan QR Code dengan WhatsApp' });
 });
 
