@@ -42,7 +42,12 @@ export async function PATCH(
   context: { params: Promise<{ code: string }> }
 ) {
   const token = extractBearerToken(req);
-  if (!verifyAdminToken(token)) {
+  // Izinkan akses via internal bot secret (untuk WhatsApp bot reply "done")
+  const internalSecret = req.headers.get('x-internal-secret');
+  const validInternal = internalSecret &&
+    internalSecret === (process.env.INTERNAL_BOT_SECRET || 'bloxfi-bot-internal');
+
+  if (!verifyAdminToken(token) && !validInternal) {
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
   }
 
@@ -101,6 +106,16 @@ export async function PATCH(
       deductRobuxStock(db, order.robuxAmount);
 
       await writeDatabase(db);
+
+      // Kirim notifikasi WhatsApp ke buyer (non-blocking)
+      void import('@/lib/whatsapp/client').then(async ({ sendOrderCompleteNotification, isWaConnected }) => {
+        if (isWaConnected()) {
+          await sendOrderCompleteNotification(order).catch(e =>
+            console.warn('[WA] Gagal kirim notif selesai:', e)
+          );
+        }
+      });
+
       return NextResponse.json({
         marked: true,
         status: order.status,

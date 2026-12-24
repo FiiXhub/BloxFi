@@ -16,7 +16,8 @@ export type AdminTab =
   | 'pricing'
   | 'items'
   | 'robux_stock'
-  | 'gateways';
+  | 'gateways'
+  | 'whatsapp';
 
 export interface AdminOrder {
   id: string;

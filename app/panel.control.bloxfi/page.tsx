@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Gamepad2,
   LogOut,
+  MessageCircle,
   Package,
   RefreshCw,
   Settings2,
@@ -37,6 +38,7 @@ import {
 } from '@/components/admin/AdminSystemPanels';
 import AdminStockAccounts from '@/components/admin/AdminStockAccounts';
 import AdminRobuxStockPanel from '@/components/admin/AdminRobuxStockPanel';
+import AdminWhatsappPanel from '@/components/admin/AdminWhatsappPanel';
 import {
   ADMIN_EASE,
   type AdminDashboardData,
@@ -76,6 +78,10 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
   gateways: {
     title: 'Gateway & Toko',
     subtitle: 'Tripay, kanal bayar, dan pengaturan toko',
+  },
+  whatsapp: {
+    title: 'WhatsApp Bot',
+    subtitle: 'Notifikasi order otomatis ke grup admin & buyer',
   },
 };
 
@@ -769,6 +775,7 @@ export default function HiddenAdminPage() {
       count: robuxStockAccounts.filter(a => a.enabled).length || undefined,
     },
     { id: 'gateways', label: 'Gateway & Toko', icon: CreditCard },
+    { id: 'whatsapp' as AdminTab, label: 'WhatsApp Bot', icon: MessageCircle },
   ];
 
   const isSystemTabActive = activeTab === 'robux_stock' || activeTab === 'gateways';
@@ -1279,6 +1286,9 @@ export default function HiddenAdminPage() {
                       setTripayPrivateKey('');
                     }}
                   />
+                )}
+                {activeTab === 'whatsapp' && token && (
+                  <AdminWhatsappPanel token={token} />
                 )}
               </motion.div>
             </AnimatePresence>

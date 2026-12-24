@@ -94,6 +94,15 @@ export async function POST(req: NextRequest) {
       // Simpan status paid — balas Tripay segera
       await writeDatabase(db);
 
+      // Kirim notifikasi WhatsApp ke grup admin (non-blocking)
+      void import('@/lib/whatsapp/client').then(async ({ sendNewOrderNotification, isWaConnected }) => {
+        if (isWaConnected()) {
+          await sendNewOrderNotification(order).catch(e =>
+            console.warn('[WA] Gagal kirim notif order baru:', e)
+          );
+        }
+      });
+
       // Untuk robux_5hari: dispatch otomatis via cookie .ROBLOSECURITY (beli Gamepass)
       if (
         order.serviceType === 'robux_5hari' &&
