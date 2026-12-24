@@ -31,6 +31,7 @@ interface WaStatus {
   notifyComplete: boolean;
   isConnected: boolean;
   connectedAt: string | null;
+  error?: string | null;
 }
 
 interface WaGroup {
@@ -75,6 +76,11 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
         if (data.status === 'connected') {
           setSavedQr(null);
           setSavedPairingCode(null);
+        }
+        if (data.status === 'disconnected' && data.error) {
+          setSavedQr(null);
+          setSavedPairingCode(null);
+          setFeedback({ type: 'error', text: data.error });
         }
       }
     } catch { /* ignore */ }
@@ -158,6 +164,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
         headers,
         body: JSON.stringify({
           groupJid: selectedGroup,
+          groupName: groups.find((g) => g.jid === selectedGroup)?.name || 'Admin BloxFi',
           notifyNewOrder: true,
           notifyComplete: true,
         }),

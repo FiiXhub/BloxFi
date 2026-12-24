@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { initTables, getConfig, updateConfig } from './db';
-import { connect, disconnect, sendNewOrder, sendOrderComplete, sendWelcome, getGroups, getStatus } from './bot';
+import { connect, disconnect, shutdown, sendNewOrder, sendOrderComplete, sendWelcome, getGroups, getStatus } from './bot';
 
 const app = express();
 app.use(express.json());
@@ -116,5 +116,5 @@ async function main() {
 
 main().catch(console.error);
 
-process.on('SIGTERM', async () => { await disconnect(); process.exit(0); });
-process.on('SIGINT',  async () => { await disconnect(); process.exit(0); });
+process.on('SIGTERM', () => { shutdown(); process.exit(0); });
+process.on('SIGINT',  () => { shutdown(); process.exit(0); });
