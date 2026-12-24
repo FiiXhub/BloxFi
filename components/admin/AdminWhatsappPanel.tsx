@@ -56,7 +56,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
   const [selectedGroup, setSelectedGroup] = useState('');
   const [savingGroup, setSavingGroup] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  // Simpan QR/pairing code di state lokal agar tidak hilang saat status berubah
+  // Simpan QR/pairing code di state lokal agar tidak hilang saat status berubah (v2)
   const [savedQr, setSavedQr] = useState<string | null>(null);
   const [savedPairingCode, setSavedPairingCode] = useState<string | null>(null);
 
