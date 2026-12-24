@@ -639,10 +639,57 @@ export default function OrderWorkbench({
             ) : (
               <span />
             )}
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#003EE0]" />
-              <span>Legal & Akurat 100%</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#003EE0]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0047FF]" />
+              <span>Legal &amp; Akurat 100%</span>
             </span>
+          </div>
+
+          {/* Vibrant Service Hero Banner */}
+          <div className="mb-3.5 relative overflow-hidden rounded-2xl border border-[#93C5FD] bg-gradient-to-r from-[#0A1638] via-[#0033B8] to-[#0057E7] p-3.5 sm:px-5 sm:py-4 text-white shadow-[0_12px_30px_rgba(0,71,255,0.2)]">
+            <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#38BDF8]/20 blur-2xl" />
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div className="min-w-0 pr-16 sm:pr-24">
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#BAE6FD]">
+                  {activeService === 'robux_username'
+                    ? 'Tanpa Kata Sandi · Cepat'
+                    : activeService === 'robux_5hari'
+                      ? 'Gamepass · Paling Hemat'
+                      : activeService === 'robux_instan'
+                        ? 'Via Login · Tercepat'
+                        : 'Gift Langsung · Populer'}
+                </span>
+                <h2 className="mt-1 font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">
+                  {activeService === 'robux_username'
+                    ? 'Top Up Robux Via Username'
+                    : activeService === 'robux_5hari'
+                      ? 'Top Up Robux Pending 5 Hari'
+                      : activeService === 'robux_instan'
+                        ? 'Top Up Robux Via Login (Instan)'
+                        : 'Item & Gamepass Dalam Game'}
+                </h2>
+                <p className="mt-0.5 text-xs text-white/80">
+                  Proses otomatis, pembayaran QRIS/E-Wallet/VA 24 jam &amp; notifikasi WhatsApp real-time.
+                </p>
+              </div>
+              <div className="pointer-events-none absolute -bottom-3 right-0 h-24 w-20 sm:h-28 sm:w-24">
+                <Image
+                  src={
+                    activeService === 'robux_username'
+                      ? '/assets/mascots/mascot-username.png'
+                      : activeService === 'robux_5hari'
+                        ? '/assets/mascots/mascot-5hari.png'
+                        : activeService === 'robux_instan'
+                          ? '/assets/mascots/mascot-login.png'
+                          : '/assets/mascots/mascot-item.png'
+                  }
+                  alt="BloxFi Mascot"
+                  fill
+                  sizes="96px"
+                  className="object-contain object-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.35)]"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Balanced 12-Col Luxury Layout: Left 8 Cols (Compact Type Tabs -> Step 1 Validate -> Step 2 Nominal), Right 4 Cols (Sticky Summary) */}

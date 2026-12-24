@@ -42,9 +42,16 @@ function formatOrderTime(iso: string): string {
 }
 
 function RecentOrderCard({ order }: { order: PublicRecentOrder }) {
+  const isDone = order.status === 'completed';
   return (
-    <div className="flex h-full items-center gap-2.5 rounded-xl border border-[#DCE4F0] bg-white px-3 py-2.5 shadow-[0_1px_6px_rgba(15,23,42,0.025)]">
-      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F4F8FF]">
+    <div
+      className={`flex h-full items-center gap-2.5 rounded-2xl border px-3 py-2.5 shadow-[0_6px_18px_rgba(0,71,255,0.08)] ${
+        isDone
+          ? 'border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/60'
+          : 'border-[#BFDBFE] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/65'
+      }`}
+    >
+      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-white bg-[#EFF6FF] shadow-xs">
         {order.avatarUrl ? (
           <Image
             src={order.avatarUrl}

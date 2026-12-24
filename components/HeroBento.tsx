@@ -536,23 +536,23 @@ export default function HeroBento({
         </div>
       </motion.div>
 
-      {/* Unified 3-Column Compact Luxury Value Bar */}
+      {/* Unified 3-Column Vibrant Luxury Value Bar */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.2 }}
         transition={{ duration: 0.4, ease: IOS_EASE }}
-        className="blx-luxury-card mt-3 grid grid-cols-1 divide-y md:grid-cols-3 md:divide-y-0 md:divide-x divide-[#EEF2F7] rounded-xl"
+        className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-3"
       >
-        <div className="flex items-start gap-2.5 p-3 sm:p-3.5 transition-colors hover:bg-[#FAFBFD]">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E2EAF6] bg-[#F4F8FF] text-[#0047FF]">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#BFDBFE] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 p-3.5 shadow-[0_8px_20px_rgba(0,71,255,0.08)]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0047FF] to-[#002EB8] text-white shadow-sm">
             <Zap className="h-4 w-4" />
           </div>
           <div>
             <h2 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
               Pengiriman Otomatis
             </h2>
-            <p className="mt-0.5 text-xs leading-snug text-[#526075]">
+            <p className="mt-0.5 text-xs leading-snug text-[#475569]">
               {data.orderSummary.totalRobuxDelivered > 0
                 ? `${formatRobux(data.orderSummary.totalRobuxDelivered)} Robux terkirim otomatis lewat sistem akun Premium.`
                 : 'Diproses otomatis langsung ke akun Roblox tujuan setelah pembayaran lunas.'}
@@ -560,30 +560,30 @@ export default function HeroBento({
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 p-3 sm:p-3.5 transition-colors hover:bg-[#FAFBFD]">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E2EAF6] bg-[#F4F8FF] text-[#003EE0]">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#DDD6FE] bg-gradient-to-br from-[#F5F3FF] via-white to-[#EDE9FE]/80 p-3.5 shadow-[0_8px_20px_rgba(109,40,217,0.08)]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#5B21B6] text-white shadow-sm">
             <CreditCard className="h-4 w-4" />
           </div>
           <div>
             <h2 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
-              Midtrans & Tripay Instan
+              Tripay Instan 24 Jam
             </h2>
-            <p className="mt-0.5 text-xs leading-snug text-[#526075]">
+            <p className="mt-0.5 text-xs leading-snug text-[#475569]">
               Tersedia {data.paymentChannels.length} metode pembayaran aktif:
               QRIS, E-Wallet, Virtual Account, dan Retail.
             </p>
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 p-3 sm:p-3.5 transition-colors hover:bg-[#FAFBFD]">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E2EAF6] bg-[#F4F8FF] text-[#003EE0]">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/75 p-3.5 shadow-[0_8px_20px_rgba(5,150,105,0.08)]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#059669] to-[#047857] text-white shadow-sm">
             <ShieldCheck className="h-4 w-4" />
           </div>
           <div>
             <h2 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
               Transaksi Terverifikasi
             </h2>
-            <p className="mt-0.5 text-xs leading-snug text-[#526075]">
+            <p className="mt-0.5 text-xs leading-snug text-[#475569]">
               {data.orderSummary.completedOrders > 0
                 ? `${formatRobux(data.orderSummary.completedOrders)} pesanan selesai terverifikasi. Lacak invoice kapan saja.`
                 : 'Legal 100%, tanpa password untuk Via Username dan Gamepass, dengan pelacakan invoice real-time.'}
@@ -677,32 +677,32 @@ export default function HeroBento({
             </div>
           </div>
 
-          {/* Recommendation Pill */}
+          {/* Vibrant Recommendation Pill */}
           <motion.button
             type="button"
-            whileHover={{ scale: 1.015 }}
+            whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => openServicePage(recommendedCard.id)}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[#93C5FD] bg-white p-3 text-left shadow-sm hover:border-[#0047FF] lg:w-[340px] shrink-0 cursor-pointer"
+            className="blx-sheen-btn flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#002EB8] via-[#0047FF] to-[#0077FF] p-3 text-left text-white shadow-[0_12px_28px_rgba(0,71,255,0.28)] lg:w-[345px] shrink-0 cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]">
+              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/30 bg-white/15 backdrop-blur-xs">
                 <Image
                   src={recommendedCard.characterImg}
                   alt={recommendedCard.title}
                   fill
                   sizes="48px"
-                  className="object-cover"
+                  className="object-contain object-bottom drop-shadow-sm"
                 />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-medium text-[#526075]">Cocok untukmu</p>
-                <p className="font-display text-sm font-bold text-[#003EE0] truncate">
+                <p className="text-[11px] font-semibold text-[#BAE6FD]">✓ Cocok untukmu</p>
+                <p className="font-display text-sm sm:text-base font-extrabold text-white truncate">
                   {recommendedCard.title}
                 </p>
               </div>
             </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0047FF] text-white shadow-sm">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0047FF] shadow-md">
               <ArrowRight className="h-4 w-4" />
             </span>
           </motion.button>

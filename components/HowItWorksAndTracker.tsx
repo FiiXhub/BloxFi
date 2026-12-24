@@ -221,16 +221,16 @@ export function GuidePageView({
       id="cara-beli"
       className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-7 space-y-4"
     >
-      {/* Dedicated Cara Beli Header */}
+      {/* Dedicated Vibrant Cara Beli Header */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, ease: IOS_EASE }}
-        className="rounded-xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+        className="relative overflow-hidden rounded-2xl border border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 p-4 sm:p-5 shadow-[0_10px_28px_rgba(0,71,255,0.1)]"
       >
         <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] border border-[#BFDBFE] text-[#0047FF]">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0047FF] to-[#002EB8] text-white shadow-sm">
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
@@ -297,9 +297,21 @@ export function GuidePageView({
           transition={{ duration: 0.24, ease: IOS_EASE }}
           className="space-y-4"
         >
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {activeGuide.steps.map((step, index) => {
               const StepIcon = step.icon;
+              const stepThemes = [
+                'border-[#93C5FD] from-[#EFF6FF] via-white to-[#DBEAFE]/65 shadow-[0_8px_22px_rgba(0,71,255,0.09)]',
+                'border-[#C4B5FD] from-[#F5F3FF] via-white to-[#EDE9FE]/70 shadow-[0_8px_22px_rgba(109,40,217,0.09)]',
+                'border-[#67E8F9] from-[#ECFEFF] via-white to-[#CFFAFE]/65 shadow-[0_8px_22px_rgba(8,145,178,0.09)]',
+                'border-[#6EE7B7] from-[#ECFDF5] via-white to-[#D1FAE5]/65 shadow-[0_8px_22px_rgba(5,150,105,0.09)]',
+              ];
+              const badgeThemes = [
+                'bg-[#0047FF] text-white',
+                'bg-[#7C3AED] text-white',
+                'bg-[#0891B2] text-white',
+                'bg-[#059669] text-white',
+              ];
               return (
                 <motion.div
                   key={step.title}
@@ -310,13 +322,13 @@ export function GuidePageView({
                     delay: index * 0.05,
                     ease: IOS_EASE,
                   }}
-                  className="rounded-xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_8px_rgba(15,23,42,0.025)] transition-colors hover:border-[#94B5FF]"
+                  className={`rounded-2xl border bg-gradient-to-br p-4 transition-transform hover:-translate-y-0.5 ${stepThemes[index % 4]}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-[#E2EAF6] bg-[#F4F8FF] text-[#0047FF]">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-white/80 text-[#0047FF] shadow-xs">
                       <StepIcon className="h-4 w-4" />
                     </div>
-                    <span className="font-mono text-xs font-bold text-[#003EE0] bg-[#EEF4FF] px-2 py-0.5 rounded-md">
+                    <span className={`font-mono text-xs font-bold px-2.5 py-0.5 rounded-full shadow-2xs ${badgeThemes[index % 4]}`}>
                       0{index + 1}
                     </span>
                   </div>
@@ -446,15 +458,15 @@ export function OrderTrackerView({
       id="cek-pesanan"
       className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-7 space-y-4"
     >
-      {/* Dedicated Cek Pesanan Header */}
+      {/* Dedicated Vibrant Cek Pesanan Header */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, ease: IOS_EASE }}
-        className="rounded-xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+        className="rounded-2xl border border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 p-4 sm:p-5 shadow-[0_10px_28px_rgba(0,71,255,0.1)]"
       >
-        <div className="flex items-start gap-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] border border-[#BFDBFE] text-[#0047FF]">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0047FF] to-[#002EB8] text-white shadow-sm">
             <ClipboardCheck className="h-5 w-5" />
           </div>
           <div>

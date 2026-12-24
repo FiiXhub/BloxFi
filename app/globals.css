@@ -26,10 +26,11 @@
   }
 
   body {
-    background-color: #F4F7FB;
+    background-color: #EEF3FC;
     background-image:
-      radial-gradient(ellipse 75% 420px at 50% -60px, rgba(0, 198, 255, 0.11), transparent 72%),
-      radial-gradient(ellipse 48% 360px at 94% 40px, rgba(0, 71, 255, 0.06), transparent 65%);
+      radial-gradient(ellipse 80% 480px at 50% -60px, rgba(0, 198, 255, 0.16), transparent 72%),
+      radial-gradient(ellipse 55% 420px at 94% 60px, rgba(0, 71, 255, 0.11), transparent 65%),
+      radial-gradient(ellipse 50% 380px at 6% 320px, rgba(124, 58, 237, 0.08), transparent 68%);
     background-repeat: no-repeat;
     color: #0F172A;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -62,12 +63,12 @@
 /* Luxury BloxFi Royal Sapphire & Platinum architectural surface */
 .blx-luxury-card {
   position: relative;
-  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 100%);
-  border: 1px solid #DCE5F2;
+  background: linear-gradient(155deg, #FFFFFF 0%, #F7FAFF 55%, #EFF5FF 100%);
+  border: 1px solid #C9DBFA;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 4px 18px -4px rgba(0, 58, 196, 0.055),
-    0 1px 3px rgba(15, 23, 42, 0.03);
+    0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 10px 28px -6px rgba(0, 71, 255, 0.1),
+    0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 /* GPU-composited satin sheen sweep for primary BloxFi CTAs */

@@ -1062,7 +1062,7 @@ export default function HiddenAdminPage() {
               </motion.section>
             )}
 
-            {/* DESKTOP KPI METRIC BAND (lg+) */}
+            {/* DESKTOP VIBRANT KPI METRIC BAND (lg+) */}
             {dashboard && (
               <section className="mb-5 hidden grid-cols-5 gap-3 lg:grid">
                 {[
@@ -1070,35 +1070,41 @@ export default function HiddenAdminPage() {
                     label: 'Total Pesanan',
                     value: String(dashboard.summary.totalOrders),
                     accent: 'text-[#0F172A]',
-                    iconBg: 'bg-[#F1F5F9] text-[#334155]',
+                    cardClass: 'border-[#CBD5E1] bg-gradient-to-br from-[#F8FAFC] via-white to-[#F1F5F9] shadow-[0_6px_18px_rgba(15,23,42,0.06)]',
+                    iconBg: 'bg-gradient-to-br from-[#334155] to-[#0F172A] text-white',
                     icon: Package,
                   },
                   {
                     label: 'Menunggu Bayar',
                     value: String(dashboard.summary.pendingOrders),
                     accent: 'text-[#B45309]',
-                    iconBg: 'bg-[#FFFBEB] text-[#B45309]',
+                    cardClass: 'border-[#FDE68A] bg-gradient-to-br from-[#FFFBEB] via-white to-[#FEF3C7]/70 shadow-[0_6px_18px_rgba(245,158,11,0.1)]',
+                    iconBg: 'bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white',
                     icon: Clock,
                   },
                   {
                     label: 'Perlu Diproses',
                     value: String(dashboard.summary.processingOrders),
                     accent: 'text-[#003EE0]',
-                    iconBg: 'bg-[#EFF6FF] text-[#003EE0]',
+                    cardClass: 'border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 shadow-[0_6px_18px_rgba(0,71,255,0.1)]',
+                    iconBg: 'bg-gradient-to-br from-[#0047FF] to-[#002EB8] text-white',
                     icon: RefreshCw,
                   },
                   {
                     label: 'Selesai',
                     value: String(dashboard.summary.completedOrders),
                     accent: 'text-[#15803D]',
-                    iconBg: 'bg-[#F0FDF4] text-[#15803D]',
+                    cardClass: 'border-[#86EFAC] bg-gradient-to-br from-[#F0FDF4] via-white to-[#DCFCE7]/70 shadow-[0_6px_18px_rgba(22,163,74,0.1)]',
+                    iconBg: 'bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white',
                     icon: CheckCircle2,
                   },
                   {
                     label: 'Omzet Terbayar',
                     value: formatIDR(dashboard.summary.revenuePaid),
-                    accent: 'text-[#003EE0]',
-                    iconBg: 'bg-[#EFF6FF] text-[#003EE0]',
+                    accent: 'text-white',
+                    labelClass: 'text-white/80',
+                    cardClass: 'border-[#0047FF] bg-gradient-to-br from-[#0A1638] via-[#0033B8] to-[#0057E7] shadow-[0_10px_24px_rgba(0,71,255,0.22)]',
+                    iconBg: 'bg-white/20 text-white',
                     icon: TrendingUp,
                   },
                 ].map((kpi, idx) => {
@@ -1114,14 +1120,14 @@ export default function HiddenAdminPage() {
                         ease: ADMIN_EASE,
                       }}
                       whileHover={{ y: -2 }}
-                      className="rounded-2xl blx-luxury-card p-4"
+                      className={`rounded-2xl border p-4 ${kpi.cardClass}`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-medium text-[#526075] truncate">
+                        <p className={`text-xs font-semibold truncate ${kpi.labelClass || 'text-[#526075]'}`}>
                           {kpi.label}
                         </p>
                         <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${kpi.iconBg}`}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-xs ${kpi.iconBg}`}
                         >
                           <Icon className="h-3.5 w-3.5" />
                         </span>
