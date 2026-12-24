@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
-import { initTables, getConfig, updateConfig } from './db';
-import { connect, disconnect, shutdown, sendNewOrder, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getStatus } from './bot';
+import { initTables, getConfig, updateConfig } from './db.js';
+import { connect, disconnect, shutdown, sendNewOrder, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getStatus } from './bot.js';
 
 process.on('uncaughtException', (err) => {
   console.error('[Bot] uncaughtException:', err?.message || err);

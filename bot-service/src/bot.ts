@@ -22,7 +22,7 @@ import {
   markOrderReminderSent,
   getConfig,
   updateConfig,
-} from './db';
+} from './db.js';
 import {
   formatNewOrder,
   formatOrderComplete,
@@ -30,7 +30,7 @@ import {
   formatOrderProcessingDelay,
   formatGroupOrderReminder,
   formatWelcome,
-} from './format';
+} from './format.js';
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let sock: WASocket | null = null;
