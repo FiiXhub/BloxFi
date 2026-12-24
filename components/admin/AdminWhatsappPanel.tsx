@@ -56,6 +56,9 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
   const [selectedGroup, setSelectedGroup] = useState('');
   const [savingGroup, setSavingGroup] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  // Simpan QR/pairing code di state lokal agar tidak hilang saat status berubah
+  const [savedQr, setSavedQr] = useState<string | null>(null);
+  const [savedPairingCode, setSavedPairingCode] = useState<string | null>(null);
 
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
@@ -65,6 +68,14 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
       if (res.ok) {
         const data = await res.json() as WaStatus;
         setStatus(data);
+        // Simpan QR/pairing code saat pertama kali dapat, jangan hapus sampai connected atau user reset
+        if (data.qrCode) setSavedQr(data.qrCode);
+        if (data.pairingCode) setSavedPairingCode(data.pairingCode);
+        // Reset saved codes saat sudah connected atau disconnected manual
+        if (data.status === 'connected') {
+          setSavedQr(null);
+          setSavedPairingCode(null);
+        }
       }
     } catch { /* ignore */ }
     finally { setLoading(false); }
@@ -83,6 +94,8 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
     }
     setConnecting(true);
     setFeedback(null);
+    setSavedQr(null);
+    setSavedPairingCode(null);
     try {
       const res = await fetch('/api/admin/whatsapp/connect', {
         method: 'POST',
@@ -107,6 +120,8 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
       await fetch('/api/admin/whatsapp/status', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
       setGroups([]);
       setSelectedGroup('');
+      setSavedQr(null);
+      setSavedPairingCode(null);
       setFeedback({ type: 'success', text: 'WhatsApp Bot berhasil diputus.' });
       await fetchStatus();
     } catch {
@@ -289,7 +304,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
       )}
 
       {/* QR Code display */}
-      {status?.status === 'pairing_qr' && status.qrCode && (
+      {(status?.status === 'pairing_qr' || savedQr) && !isConnected && (status?.qrCode || savedQr) && (
         <motion.div
           initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
           className="rounded-2xl blx-luxury-card p-5 flex flex-col items-center gap-4">
@@ -298,17 +313,21 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
             Scan QR Code dengan WhatsApp
           </div>
           <div className="rounded-2xl border border-[#DCE4F0] bg-white p-4 shadow-sm">
-            <QRCodeSVG value={status.qrCode} size={220} level="M" marginSize={1} />
+            <QRCodeSVG value={(status?.qrCode || savedQr)!} size={220} level="M" marginSize={1} />
           </div>
           <div className="text-center text-xs text-[#64748B] space-y-1">
             <p>WhatsApp → <strong>⋮</strong> → Perangkat Tertaut → Tautkan Perangkat</p>
             <p className="text-[#94A3B8]">QR refresh otomatis setiap 20 detik</p>
           </div>
+          <button type="button" onClick={() => { setSavedQr(null); setSavedPairingCode(null); }}
+            className="text-xs text-[#94A3B8] hover:text-[#64748B] cursor-pointer">
+            Batal
+          </button>
         </motion.div>
       )}
 
       {/* Pairing Code display */}
-      {status?.status === 'pairing_code' && status.pairingCode && (
+      {(status?.status === 'pairing_code' || savedPairingCode) && !isConnected && (status?.pairingCode || savedPairingCode) && (
         <motion.div
           initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
           className="rounded-2xl blx-luxury-card p-5 flex flex-col items-center gap-4">
@@ -318,13 +337,17 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
           </div>
           <div className="rounded-2xl border-2 border-[#BFDBFE] bg-[#EFF6FF] px-8 py-4">
             <span className="font-mono text-4xl font-bold text-[#0047FF] tracking-[0.3em]">
-              {status.pairingCode}
+              {status?.pairingCode || savedPairingCode}
             </span>
           </div>
           <div className="text-center text-xs text-[#64748B] space-y-1">
             <p>WhatsApp → <strong>⋮</strong> → Perangkat Tertaut → Tautkan dengan nomor telepon</p>
             <p>Masukkan kode 8 digit di atas</p>
           </div>
+          <button type="button" onClick={() => { setSavedQr(null); setSavedPairingCode(null); }}
+            className="text-xs text-[#94A3B8] hover:text-[#64748B] cursor-pointer">
+            Batal / Coba Lagi
+          </button>
         </motion.div>
       )}
 
