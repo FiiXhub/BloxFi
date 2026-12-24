@@ -999,55 +999,62 @@ export default function HiddenAdminPage() {
               )}
             </AnimatePresence>
 
-            {/* COMPACT MOBILE UNIFIED KPI CARD (< lg) */}
+            {/* LUXURY BANK-CARD MOBILE KPI (< lg) */}
             {dashboard && (
               <motion.section
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.24, ease: ADMIN_EASE }}
-                className="mb-4 rounded-2xl blx-luxury-card p-3.5 lg:hidden"
+                className="relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0A1638] via-[#102A6B] to-[#0047FF] p-4 text-white shadow-[0_14px_34px_rgba(0,46,184,0.28)] lg:hidden"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[#EEF2F7] pb-3">
+                <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full bg-[#38BDF8]/15 blur-2xl" />
+
+                <div className="relative flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-medium text-[#526075]">
-                      Omzet Terbayar
-                    </p>
-                    <p className="mt-0.5 font-mono text-xl font-bold text-[#003EE0] tabular-nums">
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-block h-4 w-6 rounded-sm border border-[#FDE68A]/50 bg-gradient-to-br from-[#FDE68A]/80 to-[#F59E0B]/70 shadow-xs" />
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-white/75">
+                        Omzet Terbayar
+                      </p>
+                    </div>
+                    <p className="mt-1.5 font-mono text-2xl font-extrabold tracking-tight text-white tabular-nums">
                       {formatIDR(dashboard.summary.revenuePaid)}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-xs font-medium text-[#526075]">
+
+                  <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-right backdrop-blur-md">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-white/70">
                       Stok Roblox
                     </p>
-                    <p className="mt-0.5 font-mono text-sm font-bold text-[#0F172A] tabular-nums">
+                    <p className="mt-0.5 font-mono text-xs font-bold text-white tabular-nums">
                       {liveStockText}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-4 divide-x divide-[#EEF2F7] text-center">
-                  <div className="px-1">
-                    <p className="text-xs text-[#526075]">Total</p>
-                    <p className="mt-0.5 font-mono text-base font-bold text-[#0F172A] tabular-nums">
+                <div className="relative mt-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-white/15 bg-white/10 p-2 text-center backdrop-blur-md">
+                  <div className="rounded-xl py-1">
+                    <p className="text-[10px] font-medium text-white/70">Total</p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-white tabular-nums">
                       {dashboard.summary.totalOrders}
                     </p>
                   </div>
-                  <div className="px-1">
-                    <p className="text-xs text-[#526075]">Pending</p>
-                    <p className="mt-0.5 font-mono text-base font-bold text-[#B45309] tabular-nums">
+                  <div className="rounded-xl py-1">
+                    <p className="text-[10px] font-medium text-white/70">Pending</p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-[#FDE68A] tabular-nums">
                       {dashboard.summary.pendingOrders}
                     </p>
                   </div>
-                  <div className="px-1">
-                    <p className="text-xs text-[#526075]">Proses</p>
-                    <p className="mt-0.5 font-mono text-base font-bold text-[#003EE0] tabular-nums">
+                  <div className="rounded-xl py-1">
+                    <p className="text-[10px] font-medium text-white/70">Proses</p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-[#93C5FD] tabular-nums">
                       {dashboard.summary.processingOrders}
                     </p>
                   </div>
-                  <div className="px-1">
-                    <p className="text-xs text-[#526075]">Selesai</p>
-                    <p className="mt-0.5 font-mono text-base font-bold text-[#15803D] tabular-nums">
+                  <div className="rounded-xl py-1">
+                    <p className="text-[10px] font-medium text-white/70">Selesai</p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-[#86EFAC] tabular-nums">
                       {dashboard.summary.completedOrders}
                     </p>
                   </div>

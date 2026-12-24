@@ -26,10 +26,25 @@ export async function initTables(): Promise<void> {
       id SERIAL PRIMARY KEY,
       bot_phone TEXT,
       group_jid TEXT,
+      expired_group_jid TEXT,
       notify_new_order BOOLEAN DEFAULT TRUE,
       notify_complete BOOLEAN DEFAULT TRUE,
+      notify_expired BOOLEAN DEFAULT TRUE,
       is_connected BOOLEAN DEFAULT FALSE,
       connected_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    ALTER TABLE wa_config ADD COLUMN IF NOT EXISTS expired_group_jid TEXT;
+    ALTER TABLE wa_config ADD COLUMN IF NOT EXISTS notify_expired BOOLEAN DEFAULT TRUE;
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_admins (
+      phone TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'order_admin',
+      permissions JSONB NOT NULL DEFAULT '["orders"]'::jsonb,
       updated_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
@@ -189,4 +204,35 @@ export async function updateConfig(patch: Record<string, any>): Promise<void> {
   if (!keys.length) return;
   const sets = keys.map((k, i) => `${k}=$${i + 1}`).join(',');
   await getPool().query(`UPDATE wa_config SET ${sets},updated_at=NOW() WHERE id=1`, Object.values(patch));
+}
+
+export interface WaAdminRecord {
+  phone: string;
+  name: string;
+  role: 'super_admin' | 'order_admin';
+  permissions: string[];
+  updated_at?: string;
+}
+
+export async function listWaAdmins(): Promise<WaAdminRecord[]> {
+  const r = await getPool().query('SELECT phone, name, role, permissions, updated_at FROM wa_admins ORDER BY updated_at ASC');
+  return r.rows;
+}
+
+export async function getWaAdminByPhone(phone: string): Promise<WaAdminRecord | null> {
+  const r = await getPool().query('SELECT phone, name, role, permissions FROM wa_admins WHERE phone=$1', [phone]);
+  return r.rows[0] ?? null;
+}
+
+export async function upsertWaAdmin(admin: WaAdminRecord): Promise<void> {
+  await getPool().query(
+    `INSERT INTO wa_admins(phone, name, role, permissions, updated_at)
+     VALUES($1, $2, $3, $4::jsonb, NOW())
+     ON CONFLICT(phone) DO UPDATE SET name=$2, role=$3, permissions=$4::jsonb, updated_at=NOW()`,
+    [admin.phone, admin.name, admin.role, JSON.stringify(admin.permissions)]
+  );
+}
+
+export async function deleteWaAdmin(phone: string): Promise<void> {
+  await getPool().query('DELETE FROM wa_admins WHERE phone=$1', [phone]);
 }

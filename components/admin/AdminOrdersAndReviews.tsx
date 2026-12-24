@@ -1,10 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BadgeCheck,
   Check,
+  ChevronDown,
   Copy,
   Eye,
   EyeOff,
@@ -297,6 +298,16 @@ export function AdminOrdersPanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  function toggleOrderExpanded(invoiceCode: string) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(invoiceCode)) next.delete(invoiceCode);
+      else next.add(invoiceCode);
+      return next;
+    });
+  }
 
   const activeSelectedIds = selectedIds ?? new Set<string>();
   const selectedCount = activeSelectedIds.size;
@@ -421,8 +432,44 @@ export function AdminOrdersPanel({
         </div>
       </div>
 
-      {/* Status Filter Bar (horizontal scroll on mobile, wrap on desktop) */}
-      <div className="mt-3 flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-2.5 no-scrollbar">
+      {/* Mobile Compact Select Filters (No Horizontal Scrollbar) */}
+      <div className="mt-3 grid grid-cols-2 gap-2 border-b border-[#EEF2F7] pb-3 sm:hidden">
+        <div>
+          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
+            Status
+          </label>
+          <select
+            value={statusFilter}
+            onChange={(e) => onStatusFilterChange(e.target.value)}
+            className="h-9 w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+          >
+            {STATUS_FILTERS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
+            Layanan
+          </label>
+          <select
+            value={serviceFilter}
+            onChange={(e) => onServiceFilterChange(e.target.value)}
+            className="h-9 w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+          >
+            {SERVICE_FILTERS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Desktop Filter Pills (sm+) */}
+      <div className="mt-3 hidden sm:flex flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-2.5">
         {STATUS_FILTERS.map((item) => {
           const active = statusFilter === item.id;
           return (
@@ -442,8 +489,7 @@ export function AdminOrdersPanel({
         })}
       </div>
 
-      {/* Service Filter Bar */}
-      <div className="mt-2 flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-2.5 no-scrollbar">
+      <div className="mt-2 hidden sm:flex flex-wrap gap-1.5 border-b border-[#EEF2F7] pb-2.5">
         {SERVICE_FILTERS.map((item) => {
           const active = serviceFilter === item.id;
           return (
@@ -478,18 +524,19 @@ export function AdminOrdersPanel({
           </p>
         </div>
       ) : (
-        <div className="mt-4 space-y-3">
+        <div className="mt-3.5 space-y-2">
           {filteredOrders.map((order, idx) => {
             const statusMeta = ORDER_STATUS_META[order.status];
             const isBusy = busyOrderCode === order.invoiceCode;
+            const isExpanded = expandedIds.has(order.invoiceCode);
             return (
               <motion.div
                 key={order.id}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
-                  duration: 0.22,
-                  delay: Math.min(idx * 0.03, 0.18),
+                  duration: 0.2,
+                  delay: Math.min(idx * 0.02, 0.15),
                   ease: ADMIN_EASE,
                 }}
                 className={`rounded-2xl border border-[#DCE4F0] border-l-4 ${
@@ -500,27 +547,39 @@ export function AdminOrdersPanel({
                       : order.status === 'pending_payment'
                         ? 'border-l-[#F59E0B]'
                         : 'border-l-[#94A3B8]'
-                } bg-white p-3 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD]`}
+                } bg-white shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD]`}
               >
-                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
-                  {/* Left: Selection Checkbox + Buyer Avatar + Order Info */}
-                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                {/* Compact Header Row (Foto 3 style — klik untuk buka dropdown detail) */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => toggleOrderExpanded(order.invoiceCode)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleOrderExpanded(order.invoiceCode);
+                    }
+                  }}
+                  className="flex items-center justify-between gap-2.5 p-3 sm:px-4 sm:py-3 cursor-pointer select-none"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <input
                       type="checkbox"
                       aria-label={`Pilih pesanan ${order.invoiceCode}`}
                       checked={activeSelectedIds.has(order.invoiceCode)}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={(e) =>
                         toggleOrderSelected(order.invoiceCode, e.target.checked)
                       }
-                      className="mt-2.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0041E0]"
+                      className="h-4 w-4 shrink-0 cursor-pointer accent-[#0041E0]"
                     />
-                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-[#F8FAFD]">
+                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-[#DCE4F0] bg-[#F8FAFD]">
                       {order.robloxAvatarUrl ? (
                         <Image
                           src={order.robloxAvatarUrl}
                           alt={order.robloxUsername}
                           fill
-                          sizes="40px"
+                          sizes="36px"
                           className="object-cover"
                           referrerPolicy="no-referrer"
                         />
@@ -531,39 +590,38 @@ export function AdminOrdersPanel({
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      {/* Header: Invoice + Status + Service */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1 text-[11px]">
                         <button
                           type="button"
-                          onClick={() =>
-                            handleCopy(`inv-${order.id}`, order.invoiceCode)
-                          }
-                          className="inline-flex items-center gap-1 rounded-md border border-[#DCE4F0] bg-[#F8FAFD] px-2 py-0.5 font-mono font-bold text-[#0F172A] hover:border-[#0041E0]/40 cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopy(`inv-${order.id}`, order.invoiceCode);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#DCE4F0] bg-[#F8FAFD] px-1.5 py-0.5 font-mono font-bold text-[#0F172A] hover:border-[#0041E0]/40 cursor-pointer"
                           title="Salin kode invoice"
                         >
                           <span>{order.invoiceCode}</span>
                           {copiedId === `inv-${order.id}` ? (
-                            <Check className="h-3 w-3 text-[#16A34A]" />
+                            <Check className="h-2.5 w-2.5 text-[#16A34A]" />
                           ) : (
-                            <Copy className="h-3 w-3 text-[#526075]" />
+                            <Copy className="h-2.5 w-2.5 text-[#526075]" />
                           )}
                         </button>
 
                         <span
-                          className={`inline-flex items-center rounded-md border px-2 py-0.5 font-semibold ${statusMeta.badgeClass}`}
+                          className={`inline-flex items-center rounded-md border px-1.5 py-0.5 font-semibold ${statusMeta.badgeClass}`}
                         >
                           {statusMeta.label}
                         </span>
 
-                        <span className="inline-flex items-center rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 font-semibold text-[#003EE0]">
+                        <span className="inline-flex items-center rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-1.5 py-0.5 font-semibold text-[#003EE0]">
                           {SERVICE_NAMES[order.serviceType]}
                         </span>
                       </div>
 
-                      {/* Identity + Copy Username + Item/Robux */}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="font-display text-sm font-bold text-[#0F172A] truncate">
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <p className="font-display text-xs sm:text-sm font-bold text-[#0F172A] truncate">
                           {order.robloxDisplayName && order.robloxDisplayName.toLowerCase() !== order.robloxUsername.toLowerCase()
                             ? `${order.robloxDisplayName} (@${order.robloxUsername})`
                             : `@${order.robloxUsername}`}
@@ -571,22 +629,25 @@ export function AdminOrdersPanel({
 
                         <button
                           type="button"
-                          onClick={() => handleCopy(`user-${order.id}`, order.robloxUsername)}
-                          className="inline-flex h-6 items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 text-[11px] font-bold text-[#0047FF] hover:bg-[#DBEAFE] cursor-pointer transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopy(`user-${order.id}`, order.robloxUsername);
+                          }}
+                          className="inline-flex h-5 items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-1.5 text-[10px] font-bold text-[#0047FF] hover:bg-[#DBEAFE] cursor-pointer"
                           title="Salin username Roblox"
                         >
                           {copiedId === `user-${order.id}` ? (
-                            <Check className="h-3 w-3 text-[#16A34A]" />
+                            <Check className="h-2.5 w-2.5 text-[#16A34A]" />
                           ) : (
-                            <Copy className="h-3 w-3" />
+                            <Copy className="h-2.5 w-2.5" />
                           )}
                           <span>{copiedId === `user-${order.id}` ? 'Disalin' : 'Salin'}</span>
                         </button>
 
-                        <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#FAFBFD] px-2 py-0.5 text-[11px] font-bold text-[#003EE0] tabular-nums">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#FAFBFD] px-1.5 py-0.5 text-[10px] font-bold text-[#003EE0] tabular-nums">
                           {order.itemName ? (
-                            <span className="text-[#0F172A]">
-                              {order.gameName}: {order.itemName}
+                            <span className="text-[#0F172A] truncate max-w-[140px]">
+                              {order.itemName}
                             </span>
                           ) : (
                             <>
@@ -596,163 +657,185 @@ export function AdminOrdersPanel({
                           )}
                         </span>
                       </div>
-
-                      {/* Compact 4-Metric Strip */}
-                      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#EEF2F7] bg-[#F8FAFD] px-2.5 py-2 text-[11px] sm:grid-cols-4">
-                        <div className="min-w-0">
-                          <span className="block text-[10px] text-[#64748B]">WhatsApp</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopy(`wa-${order.id}`, order.customerWhatsapp)
-                            }
-                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#0F172A] hover:text-[#003EE0] cursor-pointer truncate max-w-full"
-                            title="Salin WhatsApp pembeli"
-                          >
-                            <span className="truncate">{order.customerWhatsapp}</span>
-                            {copiedId === `wa-${order.id}` ? (
-                              <Check className="h-2.5 w-2.5 shrink-0 text-[#16A34A]" />
-                            ) : (
-                              <Copy className="h-2.5 w-2.5 shrink-0 text-[#64748B]" />
-                            )}
-                          </button>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] text-[#64748B]">Total Bayar</span>
-                          <strong className="font-mono font-bold text-[#0F172A] tabular-nums">
-                            {formatIDR(order.totalAmount)}
-                          </strong>
-                        </div>
-                        <div className="min-w-0">
-                          <span className="block text-[10px] text-[#64748B]">Metode</span>
-                          <span className="block font-medium text-[#334155] truncate">
-                            {order.paymentChannelName}
-                          </span>
-                        </div>
-                        <div className="min-w-0">
-                          <span className="block text-[10px] text-[#64748B]">Waktu</span>
-                          <span className="block font-medium text-[#334155] truncate">
-                            {new Date(order.createdAt).toLocaleString('id-ID', {
-                              day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-                            })}
-                          </span>
-                        </div>
-                      </div>
-
-                      {order.gamepassPriceRequired && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1.5 text-[11px] text-[#0369A1]">
-                          <p className="font-mono font-semibold truncate">
-                            Wajib Gamepass: {formatRobux(order.gamepassPriceRequired)} R$
-                            {order.gamepassUrl ? ` · ${order.gamepassUrl}` : ''}
-                          </p>
-                          {order.gamepassUrl && (
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(`gp-${order.id}`, order.gamepassUrl!)}
-                              className="inline-flex h-6 items-center gap-1 rounded-md border border-[#7DD3FC] bg-white px-2 text-[11px] font-bold text-[#0369A1] hover:bg-[#E0F2FE] cursor-pointer"
-                            >
-                              {copiedId === `gp-${order.id}` ? <Check className="h-3 w-3 text-[#16A34A]" /> : <Copy className="h-3 w-3" />}
-                              <span>{copiedId === `gp-${order.id}` ? 'Disalin' : 'Salin Link'}</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {/* Via Login: Kartu kredensial terstruktur */}
-                      {order.serviceType === 'robux_instan' && order.hasLoginPassword && (
-                        <ViaLoginCard
-                          order={order}
-                          copiedId={copiedId}
-                          onCopy={handleCopy}
-                          onReveal={() => onOrderAction(order.invoiceCode, { action: 'reveal_login_password' })}
-                          revealedPassword={revealedPasswords[order.invoiceCode]}
-                          isBusy={isBusy}
-                        />
-                      )}
-                      {/* Backup code plain teks untuk layanan lain */}
-                      {order.serviceType !== 'robux_instan' && order.backupCodeNote && (
-                        <p className="mt-1 text-xs text-[#475569]">
-                          Catatan 2FA/Backup: {order.backupCodeNote}
-                        </p>
-                      )}
                     </div>
                   </div>
 
-                  {/* Right: Actions */}
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0">
-                    <StatusDropdown
-                      value={order.status}
-                      disabled={isBusy}
-                      onChange={(newStatus) =>
-                        onOrderAction(order.invoiceCode, {
-                          action: 'update_status',
-                          status: newStatus,
-                        })
-                      }
-                    />
-
-                    {/* Tandai Selesai — Via Username & Via Login */}
-                    {(order.serviceType === 'robux_username' ||
-                      order.serviceType === 'robux_instan' ||
-                      order.serviceType === 'item_game') &&
-                      (order.status === 'paid' || order.status === 'processing') && (
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        disabled={isBusy}
-                        onClick={() =>
-                          onOrderAction(order.invoiceCode, { action: 'mark_sent' })
-                        }
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#15803D] px-3.5 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer shadow-xs"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Check className="h-3.5 w-3.5" />
-                        )}
-                        <span>Tandai Selesai</span>
-                      </motion.button>
-                    )}
-
-                    {/* Kirim Otomatis — Khusus Pending 5 Hari */}
-                    {order.serviceType === 'robux_5hari' &&
-                      (order.status === 'paid' || order.status === 'processing') && (
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        disabled={isBusy}
-                        onClick={() =>
-                          onOrderAction(order.invoiceCode, {
-                            action: 'dispatch_5hari',
-                          })
-                        }
-                        className="blx-sheen-btn inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-3.5 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer shadow-xs"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Send className="h-3.5 w-3.5" />
-                        )}
-                        <span>Kirim Otomatis</span>
-                      </motion.button>
-                    )}
-
-                    {order.hasLoginPassword && order.serviceType === 'robux_instan' && (
-                      <span className="text-xs text-[#64748B] hidden">credential card shown below</span>
-                    )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="hidden sm:inline font-mono text-xs font-bold text-[#0F172A] tabular-nums">
+                      {formatIDR(order.totalAmount)}
+                    </span>
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] text-[#475569] transition-transform ${
+                        isExpanded ? 'rotate-180 text-[#0047FF] border-[#BFDBFE] bg-[#EFF6FF]' : ''
+                      }`}
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </span>
                   </div>
                 </div>
 
-                {order.dispatchLogs.length > 0 && (
-                  <div className="mt-3 border-t border-[#E8EEF6] pt-2.5 text-xs text-[#526075]">
-                    Log terakhir:{' '}
-                    <span className="font-medium text-[#334155]">
-                      {
-                        order.dispatchLogs[order.dispatchLogs.length - 1]
-                          ?.message
-                      }
-                    </span>
-                  </div>
-                )}
+                {/* Collapsible Dropdown Detail Panel */}
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: ADMIN_EASE }}
+                      className="overflow-hidden border-t border-[#EEF2F7]"
+                    >
+                      <div className="p-3 sm:p-4 space-y-3 bg-[#FAFBFD]/60">
+                        {/* Compact 4-Metric Strip */}
+                        <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#EEF2F7] bg-white px-2.5 py-2 text-[11px] sm:grid-cols-4">
+                          <div className="min-w-0">
+                            <span className="block text-[10px] text-[#64748B]">WhatsApp</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopy(`wa-${order.id}`, order.customerWhatsapp)
+                              }
+                              className="inline-flex items-center gap-1 font-mono font-semibold text-[#0F172A] hover:text-[#003EE0] cursor-pointer truncate max-w-full"
+                              title="Salin WhatsApp pembeli"
+                            >
+                              <span className="truncate">{order.customerWhatsapp}</span>
+                              {copiedId === `wa-${order.id}` ? (
+                                <Check className="h-2.5 w-2.5 shrink-0 text-[#16A34A]" />
+                              ) : (
+                                <Copy className="h-2.5 w-2.5 shrink-0 text-[#64748B]" />
+                              )}
+                            </button>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-[#64748B]">Total Bayar</span>
+                            <strong className="font-mono font-bold text-[#0F172A] tabular-nums">
+                              {formatIDR(order.totalAmount)}
+                            </strong>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-[10px] text-[#64748B]">Metode</span>
+                            <span className="block font-medium text-[#334155] truncate">
+                              {order.paymentChannelName}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-[10px] text-[#64748B]">Waktu</span>
+                            <span className="block font-medium text-[#334155] truncate">
+                              {new Date(order.createdAt).toLocaleString('id-ID', {
+                                day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                        </div>
+
+                        {order.gamepassPriceRequired && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1.5 text-[11px] text-[#0369A1]">
+                            <p className="font-mono font-semibold truncate">
+                              Wajib Gamepass: {formatRobux(order.gamepassPriceRequired)} R$
+                              {order.gamepassUrl ? ` · ${order.gamepassUrl}` : ''}
+                            </p>
+                            {order.gamepassUrl && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(`gp-${order.id}`, order.gamepassUrl!)}
+                                className="inline-flex h-6 items-center gap-1 rounded-md border border-[#7DD3FC] bg-white px-2 text-[11px] font-bold text-[#0369A1] hover:bg-[#E0F2FE] cursor-pointer"
+                              >
+                                {copiedId === `gp-${order.id}` ? <Check className="h-3 w-3 text-[#16A34A]" /> : <Copy className="h-3 w-3" />}
+                                <span>{copiedId === `gp-${order.id}` ? 'Disalin' : 'Salin Link'}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {order.serviceType === 'robux_instan' && order.hasLoginPassword && (
+                          <ViaLoginCard
+                            order={order}
+                            copiedId={copiedId}
+                            onCopy={handleCopy}
+                            onReveal={() => onOrderAction(order.invoiceCode, { action: 'reveal_login_password' })}
+                            revealedPassword={revealedPasswords[order.invoiceCode]}
+                            isBusy={isBusy}
+                          />
+                        )}
+
+                        {order.serviceType !== 'robux_instan' && order.backupCodeNote && (
+                          <p className="text-xs text-[#475569]">
+                            Catatan 2FA/Backup: {order.backupCodeNote}
+                          </p>
+                        )}
+
+                        {/* Actions */}
+                        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                          <StatusDropdown
+                            value={order.status}
+                            disabled={isBusy}
+                            onChange={(newStatus) =>
+                              onOrderAction(order.invoiceCode, {
+                                action: 'update_status',
+                                status: newStatus,
+                              })
+                            }
+                          />
+
+                          {(order.serviceType === 'robux_username' ||
+                            order.serviceType === 'robux_instan' ||
+                            order.serviceType === 'item_game') &&
+                            (order.status === 'paid' || order.status === 'processing') && (
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              disabled={isBusy}
+                              onClick={() =>
+                                onOrderAction(order.invoiceCode, { action: 'mark_sent' })
+                              }
+                              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#15803D] px-3.5 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer shadow-xs"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5" />
+                              )}
+                              <span>Tandai Selesai</span>
+                            </motion.button>
+                          )}
+
+                          {order.serviceType === 'robux_5hari' &&
+                            (order.status === 'paid' || order.status === 'processing') && (
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              disabled={isBusy}
+                              onClick={() =>
+                                onOrderAction(order.invoiceCode, {
+                                  action: 'dispatch_5hari',
+                                })
+                              }
+                              className="blx-sheen-btn inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-3.5 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer shadow-xs"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Send className="h-3.5 w-3.5" />
+                              )}
+                              <span>Kirim Otomatis</span>
+                            </motion.button>
+                          )}
+                        </div>
+
+                        {order.dispatchLogs.length > 0 && (
+                          <div className="border-t border-[#E8EEF6] pt-2 text-[11px] text-[#526075]">
+                            Log terakhir:{' '}
+                            <span className="font-medium text-[#334155]">
+                              {
+                                order.dispatchLogs[order.dispatchLogs.length - 1]
+                                  ?.message
+                              }
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             );
           })}

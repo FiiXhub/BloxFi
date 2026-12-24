@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Clock,
   Gamepad2,
@@ -390,20 +390,47 @@ export function AdminItemsPanel({
   onAddGameItem,
   onSaveCatalog,
 }: AdminItemsPanelProps) {
-  return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Add New Item Form */}
-      <div className="lg:col-span-4 rounded-2xl blx-luxury-card p-4 sm:p-5 h-fit">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
-            <Gamepad2 className="h-4 w-4" />
-          </span>
-          <h3 className="font-display text-base font-bold text-[#0F172A]">
-            Tambah Item Game Baru
-          </h3>
-        </div>
+  const [modalOpen, setModalOpen] = useState(false);
 
-        <div className="mt-4 space-y-3">
+  return (
+    <div className="space-y-4">
+      {/* Add Item Popup Modal */}
+      <AnimatePresence>
+        {modalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setModalOpen(false)}
+              className="absolute inset-0 bg-[#0F172A]/50 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.2, ease: ADMIN_EASE }}
+              className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-5 shadow-2xl border border-[#DCE4F0]"
+            >
+              <div className="flex items-center justify-between border-b border-[#EEF2F7] pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                    <Gamepad2 className="h-4 w-4" />
+                  </span>
+                  <h3 className="font-display text-base font-bold text-[#0F172A]">
+                    Tambah Item Game Baru
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DCE4F0] text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-3">
           {/* Banner Image Uploader for New Item */}
           <div>
             <label className="block text-xs font-semibold text-[#334155]">
@@ -563,41 +590,57 @@ export function AdminItemsPanel({
             </div>
           </div>
 
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.97 }}
-            disabled={saving || uploadingTarget !== null}
-            onClick={onAddGameItem}
-            className="blx-sheen-btn flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Tambahkan ke Katalog</span>
-          </motion.button>
-        </div>
-      </div>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  disabled={saving || uploadingTarget !== null}
+                  onClick={() => {
+                    onAddGameItem();
+                    setModalOpen(false);
+                  }}
+                  className="blx-sheen-btn flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Tambahkan ke Katalog</span>
+                </motion.button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
-      {/* Active Catalog List */}
-      <div className="lg:col-span-8 rounded-2xl blx-luxury-card p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF2F7] pb-3.5">
+      {/* Active Catalog List (Full Width) */}
+      <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#EEF2F7] pb-3.5">
           <div>
             <h3 className="font-display text-base font-bold text-[#0F172A]">
               Katalog Item Aktif ({itemsState.length})
             </h3>
             <p className="text-xs text-[#526075]">
-              Unggah gambar banner item, atur harga IDR, kontrol stok, lalu klik
-              Simpan Katalog.
+              Unggah gambar banner item, atur harga IDR, kontrol stok, lalu klik Simpan Katalog.
             </p>
           </div>
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.97 }}
-            disabled={saving || uploadingTarget !== null}
-            onClick={onSaveCatalog}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>Simpan Katalog</span>
-          </motion.button>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setModalOpen(true)}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0047FF] px-3.5 text-xs font-semibold text-white hover:brightness-105 cursor-pointer shadow-xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Item Game</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              disabled={saving || uploadingTarget !== null}
+              onClick={onSaveCatalog}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-3.5 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>Simpan</span>
+            </motion.button>
+          </div>
         </div>
 
         <div className="mt-3.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">

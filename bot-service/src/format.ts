@@ -64,6 +64,44 @@ export function formatNewOrder(order: any): string {
   return lines.join('\n');
 }
 
+export function formatOrderProcessing(order: any): string {
+  const item = order.itemName
+    ? `${order.gameName}: _${order.itemName}_`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `🔄 *Pesanan Sedang Diproses!*`,
+    `━━━━━━━━━━━━━━━━`,
+    `Halo ${formatRobloxIdentity(order)}! 👋`,
+    ``,
+    `Admin kami sedang memproses pesananmu:`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `💎 Pesanan: ${item}`,
+    `🔗 Pantau Status: ${invoiceLink(order)}`,
+    `━━━━━━━━━━━━━━━━`,
+    `Mohon tunggu sebentar ya, kami akan mengirim notifikasi kembali begitu pesanan selesai dikirim! 🙏`,
+    `_BloxFi.id — Top Up Robux & Item Roblox Terpercaya_`,
+  ].join('\n');
+}
+
+export function formatOrderExpired(order: any): string {
+  const item = order.itemName
+    ? `${order.gameName}: *${order.itemName}*`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `⌛ *INVOICE KADALUARSA / DIBATALKAN*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `👤 Akun Roblox: ${formatRobloxIdentity(order)}`,
+    `💎 Pesanan: ${item}`,
+    `💰 Total: *${idr(order.totalAmount)}*`,
+    `💳 Metode: *${order.paymentChannelName}* (${order.paymentMode})`,
+    `📱 WA Buyer: *${order.customerWhatsapp}*`,
+    `🔗 Detail: ${invoiceLink(order)}`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `_Batas waktu pembayaran telah habis atau transaksi dibatalkan._`,
+  ].join('\n');
+}
+
 export function formatOrderComplete(order: any): string {
   const item = order.itemName
     ? `${order.gameName}: _${order.itemName}_`

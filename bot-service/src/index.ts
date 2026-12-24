@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
-import { initTables, getConfig, updateConfig } from './db.js';
-import { connect, disconnect, shutdown, sendNewOrder, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getStatus } from './bot.js';
+import { initTables, getConfig, updateConfig, listWaAdmins, upsertWaAdmin, deleteWaAdmin } from './db.js';
+import { connect, disconnect, shutdown, sendNewOrder, sendOrderProcessing, sendOrderExpired, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getStatus } from './bot.js';
 
 process.on('uncaughtException', (err) => {
   console.error('[Bot] uncaughtException:', err?.message || err);
@@ -34,14 +34,18 @@ app.get('/status', auth, async (_req, res) => {
   try {
     const runtime = getStatus();
     const cfg = await getConfig();
+    const admins = await listWaAdmins();
     res.json({
       ...runtime,
       botPhone: cfg.bot_phone,
       groupJid: cfg.group_jid,
+      expiredGroupJid: cfg.expired_group_jid || null,
       notifyNewOrder: cfg.notify_new_order,
       notifyComplete: cfg.notify_complete,
+      notifyExpired: cfg.notify_expired ?? true,
       isConnected: cfg.is_connected,
       connectedAt: cfg.connected_at,
+      admins,
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -82,20 +86,78 @@ app.get('/groups', auth, async (_req, res) => {
 });
 
 app.post('/groups/select', auth, async (req, res) => {
-  const { groupJid, groupName, notifyNewOrder, notifyComplete } = req.body;
+  const { groupJid, groupName, groupType, notifyNewOrder, notifyComplete, notifyExpired } = req.body;
   if (!groupJid) { res.status(400).json({ error: 'groupJid diperlukan' }); return; }
-  await updateConfig({
-    group_jid: groupJid,
-    ...(notifyNewOrder !== undefined && { notify_new_order: notifyNewOrder }),
-    ...(notifyComplete !== undefined && { notify_complete: notifyComplete }),
-  });
-  if (groupName) await sendWelcome(groupJid, groupName);
+  if (groupType === 'expired') {
+    await updateConfig({
+      expired_group_jid: groupJid,
+      ...(notifyExpired !== undefined && { notify_expired: notifyExpired }),
+    });
+  } else {
+    await updateConfig({
+      group_jid: groupJid,
+      ...(notifyNewOrder !== undefined && { notify_new_order: notifyNewOrder }),
+      ...(notifyComplete !== undefined && { notify_complete: notifyComplete }),
+    });
+    if (groupName) await sendWelcome(groupJid, groupName);
+  }
   res.json({ saved: true });
+});
+
+// ─── Multi-Admin RBAC ─────────────────────────────────────────────────────────
+app.get('/admins', auth, async (_req, res) => {
+  const admins = await listWaAdmins();
+  res.json({ admins });
+});
+
+app.post('/admins', auth, async (req, res) => {
+  const { phone, name, role, permissions } = req.body as {
+    phone?: string;
+    name?: string;
+    role?: 'super_admin' | 'order_admin';
+    permissions?: string[];
+  };
+  let digits = (phone || '').replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  if (!digits || digits.length < 7) {
+    res.status(400).json({ error: 'Nomor WhatsApp tidak valid.' });
+    return;
+  }
+  const cleanRole = role === 'super_admin' ? 'super_admin' : 'order_admin';
+  const cleanPerms = cleanRole === 'super_admin'
+    ? ['orders', 'stock', 'price', 'items']
+    : Array.isArray(permissions) && permissions.length > 0
+      ? permissions
+      : ['orders'];
+  await upsertWaAdmin({
+    phone: digits,
+    name: (name || 'Admin').trim(),
+    role: cleanRole,
+    permissions: cleanPerms,
+  });
+  const admins = await listWaAdmins();
+  res.json({ saved: true, admins });
+});
+
+app.delete('/admins/:phone', auth, async (req, res) => {
+  await deleteWaAdmin(req.params.phone);
+  const admins = await listWaAdmins();
+  res.json({ deleted: true, admins });
 });
 
 // ─── Notify ───────────────────────────────────────────────────────────────────
 app.post('/notify/new-order', auth, async (req, res) => {
   await sendNewOrder(req.body);
+  res.json({ sent: true });
+});
+
+app.post('/notify/order-processing', auth, async (req, res) => {
+  await sendOrderProcessing(req.body);
+  res.json({ sent: true });
+});
+
+app.post('/notify/order-expired', auth, async (req, res) => {
+  await sendOrderExpired(req.body);
   res.json({ sent: true });
 });
 

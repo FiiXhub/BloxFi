@@ -9,11 +9,13 @@ import {
   Loader2,
   MessageCircle,
   Phone,
+  Plus,
   Power,
   QrCode,
   RefreshCw,
   Shield,
   Smartphone,
+  Trash2,
   Users,
   Wifi,
   WifiOff,
@@ -21,17 +23,27 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
+interface WaAdminItem {
+  phone: string;
+  name: string;
+  role: 'super_admin' | 'order_admin';
+  permissions: string[];
+}
+
 interface WaStatus {
   status: 'disconnected' | 'connecting' | 'connected' | 'pairing_qr' | 'pairing_code';
   qrCode: string | null;
   pairingCode: string | null;
   botPhone: string | null;
   groupJid: string | null;
+  expiredGroupJid?: string | null;
   notifyNewOrder: boolean;
   notifyComplete: boolean;
+  notifyExpired?: boolean;
   isConnected: boolean;
   connectedAt: string | null;
   error?: string | null;
+  admins?: WaAdminItem[];
 }
 
 interface WaGroup {
@@ -55,8 +67,17 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
   const [groups, setGroups] = useState<WaGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState('');
+  const [selectedExpiredGroup, setSelectedExpiredGroup] = useState('');
   const [savingGroup, setSavingGroup] = useState(false);
+  const [savingExpiredGroup, setSavingExpiredGroup] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  // Multi-admin RBAC state
+  const [adminPhone, setAdminPhone] = useState('');
+  const [adminName, setAdminName] = useState('');
+  const [adminRole, setAdminRole] = useState<'super_admin' | 'order_admin'>('order_admin');
+  const [adminPerms, setAdminPerms] = useState<string[]>(['orders']);
+  const [savingAdmin, setSavingAdmin] = useState(false);
+  const [deletingAdminPhone, setDeletingAdminPhone] = useState<string | null>(null);
   // Simpan QR/pairing code di state lokal agar tidak hilang saat status berubah (v2)
   const [savedQr, setSavedQr] = useState<string | null>(null);
   const [savedPairingCode, setSavedPairingCode] = useState<string | null>(null);
@@ -145,6 +166,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
       if (res.ok && data.groups) {
         setGroups(data.groups);
         if (status?.groupJid) setSelectedGroup(status.groupJid);
+        if (status?.expiredGroupJid) setSelectedExpiredGroup(status.expiredGroupJid);
       } else {
         setFeedback({ type: 'error', text: data.error || 'Gagal memuat grup.' });
       }
@@ -155,23 +177,31 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
     }
   }
 
-  async function handleSaveGroup() {
-    if (!selectedGroup) return;
-    setSavingGroup(true);
+  async function handleSaveGroup(groupType: 'order' | 'expired' = 'order') {
+    const targetJid = groupType === 'expired' ? selectedExpiredGroup : selectedGroup;
+    if (!targetJid) return;
+    if (groupType === 'expired') setSavingExpiredGroup(true);
+    else setSavingGroup(true);
     try {
       const res = await fetch('/api/admin/whatsapp/groups', {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          groupJid: selectedGroup,
-          groupName: groups.find((g) => g.jid === selectedGroup)?.name || 'Admin BloxFi',
+          groupJid: targetJid,
+          groupName: groups.find((g) => g.jid === targetJid)?.name || 'Admin BloxFi',
+          groupType,
           notifyNewOrder: true,
           notifyComplete: true,
         }),
       });
       const data = await res.json() as { saved?: boolean; message?: string; error?: string };
       if (res.ok) {
-        setFeedback({ type: 'success', text: data.message || 'Grup berhasil disimpan.' });
+        setFeedback({
+          type: 'success',
+          text: groupType === 'expired'
+            ? 'Grup notifikasi kadaluarsa berhasil disimpan.'
+            : (data.message || 'Grup notifikasi order berhasil disimpan.'),
+        });
         await fetchStatus();
       } else {
         setFeedback({ type: 'error', text: data.error || 'Gagal simpan grup.' });
@@ -179,7 +209,63 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
     } catch {
       setFeedback({ type: 'error', text: 'Gagal simpan grup.' });
     } finally {
-      setSavingGroup(false);
+      if (groupType === 'expired') setSavingExpiredGroup(false);
+      else setSavingGroup(false);
+    }
+  }
+
+  function toggleAdminPerm(perm: string) {
+    setAdminPerms((prev) =>
+      prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm]
+    );
+  }
+
+  async function handleSaveAdmin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminPhone.trim()) return;
+    setSavingAdmin(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/admins', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          phone: adminPhone.trim(),
+          name: adminName.trim() || 'Admin',
+          role: adminRole,
+          permissions: adminRole === 'super_admin' ? ['orders', 'stock', 'price', 'items'] : adminPerms,
+        }),
+      });
+      const data = await res.json() as { saved?: boolean; error?: string };
+      if (res.ok && data.saved) {
+        setAdminPhone('');
+        setAdminName('');
+        setFeedback({ type: 'success', text: 'Admin WhatsApp & hak akses berhasil disimpan (aktif real-time).' });
+        await fetchStatus();
+      } else {
+        setFeedback({ type: 'error', text: data.error || 'Gagal menyimpan admin.' });
+      }
+    } catch {
+      setFeedback({ type: 'error', text: 'Gagal menyimpan admin.' });
+    } finally {
+      setSavingAdmin(false);
+    }
+  }
+
+  async function handleDeleteAdmin(targetPhone: string) {
+    setDeletingAdminPhone(targetPhone);
+    try {
+      const res = await fetch(`/api/admin/whatsapp/admins?phone=${encodeURIComponent(targetPhone)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setFeedback({ type: 'success', text: `Admin +${targetPhone} dihapus.` });
+        await fetchStatus();
+      }
+    } catch {
+      setFeedback({ type: 'error', text: 'Gagal menghapus admin.' });
+    } finally {
+      setDeletingAdminPhone(null);
     }
   }
 
@@ -364,7 +450,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-[#0F172A] flex items-center gap-2">
               <Users className="h-4 w-4 text-[#0047FF]" />
-              Pilih Grup Notifikasi
+              Pengaturan Grup Notifikasi
             </h3>
             {status?.groupJid && (
               <span className="inline-flex items-center gap-1 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] px-2 py-0.5 text-[11px] font-semibold text-[#15803D]">
@@ -373,15 +459,14 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
             )}
           </div>
 
-          <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3.5 text-xs text-[#0047FF] space-y-1">
+          <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#0047FF] space-y-1">
             <p className="font-bold flex items-center gap-1.5">
-              <Shield className="h-3.5 w-3.5" /> Cara menggunakan bot di grup:
+              <Shield className="h-3.5 w-3.5" /> Perintah Bot di Grup:
             </p>
-            <ul className="space-y-0.5 text-[#0047FF]/80 ml-5 list-disc">
-              <li>Tambahkan nomor bot ke grup WhatsApp kamu</li>
-              <li>Pilih grup dari daftar di bawah</li>
-              <li>Order baru otomatis dikirim ke grup ini</li>
-              <li>Reply pesan order dengan <strong>done</strong> untuk selesaikan transaksi</li>
+            <ul className="space-y-0.5 text-[#0047FF]/85 ml-5 list-disc">
+              <li>Reply pesan order dengan <strong>done</strong> (selesai) atau <strong>diproses</strong> (sedang diproses)</li>
+              <li>Ketik <strong>menu</strong> untuk lihat perintah <strong>stok</strong>, <strong>harga</strong>, &amp; <strong>item</strong></li>
+              <li>Pilih grup terpisah atau sama untuk notif <strong>Order Baru</strong> &amp; <strong>Invoice Kadaluarsa</strong></li>
             </ul>
           </div>
 
@@ -392,41 +477,170 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
               {loadingGroups ? 'Memuat grup...' : 'Muat Daftar Grup'}
             </button>
           ) : (
-            <div className="space-y-2">
-              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                {groups.map((g) => (
-                  <button key={g.jid} type="button"
-                    onClick={() => setSelectedGroup(g.jid)}
-                    className={`w-full flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-all cursor-pointer ${
-                      selectedGroup === g.jid
-                        ? 'border-[#0047FF] bg-[#EFF6FF] text-[#0047FF] ring-1 ring-[#0047FF]/15'
-                        : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#BFDBFE]'
-                    }`}>
-                    <div className={`h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border ${
-                      selectedGroup === g.jid ? 'border-[#BFDBFE] bg-[#DBEAFE]' : 'border-[#E2E8F0] bg-[#F8FAFD]'
-                    }`}>
-                      <Users className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold truncate">{g.name}</p>
-                      <p className={`text-[10px] truncate ${selectedGroup === g.jid ? 'text-[#0047FF]/60' : 'text-[#94A3B8]'}`}>
-                        {g.jid.split('@')[0]}
-                      </p>
-                    </div>
-                    {selectedGroup === g.jid && <Check className="h-4 w-4 shrink-0" />}
-                  </button>
-                ))}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {/* Grup Order Baru */}
+              <div className="space-y-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3">
+                <p className="text-xs font-bold text-[#0F172A]">1. Grup Order Baru &amp; Perintah Admin</p>
+                <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                  {groups.map((g) => (
+                    <button key={`ord-${g.jid}`} type="button"
+                      onClick={() => setSelectedGroup(g.jid)}
+                      className={`w-full flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer ${
+                        selectedGroup === g.jid
+                          ? 'border-[#0047FF] bg-[#EFF6FF] text-[#0047FF]'
+                          : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#BFDBFE]'
+                      }`}>
+                      <Users className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate flex-1 font-semibold">{g.name}</span>
+                      {selectedGroup === g.jid && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" disabled={!selectedGroup || savingGroup} onClick={() => void handleSaveGroup('order')}
+                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#15803D] to-[#16A34A] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer">
+                  {savingGroup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  Simpan Grup Order
+                </button>
               </div>
 
-              <button type="button" disabled={!selectedGroup || savingGroup} onClick={() => void handleSaveGroup()}
-                className="blx-sheen-btn flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#15803D] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer shadow-sm">
-                {savingGroup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                Simpan & Aktifkan Grup
-              </button>
+              {/* Grup Invoice Kadaluarsa */}
+              <div className="space-y-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3">
+                <p className="text-xs font-bold text-[#0F172A]">2. Grup Invoice Kadaluarsa (Expired)</p>
+                <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                  {groups.map((g) => (
+                    <button key={`exp-${g.jid}`} type="button"
+                      onClick={() => setSelectedExpiredGroup(g.jid)}
+                      className={`w-full flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer ${
+                        selectedExpiredGroup === g.jid
+                          ? 'border-[#B45309] bg-[#FFFBEB] text-[#B45309]'
+                          : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#FDE68A]'
+                      }`}>
+                      <Users className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate flex-1 font-semibold">{g.name}</span>
+                      {selectedExpiredGroup === g.jid && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" disabled={!selectedExpiredGroup || savingExpiredGroup} onClick={() => void handleSaveGroup('expired')}
+                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer">
+                  {savingExpiredGroup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  Simpan Grup Kadaluarsa
+                </button>
+              </div>
             </div>
           )}
         </div>
       )}
+
+      {/* Multi-Admin WhatsApp RBAC */}
+      <div className="rounded-2xl blx-luxury-card p-4 sm:p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-sm font-bold text-[#0F172A] flex items-center gap-2">
+              <Shield className="h-4 w-4 text-[#0047FF]" />
+              Hak Akses Admin WhatsApp (Real-Time)
+            </h3>
+            <p className="text-xs text-[#526075] mt-0.5">
+              Tentukan nomor WhatsApp mana saja yang boleh menjalankan perintah bot beserta tugasnya. (Jika kosong, semua admin grup diizinkan).
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={(e) => void handleSaveAdmin(e)} className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3.5 space-y-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <input
+              type="text"
+              value={adminName}
+              onChange={(e) => setAdminName(e.target.value)}
+              placeholder="Nama Admin (cth: Admin Budi)"
+              className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F172A] focus:border-[#0047FF] focus:outline-none"
+            />
+            <input
+              type="tel"
+              required
+              value={adminPhone}
+              onChange={(e) => setAdminPhone(e.target.value)}
+              placeholder="No WA (08xx / 628xx)"
+              className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 font-mono text-xs text-[#0F172A] focus:border-[#0047FF] focus:outline-none"
+            />
+            <select
+              value={adminRole}
+              onChange={(e) => {
+                const r = e.target.value as 'super_admin' | 'order_admin';
+                setAdminRole(r);
+                if (r === 'super_admin') setAdminPerms(['orders', 'stock', 'price', 'items']);
+                else setAdminPerms(['orders']);
+              }}
+              className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:border-[#0047FF] focus:outline-none"
+            >
+              <option value="order_admin">Order Admin (Custom Izin)</option>
+              <option value="super_admin">Super Admin (Semua Izin)</option>
+            </select>
+          </div>
+
+          {adminRole === 'order_admin' && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-1">
+              {[
+                { id: 'orders', label: 'Proses Order (done/diproses)' },
+                { id: 'stock', label: 'Kelola Stok (stok/ya)' },
+                { id: 'price', label: 'Kelola Harga (setharga)' },
+                { id: 'items', label: 'Kelola Item (setitem)' },
+              ].map((perm) => (
+                <label key={perm.id} className="flex items-center gap-2 rounded-lg border border-[#DCE4F0] bg-white px-2.5 py-2 text-[11px] font-medium text-[#334155] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={adminPerms.includes(perm.id)}
+                    onChange={() => toggleAdminPerm(perm.id)}
+                    className="h-3.5 w-3.5 accent-[#0047FF]"
+                  />
+                  <span>{perm.label}</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={savingAdmin}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0047FF] px-4 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+          >
+            {savingAdmin ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            <span>Simpan Admin WhatsApp</span>
+          </button>
+        </form>
+
+        {(status?.admins?.length ?? 0) > 0 && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {status!.admins!.map((adm) => (
+              <div key={adm.phone} className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE4F0] bg-white p-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-display text-xs font-bold text-[#0F172A] truncate">{adm.name}</p>
+                    <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                      adm.role === 'super_admin' ? 'bg-[#EFF6FF] text-[#0047FF]' : 'bg-[#F1F5F9] text-[#475569]'
+                    }`}>
+                      {adm.role === 'super_admin' ? 'Super Admin' : 'Order Admin'}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[11px] text-[#526075]">+{adm.phone}</p>
+                  <p className="mt-1 text-[10px] text-[#64748B]">
+                    Izin: {Array.isArray(adm.permissions) ? adm.permissions.join(', ') : 'orders'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={deletingAdminPhone === adm.phone}
+                  onClick={() => void handleDeleteAdmin(adm.phone)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                  title="Hapus admin"
+                >
+                  {deletingAdminPhone === adm.phone ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Info status */}
       {isConnected && status?.groupJid && (
@@ -434,7 +648,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
           <p className="font-bold flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4" /> Bot aktif dan siap menerima order
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="rounded-lg bg-white border border-[#BBF7D0] p-2.5">
               <p className="text-[#64748B] text-[10px] uppercase tracking-wide font-bold">Notif Order Baru</p>
               <p className="font-semibold mt-0.5">{status.notifyNewOrder ? '✅ Aktif' : '❌ Nonaktif'}</p>
@@ -442,6 +656,10 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
             <div className="rounded-lg bg-white border border-[#BBF7D0] p-2.5">
               <p className="text-[#64748B] text-[10px] uppercase tracking-wide font-bold">Notif Selesai ke Buyer</p>
               <p className="font-semibold mt-0.5">{status.notifyComplete ? '✅ Aktif' : '❌ Nonaktif'}</p>
+            </div>
+            <div className="rounded-lg bg-white border border-[#BBF7D0] p-2.5">
+              <p className="text-[#64748B] text-[10px] uppercase tracking-wide font-bold">Notif Kadaluarsa</p>
+              <p className="font-semibold mt-0.5">{status.expiredGroupJid ? '✅ Grup Khusus' : '✅ Grup Order'}</p>
             </div>
           </div>
           {status.connectedAt && (

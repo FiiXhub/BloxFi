@@ -135,6 +135,10 @@ export async function POST(req: NextRequest) {
       order.status = 'cancelled';
       order.updatedAt = new Date().toISOString();
       await writeDatabase(db);
+
+      void import('@/lib/whatsapp/proxy').then(({ notifyOrderExpired }) =>
+        notifyOrderExpired(order).catch(() => null)
+      );
     }
 
     return NextResponse.json({ success: true });

@@ -51,11 +51,43 @@ export async function getWaBotGroups() {
   catch { return { groups: [] }; }
 }
 
-export async function selectWaBotGroup(groupJid: string, groupName?: string) {
+export async function selectWaBotGroup(
+  groupJid: string,
+  groupName?: string,
+  groupType: 'order' | 'expired' = 'order'
+) {
   return botFetch('/groups/select', {
     method: 'POST',
-    body: JSON.stringify({ groupJid, groupName, notifyNewOrder: true, notifyComplete: true }),
+    body: JSON.stringify({
+      groupJid,
+      groupName,
+      groupType,
+      notifyNewOrder: true,
+      notifyComplete: true,
+      notifyExpired: true,
+    }),
   });
+}
+
+export async function getWaBotAdmins() {
+  try { return await botFetch('/admins'); }
+  catch { return { admins: [] }; }
+}
+
+export async function saveWaBotAdmin(admin: {
+  phone: string;
+  name: string;
+  role: 'super_admin' | 'order_admin';
+  permissions: string[];
+}) {
+  return botFetch('/admins', {
+    method: 'POST',
+    body: JSON.stringify(admin),
+  });
+}
+
+export async function deleteWaBotAdmin(phone: string) {
+  return botFetch(`/admins/${encodeURIComponent(phone)}`, { method: 'DELETE' });
 }
 
 export async function notifyNewOrder(order: unknown) {
@@ -69,6 +101,16 @@ export async function notifyNewOrder(order: unknown) {
     await botFetch('/notify/new-order', { method: 'POST', body: JSON.stringify(payload) });
   }
   catch (e) { console.warn('[WA Proxy] Gagal notif order baru:', e); }
+}
+
+export async function notifyOrderProcessing(order: unknown) {
+  try { await botFetch('/notify/order-processing', { method: 'POST', body: JSON.stringify(order) }); }
+  catch (e) { console.warn('[WA Proxy] Gagal notif order diproses:', e); }
+}
+
+export async function notifyOrderExpired(order: unknown) {
+  try { await botFetch('/notify/order-expired', { method: 'POST', body: JSON.stringify(order) }); }
+  catch (e) { console.warn('[WA Proxy] Gagal notif order kadaluarsa:', e); }
 }
 
 export async function notifyOrderComplete(order: unknown) {

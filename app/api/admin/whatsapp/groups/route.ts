@@ -14,8 +14,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!verifyAdminToken(extractBearerToken(req)))
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
-  const { groupJid, groupName } = (await req.json()) as { groupJid?: string; groupName?: string };
+  const { groupJid, groupName, groupType } = (await req.json()) as {
+    groupJid?: string;
+    groupName?: string;
+    groupType?: 'order' | 'expired';
+  };
   if (!groupJid) return NextResponse.json({ error: 'groupJid diperlukan.' }, { status: 400 });
-  const data = await selectWaBotGroup(groupJid, groupName);
+  const data = await selectWaBotGroup(groupJid, groupName, groupType === 'expired' ? 'expired' : 'order');
   return NextResponse.json(data);
 }

@@ -146,6 +146,7 @@ export async function PATCH(
     if (body.status && VALID_STATUSES.includes(body.status)) {
       const now = new Date().toISOString();
       const wasPaid = order.status === 'paid';
+      const wasProcessing = order.status === 'processing';
       const wasCompleted = order.status === 'completed';
       order.status = body.status;
       if (body.status === 'paid' && !order.paidAt) {
@@ -175,6 +176,10 @@ export async function PATCH(
       if (body.status === 'paid' && !wasPaid) {
         void import('@/lib/whatsapp/proxy').then(({ notifyNewOrder }) =>
           notifyNewOrder(order).catch(() => null)
+        );
+      } else if (body.status === 'processing' && !wasProcessing) {
+        void import('@/lib/whatsapp/proxy').then(({ notifyOrderProcessing }) =>
+          notifyOrderProcessing(order).catch(() => null)
         );
       } else if (body.status === 'completed' && !wasCompleted) {
         void import('@/lib/whatsapp/proxy').then(({ notifyOrderComplete }) =>

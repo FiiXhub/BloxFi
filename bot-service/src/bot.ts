@@ -23,9 +23,12 @@ import {
   markOrderReminderSent,
   getConfig,
   updateConfig,
+  listWaAdmins,
 } from './db.js';
 import {
   formatNewOrder,
+  formatOrderProcessing,
+  formatOrderExpired,
   formatOrderComplete,
   formatOrderReminder,
   formatOrderProcessingDelay,
@@ -212,6 +215,36 @@ async function callInternalBotApi(path: string, method: 'GET' | 'POST', body?: R
   return { ok: res.ok, status: res.status, json };
 }
 
+async function resolveSenderPhone(msg: any): Promise<string> {
+  const rawJid = msg?.key?.participant || msg?.participant || msg?.key?.remoteJid || '';
+  if (!rawJid) return '';
+  if (rawJid.endsWith('@lid') && sock) {
+    try {
+      const lidUser = rawJid.split('@')[0].split(':')[0];
+      const mapped = await (sock as any).signalRepository?.lidMapping?.getPNForLID?.(rawJid)
+        || await getSessionKey(`key:lid-mapping:${lidUser}_reverse`);
+      if (mapped) return normalizePhone(String(mapped).split('@')[0].split(':')[0]);
+    } catch {}
+  }
+  return normalizePhone(rawJid.split('@')[0].split(':')[0]);
+}
+
+async function hasPermission(
+  msg: any,
+  perm: 'orders' | 'stock' | 'price' | 'items'
+): Promise<boolean> {
+  const admins = await listWaAdmins();
+  // Jika belum ada admin yang didaftarkan di panel, izinkan agar tidak terkunci
+  if (!admins.length) return true;
+  const senderPhone = await resolveSenderPhone(msg);
+  if (!senderPhone) return false;
+  const found = admins.find((a) => normalizePhone(a.phone) === senderPhone);
+  if (!found) return false;
+  if (found.role === 'super_admin') return true;
+  const perms = Array.isArray(found.permissions) ? found.permissions : [];
+  return perms.includes(perm);
+}
+
 async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean> {
   const rawText = (
     msg.message?.conversation ||
@@ -225,6 +258,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
   if (lower === 'ya' || lower === 'yes') {
     const pending = pendingStockConfirm.get(groupJid);
     if (!pending) return false;
+    if (!(await hasPermission(msg, 'stock'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Stok*.');
+      return true;
+    }
     if (Date.now() > pending.expiresAt) {
       pendingStockConfirm.delete(groupJid);
       await sendWithOptionalAvatar(groupJid, '⏰ Konfirmasi stok sudah kedaluwarsa. Ulangi perintah `stok <username> <jumlah>`.');
@@ -263,6 +300,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
 
   // 3. Cek harga website
   if (lower === 'harga' || lower === 'cekharga') {
+    if (!(await hasPermission(msg, 'price'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga*.');
+      return true;
+    }
     const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
     await sendWithOptionalAvatar(groupJid, ok ? formatPriceList(json) : `❌ Gagal mengambil harga: ${json.error || 'Error'}`);
     return true;
@@ -271,6 +312,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
   // 4. Ubah harga: setharga <username|login|5hari> ...
   const setHargaMatch = rawText.match(/^setharga\s+(username|login|5hari)\s+(.+)$/i);
   if (setHargaMatch) {
+    if (!(await hasPermission(msg, 'price'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga*.');
+      return true;
+    }
     const svc = setHargaMatch[1].toLowerCase();
     const args = setHargaMatch[2].trim().split(/\s+/);
     let tier: number | undefined;
@@ -308,6 +353,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
 
   // 5. Cek stok
   if (lower === 'stok' || lower === 'stock' || lower === 'cekstok') {
+    if (!(await hasPermission(msg, 'stock'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Stok*.');
+      return true;
+    }
     const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
     await sendWithOptionalAvatar(groupJid, ok ? formatStockList(json) : `❌ Gagal mengambil stok: ${json.error || 'Error'}`);
     return true;
@@ -316,6 +365,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
   // 6. Tambah/update stok: stok <username> <jumlah>
   const stokMatch = rawText.match(/^(?:stok|stock)\s+@?([a-zA-Z0-9_]{3,20})\s+(\d+)$/i);
   if (stokMatch) {
+    if (!(await hasPermission(msg, 'stock'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Stok*.');
+      return true;
+    }
     const username = stokMatch[1];
     const balance = parseInt(stokMatch[2], 10);
     const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
@@ -354,6 +407,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
 
   // 7. Katalog Item Game
   if (lower === 'item' || lower === 'items' || lower === 'cekitem') {
+    if (!(await hasPermission(msg, 'items'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Item*.');
+      return true;
+    }
     const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
     await sendWithOptionalAvatar(groupJid, ok ? formatItemList(json) : `❌ Gagal mengambil item: ${json.error || 'Error'}`);
     return true;
@@ -361,6 +418,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
 
   const setItemMatch = rawText.match(/^setitem\s+(.+)\s+(\d+)$/i);
   if (setItemMatch) {
+    if (!(await hasPermission(msg, 'items'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Item*.');
+      return true;
+    }
     const query = setItemMatch[1].trim();
     const price = parseInt(setItemMatch[2], 10);
     const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
@@ -381,6 +442,10 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
 
   const stokItemMatch = rawText.match(/^stokitem\s+(.+)\s+(ada|habis)$/i);
   if (stokItemMatch) {
+    if (!(await hasPermission(msg, 'items'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Item*.');
+      return true;
+    }
     const query = stokItemMatch[1].trim();
     const inStock = stokItemMatch[2].toLowerCase() === 'ada';
     const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
@@ -409,43 +474,59 @@ async function handleDone(msg: any, groupJid: string) {
     ''
   ).trim();
   const lower = rawText.toLowerCase();
-  const directMatch = lower.match(/^done\s+(bf\d{6}-[a-z0-9]+)$/i);
-  if (lower !== 'done' && !directMatch) return;
+  const doneDirect = lower.match(/^done\s+(bf\d{6}-[a-z0-9]+)$/i);
+  const procDirect = lower.match(/^(?:diproses|di\s+proses|proses)\s+(bf\d{6}-[a-z0-9]+)$/i);
+  const isDone = lower === 'done' || Boolean(doneDirect);
+  const isProcessing = lower === 'diproses' || lower === 'di proses' || lower === 'proses' || Boolean(procDirect);
 
-  const invoiceCode = directMatch
-    ? directMatch[1].toUpperCase()
-    : await extractInvoiceFromQuoted(msg);
-  if (!invoiceCode) {
-    console.warn('[Bot] Reply "done" terdeteksi tapi invoice code tidak ditemukan');
+  if (!isDone && !isProcessing) return;
+
+  if (!(await hasPermission(msg, 'orders'))) {
+    await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Proses Order*.');
     return;
   }
 
-  console.log(`[Bot] Admin reply "done" → invoice ${invoiceCode}`);
+  const invoiceCode = doneDirect
+    ? doneDirect[1].toUpperCase()
+    : procDirect
+      ? procDirect[1].toUpperCase()
+      : await extractInvoiceFromQuoted(msg);
+  if (!invoiceCode) {
+    console.warn(`[Bot] Reply "${lower}" terdeteksi tapi invoice code tidak ditemukan`);
+    return;
+  }
+
+  console.log(`[Bot] Admin reply "${lower}" → invoice ${invoiceCode}`);
 
   const appUrl = process.env.APP_URL || 'https://bloxfi.id';
   const secret = process.env.INTERNAL_BOT_SECRET || 'bloxfi-bot-internal';
+
+  const payload = isDone
+    ? { action: 'mark_sent', note: 'Ditandai selesai via WhatsApp Bot' }
+    : { action: 'update_status', status: 'processing', note: 'Sedang diproses admin via WhatsApp Bot' };
 
   try {
     const r = await fetch(`${appUrl}/api/admin/orders/${encodeURIComponent(invoiceCode)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'X-Internal-Secret': secret },
-      body: JSON.stringify({ action: 'mark_sent', note: 'Ditandai selesai via WhatsApp Bot' }),
+      body: JSON.stringify(payload),
     });
     const json: any = await r.json();
 
-    if (r.ok && json.marked) {
-      // Note: PATCH /api/admin/orders/[code] already triggers notifyOrderComplete(order)
+    if (r.ok && (json.marked || json.updated)) {
       if (sock) {
         const sent = await sock.sendMessage(groupJid, {
-          text: `✅ *Done!* Invoice *${invoiceCode}* berhasil ditandai selesai & notifikasi telah dikirim ke buyer.`,
+          text: isDone
+            ? `✅ *Done!* Invoice *${invoiceCode}* berhasil ditandai selesai & notifikasi telah dikirim ke buyer.`
+            : `🔄 *Diproses!* Invoice *${invoiceCode}* ditandai sedang diproses & notifikasi telah dikirim ke buyer.`,
         });
         rememberSentMessage(sent);
       }
     } else {
-      console.warn('[Bot] Gagal mark_sent:', json.error);
+      console.warn('[Bot] Gagal update order:', json.error);
       if (sock) {
         const sent = await sock.sendMessage(groupJid, {
-          text: `⚠️ Gagal menandai *${invoiceCode}*: ${json.error || 'Unknown error'}`,
+          text: `⚠️ Gagal memperbarui *${invoiceCode}*: ${json.error || 'Unknown error'}`,
         });
         rememberSentMessage(sent);
       }
@@ -686,6 +767,32 @@ export async function sendNewOrder(order: any): Promise<void> {
     console.log(`[Bot] Notif order baru ${order.invoiceCode} → grup`);
   } catch (e) {
     console.error('[Bot] Gagal kirim notif:', e);
+  }
+}
+
+export async function sendOrderProcessing(order: any): Promise<void> {
+  if (status !== 'connected' || !sock || !order.customerWhatsapp) return;
+  try {
+    const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
+    if (!jid) return;
+    await sendWithOptionalAvatar(jid, formatOrderProcessing(order), order.robloxAvatarUrl);
+    console.log(`[Bot] Notif diproses → ${jid}`);
+  } catch (e) {
+    console.error('[Bot] Gagal kirim notif diproses:', e);
+  }
+}
+
+export async function sendOrderExpired(order: any): Promise<void> {
+  if (status !== 'connected' || !sock) return;
+  const cfg = await getConfig();
+  const targetGroup = cfg.expired_group_jid || cfg.group_jid;
+  if (!cfg.notify_expired || !targetGroup) return;
+  try {
+    await sock.groupMetadata(targetGroup).catch(() => null);
+    await sendWithOptionalAvatar(targetGroup, formatOrderExpired(order), order.robloxAvatarUrl);
+    console.log(`[Bot] Notif kadaluarsa ${order.invoiceCode} → grup ${targetGroup}`);
+  } catch (e) {
+    console.error('[Bot] Gagal kirim notif kadaluarsa:', e);
   }
 }
 
