@@ -3,6 +3,7 @@ import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
   initAuthCreds,
+  makeCacheableSignalKeyStore,
   proto,
   type WASocket,
   type ConnectionState,
@@ -92,15 +93,15 @@ async function resolveBuyerJid(rawPhone: string): Promise<{ jid: string | null; 
   }
 }
 
-const silentLogger = {
-  level: 'silent',
+const baileyLogger = {
+  level: 'warn',
   trace: () => {},
   debug: () => {},
   info: () => {},
-  warn: () => {},
-  error: () => {},
-  fatal: () => {},
-  child: () => silentLogger,
+  warn: (...args: any[]) => console.warn('[Baileys WARN]', ...args),
+  error: (...args: any[]) => console.error('[Baileys ERR]', ...args),
+  fatal: (...args: any[]) => console.error('[Baileys FATAL]', ...args),
+  child: () => baileyLogger,
 } as any;
 
 function normalizePhone(raw: string): string {
@@ -125,39 +126,40 @@ function closeSocketOnly(): void {
   }
 }
 
-// ─── PostgreSQL auth state (with BufferJSON) ──────────────────────────────────
+// ─── PostgreSQL auth state (with BufferJSON + CacheableSignalKeyStore) ────────
 async function usePgAuthState() {
   const savedCreds = await getSessionKey('creds');
+  const rawKeys = {
+    get: async (type: string, ids: string[]) => {
+      const data: any = {};
+      await Promise.all(
+        ids.map(async (id) => {
+          let v = await getSessionKey(`key:${type}:${id}`);
+          if (v !== null) {
+            if (type === 'app-state-sync-key') {
+              v = proto.Message.AppStateSyncKeyData.fromObject(v);
+            }
+            data[id] = v;
+          }
+        })
+      );
+      return data;
+    },
+    set: async (data: any) => {
+      await Promise.all(
+        Object.entries(data).flatMap(([type, entries]: any) =>
+          Object.entries(entries).map(([id, val]: any) =>
+            val == null
+              ? deleteSessionKey(`key:${type}:${id}`)
+              : setSessionKey(`key:${type}:${id}`, val)
+          )
+        )
+      );
+    },
+  };
   const state: any = {
     creds: savedCreds ?? initAuthCreds(),
-    keys: {
-      get: async (type: string, ids: string[]) => {
-        const data: any = {};
-        await Promise.all(
-          ids.map(async (id) => {
-            let v = await getSessionKey(`key:${type}:${id}`);
-            if (v !== null) {
-              if (type === 'app-state-sync-key') {
-                v = proto.Message.AppStateSyncKeyData.fromObject(v);
-              }
-              data[id] = v;
-            }
-          })
-        );
-        return data;
-      },
-      set: async (data: any) => {
-        await Promise.all(
-          Object.entries(data).flatMap(([type, entries]: any) =>
-            Object.entries(entries).map(([id, val]: any) =>
-              val == null
-                ? deleteSessionKey(`key:${type}:${id}`)
-                : setSessionKey(`key:${type}:${id}`, val)
-            )
-          )
-        );
-      },
-    },
+    keys: makeCacheableSignalKeyStore(rawKeys as any, baileyLogger),
   };
   const saveCreds = async () => setSessionKey('creds', state.creds);
   return { state, saveCreds };
@@ -271,7 +273,7 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     version,
     browser: Browsers.ubuntu('Chrome'),
     auth: state,
-    logger: silentLogger,
+    logger: baileyLogger,
     printQRInTerminal: false,
     connectTimeoutMs: 30_000,
     defaultQueryTimeoutMs: 20_000,
