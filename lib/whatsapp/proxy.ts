@@ -1,0 +1,61 @@
+/**
+ * BloxFi — WhatsApp Bot Service Proxy
+ *
+ * Next.js tidak bisa jalankan Baileys langsung (Node.js native modules).
+ * Semua komunikasi lewat HTTP ke bot-service yang berjalan terpisah.
+ */
+
+const BOT_URL = process.env.BOT_SERVICE_URL || 'http://bloxfi-bot:3001';
+const SECRET  = process.env.INTERNAL_BOT_SECRET || 'bloxfi-bot-internal';
+
+const headers = {
+  'Content-Type': 'application/json',
+  'X-Bot-Secret': SECRET,
+};
+
+async function botFetch(path: string, init?: RequestInit): Promise<any> {
+  const res = await fetch(`${BOT_URL}${path}`, {
+    ...init,
+    headers: { ...headers, ...(init?.headers ?? {}) },
+    signal: AbortSignal.timeout(15_000),
+  });
+  return res.json();
+}
+
+export async function getWaBotStatus() {
+  try { return await botFetch('/status'); }
+  catch { return { status: 'disconnected', error: 'Bot service tidak dapat dihubungi' }; }
+}
+
+export async function connectWaBot(method: 'qr'|'pairing', phone?: string) {
+  return botFetch('/connect', {
+    method: 'POST',
+    body: JSON.stringify({ method, phone }),
+  });
+}
+
+export async function disconnectWaBot() {
+  return botFetch('/disconnect', { method: 'DELETE' });
+}
+
+export async function getWaBotGroups() {
+  try { return await botFetch('/groups'); }
+  catch { return { groups: [] }; }
+}
+
+export async function selectWaBotGroup(groupJid: string, groupName?: string) {
+  return botFetch('/groups/select', {
+    method: 'POST',
+    body: JSON.stringify({ groupJid, groupName, notifyNewOrder: true, notifyComplete: true }),
+  });
+}
+
+export async function notifyNewOrder(order: unknown) {
+  try { await botFetch('/notify/new-order', { method: 'POST', body: JSON.stringify(order) }); }
+  catch (e) { console.warn('[WA Proxy] Gagal notif order baru:', e); }
+}
+
+export async function notifyOrderComplete(order: unknown) {
+  try { await botFetch('/notify/order-complete', { method: 'POST', body: JSON.stringify(order) }); }
+  catch (e) { console.warn('[WA Proxy] Gagal notif order selesai:', e); }
+}

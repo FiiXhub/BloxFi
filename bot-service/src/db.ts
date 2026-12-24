@@ -1,0 +1,65 @@
+import { Pool } from 'pg';
+import 'dotenv/config';
+
+let _pool: Pool | null = null;
+
+export function getPool(): Pool {
+  if (_pool) return _pool;
+  const cs = process.env.STORE_DATABASE_URL || process.env.DATABASE_URL || '';
+  if (!cs) throw new Error('[WA-Bot] DATABASE_URL tidak diset');
+  _pool = new Pool({ connectionString: cs, max: 5, ssl: false });
+  return _pool;
+}
+
+export async function initTables(): Promise<void> {
+  const pool = getPool();
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_session (
+      key TEXT PRIMARY KEY,
+      value JSONB NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_config (
+      id SERIAL PRIMARY KEY,
+      bot_phone TEXT,
+      group_jid TEXT,
+      notify_new_order BOOLEAN DEFAULT TRUE,
+      notify_complete BOOLEAN DEFAULT TRUE,
+      is_connected BOOLEAN DEFAULT FALSE,
+      connected_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
+  await pool.query(`INSERT INTO wa_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
+}
+
+export async function getSessionKey(key: string): Promise<any> {
+  const r = await getPool().query('SELECT value FROM wa_session WHERE key=$1', [key]);
+  return r.rows[0]?.value ?? null;
+}
+export async function setSessionKey(key: string, value: any): Promise<void> {
+  await getPool().query(
+    `INSERT INTO wa_session(key,value,updated_at) VALUES($1,$2::jsonb,NOW())
+     ON CONFLICT(key) DO UPDATE SET value=$2::jsonb,updated_at=NOW()`,
+    [key, JSON.stringify(value)]
+  );
+}
+export async function deleteSessionKey(key: string): Promise<void> {
+  await getPool().query('DELETE FROM wa_session WHERE key=$1', [key]);
+}
+export async function clearAllSessions(): Promise<void> {
+  await getPool().query('DELETE FROM wa_session');
+}
+
+export async function getConfig(): Promise<any> {
+  const r = await getPool().query('SELECT * FROM wa_config WHERE id=1');
+  return r.rows[0] ?? {};
+}
+export async function updateConfig(patch: Record<string,any>): Promise<void> {
+  const keys = Object.keys(patch);
+  if (!keys.length) return;
+  const sets = keys.map((k,i) => `${k}=$${i+1}`).join(',');
+  await getPool().query(`UPDATE wa_config SET ${sets},updated_at=NOW() WHERE id=1`, Object.values(patch));
+}

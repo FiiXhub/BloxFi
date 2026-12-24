@@ -95,13 +95,9 @@ export async function POST(req: NextRequest) {
       await writeDatabase(db);
 
       // Kirim notifikasi WhatsApp ke grup admin (non-blocking)
-      void import('@/lib/whatsapp/client').then(async ({ sendNewOrderNotification, isWaConnected }) => {
-        if (isWaConnected()) {
-          await sendNewOrderNotification(order).catch(e =>
-            console.warn('[WA] Gagal kirim notif order baru:', e)
-          );
-        }
-      });
+      void import('@/lib/whatsapp/proxy').then(({ notifyNewOrder }) =>
+        notifyNewOrder(order).catch(() => null)
+      );
 
       // Untuk robux_5hari: dispatch otomatis via cookie .ROBLOSECURITY (beli Gamepass)
       if (

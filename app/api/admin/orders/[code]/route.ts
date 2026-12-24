@@ -108,13 +108,9 @@ export async function PATCH(
       await writeDatabase(db);
 
       // Kirim notifikasi WhatsApp ke buyer (non-blocking)
-      void import('@/lib/whatsapp/client').then(async ({ sendOrderCompleteNotification, isWaConnected }) => {
-        if (isWaConnected()) {
-          await sendOrderCompleteNotification(order).catch(e =>
-            console.warn('[WA] Gagal kirim notif selesai:', e)
-          );
-        }
-      });
+      void import('@/lib/whatsapp/proxy').then(({ notifyOrderComplete }) =>
+        notifyOrderComplete(order).catch(() => null)
+      );
 
       return NextResponse.json({
         marked: true,
