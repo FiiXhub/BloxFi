@@ -78,16 +78,18 @@ function rememberSentMessage(sent: any): void {
   }
 }
 
-async function resolveBuyerJid(rawPhone: string): Promise<string> {
+async function resolveBuyerJid(rawPhone: string): Promise<{ jid: string | null; checked: boolean }> {
   const phone = normalizePhone(rawPhone);
   const fallback = `${phone}@s.whatsapp.net`;
-  if (!sock || !phone) return fallback;
+  if (!sock || !phone) return { jid: null, checked: true };
   try {
     const results = await sock.onWhatsApp(phone);
     const hit = Array.isArray(results) ? results.find((r: any) => r?.exists) : null;
-    if (hit?.jid) return hit.jid;
-  } catch {}
-  return fallback;
+    if (hit?.jid) return { jid: hit.jid, checked: true };
+    return { jid: null, checked: true };
+  } catch {
+    return { jid: fallback, checked: false };
+  }
 }
 
 const silentLogger = {
@@ -453,7 +455,11 @@ export async function sendOrderComplete(order: any): Promise<void> {
   const cfg = await getConfig();
   if (!cfg.notify_complete) return;
   try {
-    const jid = await resolveBuyerJid(String(order.customerWhatsapp));
+    const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
+    if (!jid) {
+      console.warn(`[Bot] Nomor WA buyer tidak terdaftar: ${order.customerWhatsapp}`);
+      return;
+    }
     const sent = await sock.sendMessage(jid, { text: formatOrderComplete(order) });
     rememberSentMessage(sent);
     console.log(`[Bot] Notif selesai → ${jid}`);
@@ -478,13 +484,21 @@ export async function sendPendingReminders(): Promise<void> {
   for (const order of unpaidOrders) {
     if (!order?.customerWhatsapp || !order?.invoiceCode) continue;
     try {
-      const jid = await resolveBuyerJid(String(order.customerWhatsapp));
+      const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
+      if (!jid) {
+        console.warn(`[Bot] Skip reminder unpaid ${order.invoiceCode}: nomor ${order.customerWhatsapp} tidak terdaftar WA`);
+        await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
+        continue;
+      }
       const sent = await sock.sendMessage(jid, { text: formatOrderReminder(order) });
       rememberSentMessage(sent);
       await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
       console.log(`[Bot] ⏰ Reminder unpaid 10 menit terkirim → ${order.invoiceCode} (${jid})`);
-    } catch (e) {
-      console.error(`[Bot] Gagal kirim reminder unpaid ${order.invoiceCode}:`, e);
+    } catch (e: any) {
+      console.error(`[Bot] Gagal kirim reminder unpaid ${order.invoiceCode}:`, e?.message || e);
+      if (e?.data === 400) {
+        await markOrderReminderSent(order.invoiceCode, 'unpaid_10m').catch(() => null);
+      }
     }
   }
 
@@ -494,9 +508,13 @@ export async function sendPendingReminders(): Promise<void> {
     if (!order?.invoiceCode) continue;
     try {
       if (order.customerWhatsapp) {
-        const jid = await resolveBuyerJid(String(order.customerWhatsapp));
-        const sentBuyer = await sock.sendMessage(jid, { text: formatOrderProcessingDelay(order) });
-        rememberSentMessage(sentBuyer);
+        const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
+        if (jid) {
+          const sentBuyer = await sock.sendMessage(jid, { text: formatOrderProcessingDelay(order) });
+          rememberSentMessage(sentBuyer);
+        } else {
+          console.warn(`[Bot] Skip WA buyer proses ${order.invoiceCode}: nomor ${order.customerWhatsapp} tidak terdaftar WA`);
+        }
       }
       if (cfg.group_jid) {
         await sock.groupMetadata(cfg.group_jid).catch(() => null);
@@ -509,8 +527,11 @@ export async function sendPendingReminders(): Promise<void> {
       }
       await markOrderReminderSent(order.invoiceCode, 'processing_10m');
       console.log(`[Bot] ⏰ Reminder proses >10 menit terkirim → ${order.invoiceCode}`);
-    } catch (e) {
-      console.error(`[Bot] Gagal kirim reminder proses ${order.invoiceCode}:`, e);
+    } catch (e: any) {
+      console.error(`[Bot] Gagal kirim reminder proses ${order.invoiceCode}:`, e?.message || e);
+      if (e?.data === 400) {
+        await markOrderReminderSent(order.invoiceCode, 'processing_10m').catch(() => null);
+      }
     }
   }
 }
