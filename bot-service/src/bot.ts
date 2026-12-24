@@ -145,29 +145,28 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
       pairingCodePrinted = true;
 
       if (opts?.usePairingCode && opts.phone) {
-        // Mode pairing code: request kode 3 detik setelah QR event
+        // Mode pairing code: request SEGERA saat QR event — tidak ada delay
+        // Window untuk request pairing code sangat sempit sebelum WhatsApp disconnect
         status = 'connecting';
-        console.log('[Bot] QR event diterima, menyiapkan pairing code...');
-        setTimeout(async () => {
-          try {
-            const phone = opts.phone!.replace(/\D/g, '');
-            const code = await (sock as any).requestPairingCode(phone);
-            currentPairingCode = code;
-            status = 'pairing_code';
-            console.log(`[Bot] Pairing code: ${code}`);
-            // Auto-retry setelah 60 detik jika belum connected
-            setTimeout(() => {
-              if (status !== 'connected') {
-                pairingCodePrinted = false;
-                console.log('[Bot] Pairing belum berhasil, siap untuk kode baru...');
-              }
-            }, 60_000);
-          } catch (e: any) {
-            console.error('[Bot] Gagal request pairing code:', e.message);
-            pairingCodePrinted = false;
-            status = 'disconnected';
-          }
-        }, 3000);
+        console.log('[Bot] QR event diterima, request pairing code segera...');
+        const phone = opts.phone!.replace(/\D/g, '');
+        try {
+          const code = await (sock as any).requestPairingCode(phone);
+          currentPairingCode = code;
+          status = 'pairing_code';
+          console.log(`[Bot] Pairing code: ${code}`);
+          // Auto-retry setelah 60 detik jika belum connected
+          setTimeout(() => {
+            if (status !== 'connected') {
+              pairingCodePrinted = false;
+              console.log('[Bot] Pairing belum berhasil, siap untuk kode baru...');
+            }
+          }, 60_000);
+        } catch (e: any) {
+          console.error('[Bot] Gagal request pairing code:', e.message);
+          pairingCodePrinted = false;
+          status = 'disconnected';
+        }
       } else {
         // Mode QR code
         currentQr = qr;
