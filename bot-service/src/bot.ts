@@ -15,12 +15,22 @@ import {
   clearAllSessions,
   saveOrderMessage,
   getInvoiceByMessageId,
+  saveSentMessage,
+  getSentMessage,
   getPendingReminderOrders,
+  getPaidUnfinishedReminderOrders,
   markOrderReminderSent,
   getConfig,
   updateConfig,
 } from './db';
-import { formatNewOrder, formatOrderComplete, formatOrderReminder, formatWelcome } from './format';
+import {
+  formatNewOrder,
+  formatOrderComplete,
+  formatOrderReminder,
+  formatOrderProcessingDelay,
+  formatGroupOrderReminder,
+  formatWelcome,
+} from './format';
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let sock: WASocket | null = null;
@@ -32,6 +42,30 @@ let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let connectGen = 0;
 const msgToInvoice = new Map<string, string>();
 const sentMessages = new Map<string, any>();
+const groupMetaCache = new Map<string, { meta: any; exp: number }>();
+
+const retryStore = new Map<string, { val: number; exp: number }>();
+const msgRetryCounterCache = {
+  get: <T>(key: string): T | undefined => {
+    const item = retryStore.get(key);
+    if (!item) return undefined;
+    if (Date.now() > item.exp) {
+      retryStore.delete(key);
+      return undefined;
+    }
+    return item.val as unknown as T;
+  },
+  set: <T>(key: string, value: T): boolean => {
+    retryStore.set(key, { val: Number(value), exp: Date.now() + 10 * 60 * 1000 });
+    return true;
+  },
+  del: (key: string): void => {
+    retryStore.delete(key);
+  },
+  flushAll: (): void => {
+    retryStore.clear();
+  },
+};
 
 function rememberSentMessage(sent: any): void {
   if (sent?.key?.id && sent?.message) {
@@ -40,7 +74,20 @@ function rememberSentMessage(sent: any): void {
       const firstKey = sentMessages.keys().next().value;
       if (firstKey) sentMessages.delete(firstKey);
     }
+    void saveSentMessage(sent.key.id, sent.message).catch(() => null);
   }
+}
+
+async function resolveBuyerJid(rawPhone: string): Promise<string> {
+  const phone = normalizePhone(rawPhone);
+  const fallback = `${phone}@s.whatsapp.net`;
+  if (!sock || !phone) return fallback;
+  try {
+    const results = await sock.onWhatsApp(phone);
+    const hit = Array.isArray(results) ? results.find((r: any) => r?.exists) : null;
+    if (hit?.jid) return hit.jid;
+  } catch {}
+  return fallback;
 }
 
 const silentLogger = {
@@ -224,8 +271,23 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     keepAliveIntervalMs: 25_000,
     markOnlineOnConnect: false,
     syncFullHistory: false,
+    msgRetryCounterCache,
+    cachedGroupMetadata: async (jid: string) => {
+      const cached = groupMetaCache.get(jid);
+      if (cached && Date.now() < cached.exp) return cached.meta;
+      try {
+        const meta = await newSock.groupMetadata(jid);
+        groupMetaCache.set(jid, { meta, exp: Date.now() + 5 * 60 * 1000 });
+        return meta;
+      } catch {
+        return undefined;
+      }
+    },
     getMessage: async (key: any) => {
-      return key?.id ? sentMessages.get(key.id) : undefined;
+      if (!key?.id) return undefined;
+      const inMem = sentMessages.get(key.id);
+      if (inMem) return inMem;
+      return getSentMessage(key.id).catch(() => undefined);
     },
   });
   sock = newSock;
@@ -385,8 +447,7 @@ export async function sendOrderComplete(order: any): Promise<void> {
   const cfg = await getConfig();
   if (!cfg.notify_complete) return;
   try {
-    const phone = normalizePhone(String(order.customerWhatsapp));
-    const jid = `${phone}@s.whatsapp.net`;
+    const jid = await resolveBuyerJid(String(order.customerWhatsapp));
     const sent = await sock.sendMessage(jid, { text: formatOrderComplete(order) });
     rememberSentMessage(sent);
     console.log(`[Bot] Notif selesai → ${jid}`);
@@ -404,18 +465,46 @@ export async function sendWelcome(groupJid: string, groupName: string): Promise<
 
 export async function sendPendingReminders(): Promise<void> {
   if (status !== 'connected' || !sock) return;
-  const orders = await getPendingReminderOrders();
-  for (const order of orders) {
+  const cfg = await getConfig();
+
+  // 1. Order belum dibayar >= 10 menit → pengingat pembayaran ke WA buyer
+  const unpaidOrders = await getPendingReminderOrders();
+  for (const order of unpaidOrders) {
     if (!order?.customerWhatsapp || !order?.invoiceCode) continue;
     try {
-      const phone = normalizePhone(String(order.customerWhatsapp));
-      const jid = `${phone}@s.whatsapp.net`;
+      const jid = await resolveBuyerJid(String(order.customerWhatsapp));
       const sent = await sock.sendMessage(jid, { text: formatOrderReminder(order) });
       rememberSentMessage(sent);
-      await markOrderReminderSent(order.invoiceCode);
-      console.log(`[Bot] ⏰ Reminder 10 menit terkirim → ${order.invoiceCode} (${jid})`);
+      await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
+      console.log(`[Bot] ⏰ Reminder unpaid 10 menit terkirim → ${order.invoiceCode} (${jid})`);
     } catch (e) {
-      console.error(`[Bot] Gagal kirim reminder ${order.invoiceCode}:`, e);
+      console.error(`[Bot] Gagal kirim reminder unpaid ${order.invoiceCode}:`, e);
+    }
+  }
+
+  // 2. Order sudah dibayar (paid/processing) >= 10 menit tapi belum completed → notif ke buyer + grup admin
+  const processingOrders = await getPaidUnfinishedReminderOrders();
+  for (const order of processingOrders) {
+    if (!order?.invoiceCode) continue;
+    try {
+      if (order.customerWhatsapp) {
+        const jid = await resolveBuyerJid(String(order.customerWhatsapp));
+        const sentBuyer = await sock.sendMessage(jid, { text: formatOrderProcessingDelay(order) });
+        rememberSentMessage(sentBuyer);
+      }
+      if (cfg.group_jid) {
+        await sock.groupMetadata(cfg.group_jid).catch(() => null);
+        const sentGroup = await sock.sendMessage(cfg.group_jid, { text: formatGroupOrderReminder(order) });
+        rememberSentMessage(sentGroup);
+        if (sentGroup?.key?.id) {
+          msgToInvoice.set(sentGroup.key.id, order.invoiceCode);
+          await saveOrderMessage(sentGroup.key.id, order.invoiceCode).catch(() => null);
+        }
+      }
+      await markOrderReminderSent(order.invoiceCode, 'processing_10m');
+      console.log(`[Bot] ⏰ Reminder proses >10 menit terkirim → ${order.invoiceCode}`);
+    } catch (e) {
+      console.error(`[Bot] Gagal kirim reminder proses ${order.invoiceCode}:`, e);
     }
   }
 }

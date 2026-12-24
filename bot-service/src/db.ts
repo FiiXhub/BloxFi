@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { BufferJSON } from '@whiskeysockets/baileys';
+import { BufferJSON, proto } from '@whiskeysockets/baileys';
 import 'dotenv/config';
 
 let _pool: Pool | null = null;
@@ -42,8 +42,32 @@ export async function initTables(): Promise<void> {
   `);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wa_order_reminders (
-      invoice_code TEXT PRIMARY KEY,
-      sent_at TIMESTAMPTZ DEFAULT NOW()
+      invoice_code TEXT NOT NULL,
+      reminder_type TEXT NOT NULL DEFAULT 'unpaid_10m',
+      sent_at TIMESTAMPTZ DEFAULT NOW(),
+      PRIMARY KEY (invoice_code, reminder_type)
+    )
+  `);
+  // Migrasi aman jika tabel lama hanya punya PK (invoice_code) tanpa reminder_type
+  await pool.query(`
+    ALTER TABLE wa_order_reminders ADD COLUMN IF NOT EXISTS reminder_type TEXT NOT NULL DEFAULT 'unpaid_10m';
+    DO $$ BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'wa_order_reminders'::regclass
+          AND contype = 'p'
+          AND array_length(conkey, 1) = 1
+      ) THEN
+        ALTER TABLE wa_order_reminders DROP CONSTRAINT wa_order_reminders_pkey;
+        ALTER TABLE wa_order_reminders ADD PRIMARY KEY (invoice_code, reminder_type);
+      END IF;
+    END $$;
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_sent_messages (
+      message_id TEXT PRIMARY KEY,
+      message JSONB NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
   await pool.query(`INSERT INTO wa_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
@@ -85,12 +109,34 @@ export async function getInvoiceByMessageId(messageId: string): Promise<string |
   return r.rows[0]?.invoice_code ?? null;
 }
 
+export async function saveSentMessage(messageId: string, message: any): Promise<void> {
+  if (!messageId || !message) return;
+  const serialized = JSON.stringify(message, BufferJSON.replacer);
+  await getPool().query(
+    `INSERT INTO wa_sent_messages(message_id, message) VALUES($1, $2::jsonb)
+     ON CONFLICT(message_id) DO UPDATE SET message=$2::jsonb`,
+    [messageId, serialized]
+  );
+  // Bersihkan pesan lebih dari 24 jam secara acak agar tabel tetap ringan
+  if (Math.random() < 0.05) {
+    await getPool().query(`DELETE FROM wa_sent_messages WHERE created_at < NOW() - INTERVAL '24 hours'`).catch(() => null);
+  }
+}
+
+export async function getSentMessage(messageId: string): Promise<any> {
+  const r = await getPool().query('SELECT message FROM wa_sent_messages WHERE message_id=$1', [messageId]);
+  if (!r.rows[0]?.message) return undefined;
+  const raw = JSON.parse(JSON.stringify(r.rows[0].message), BufferJSON.reviver);
+  return proto.Message.fromObject(raw);
+}
+
 export async function getPendingReminderOrders(): Promise<any[]> {
   try {
     const r = await getPool().query(`
       SELECT o.invoice_code, o.data
       FROM orders o
-      LEFT JOIN wa_order_reminders r ON r.invoice_code = o.invoice_code
+      LEFT JOIN wa_order_reminders r
+        ON r.invoice_code = o.invoice_code AND r.reminder_type = 'unpaid_10m'
       WHERE o.status = 'pending_payment'
         AND r.invoice_code IS NULL
         AND o.created_at <= NOW() - INTERVAL '10 minutes'
@@ -103,10 +149,33 @@ export async function getPendingReminderOrders(): Promise<any[]> {
   }
 }
 
-export async function markOrderReminderSent(invoiceCode: string): Promise<void> {
+export async function getPaidUnfinishedReminderOrders(): Promise<any[]> {
+  try {
+    const r = await getPool().query(`
+      SELECT o.invoice_code, o.data
+      FROM orders o
+      LEFT JOIN wa_order_reminders r
+        ON r.invoice_code = o.invoice_code AND r.reminder_type = 'processing_10m'
+      WHERE o.status IN ('paid', 'processing')
+        AND r.invoice_code IS NULL
+        AND COALESCE(NULLIF(o.data->>'paidAt', '')::timestamptz, o.created_at) <= NOW() - INTERVAL '10 minutes'
+        AND o.created_at >= NOW() - INTERVAL '6 hours'
+      LIMIT 10
+    `);
+    return r.rows.map((row) => row.data).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export async function markOrderReminderSent(
+  invoiceCode: string,
+  reminderType: 'unpaid_10m' | 'processing_10m' = 'unpaid_10m'
+): Promise<void> {
   await getPool().query(
-    `INSERT INTO wa_order_reminders(invoice_code) VALUES($1) ON CONFLICT(invoice_code) DO NOTHING`,
-    [invoiceCode]
+    `INSERT INTO wa_order_reminders(invoice_code, reminder_type) VALUES($1, $2)
+     ON CONFLICT(invoice_code, reminder_type) DO NOTHING`,
+    [invoiceCode, reminderType]
   );
 }
 

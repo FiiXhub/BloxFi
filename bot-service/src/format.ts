@@ -70,6 +70,42 @@ export function formatOrderReminder(order: any): string {
   ].join('\n');
 }
 
+export function formatOrderProcessingDelay(order: any): string {
+  const item = order.itemName
+    ? `${order.gameName}: _${order.itemName}_`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `⏳ *Pesanan Sedang Diproses*`,
+    `━━━━━━━━━━━━━━━━`,
+    `Halo *${order.robloxUsername}*! 👋`,
+    ``,
+    `Pembayaran untuk pesananmu sudah kami terima dan saat ini sedang dalam antrean proses admin:`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `💎 Pesanan: ${item}`,
+    ``,
+    `Mohon tunggu sebentar ya, kami akan segera mengirimkan pesananmu dan mengirim notifikasi kembali setelah selesai! 🙏`,
+    `━━━━━━━━━━━━━━━━`,
+    `_BloxFi.id — Top Up Robux & Item Roblox Terpercaya_`,
+  ].join('\n');
+}
+
+export function formatGroupOrderReminder(order: any): string {
+  const item = order.itemName
+    ? `${order.gameName}: *${order.itemName}*`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `⏰ *PENGINGAT ORDER (> 10 MENIT)*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `👤 Username: *@${order.robloxUsername}*`,
+    `💎 Pesanan: ${item}`,
+    `📱 WA Buyer: *${order.customerWhatsapp}*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `_Pesanan ini sudah dibayar > 10 menit dan belum ditandai selesai._`,
+    `_Reply pesan order dengan *done* jika sudah dikirim._`,
+  ].join('\n');
+}
+
 export function formatWelcome(groupName: string): string {
   return [
     `🤖 *BloxFi Bot Aktif!*`,
