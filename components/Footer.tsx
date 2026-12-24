@@ -22,7 +22,7 @@ interface FooterProps {
 
 export default function Footer({ data, onNavigate }: FooterProps) {
   return (
-    <footer className="mt-8 border-t border-[#DCE4F0] bg-white">
+    <footer className="mt-8 border-t-2 border-[#B6D0FF] bg-gradient-to-b from-[#F4F8FF] via-[#EBF2FF] to-[#E0ECFF]">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           {/* Brand */}

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { formatIDR, formatRobux } from '@/lib/pricing';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { isBodySizeAcceptable, sanitizePlainText } from '@/lib/security';
 import { readDatabase } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -14,9 +16,20 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
+  if (!isBodySizeAcceptable(req, 8 * 1024)) {
+    return NextResponse.json({ error: 'Permintaan terlalu besar.' }, { status: 413 });
+  }
+  const rate = checkRateLimit('assistant-chat', getClientIp(req), 30, 5 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: `Terlalu banyak pesan. Coba lagi dalam ${rate.retryAfterSeconds} detik.` },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = (await req.json()) as { message?: string };
-    const query = (body.message || '').trim();
+    const query = sanitizePlainText(body.message, 400);
     if (!query) {
       return NextResponse.json({ error: 'Pesan tidak boleh kosong.' }, { status: 400 });
     }

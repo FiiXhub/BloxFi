@@ -650,7 +650,7 @@ export function AdminItemsPanel({
             return (
               <div
                 key={item.id}
-                className="flex flex-col justify-between gap-2.5 rounded-2xl border border-[#DCE4F0] bg-white p-3 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD]"
+                className="blx-3d-blue flex flex-col justify-between gap-2.5 rounded-2xl p-3 transition-all hover:-translate-y-0.5"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {/* 16:10 Thumbnail Preview */}

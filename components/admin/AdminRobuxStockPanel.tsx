@@ -148,7 +148,7 @@ export default function AdminRobuxStockPanel({
             </p>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center sm:shrink-0">
-            <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] px-3.5 py-2 flex items-center justify-between sm:block">
+            <div className="blx-3d-cyan rounded-xl px-3.5 py-2 flex items-center justify-between sm:block">
               <p className="text-xs text-[#526075]">Total Stok Aktif</p>
               <p className="font-mono text-sm font-bold text-[#003EE0] tabular-nums">
                 {formatRobux(totalBalance)} R$

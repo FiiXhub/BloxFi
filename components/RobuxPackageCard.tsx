@@ -106,16 +106,16 @@ export default function RobuxPackageCard({
   return (
     <motion.button
       type="button"
-      whileHover={prefersReduced || locked ? undefined : { y: -1.5 }}
-      whileTap={prefersReduced ? undefined : { scale: 0.965 }}
+      whileHover={prefersReduced || locked ? undefined : { y: -2.5 }}
+      whileTap={prefersReduced ? undefined : { scale: 0.965, y: 1 }}
       transition={IOS_SPRING}
       onClick={handleClick}
-      className={`group relative flex min-h-[58px] w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-[border-color,background-color,box-shadow,opacity] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF] ${
+      className={`group relative flex min-h-[60px] w-full items-center gap-2 rounded-xl border-[1.5px] px-2.5 py-2 text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF] ${
         locked
-          ? 'border-[#E2EAF6] bg-gradient-to-br from-[#F8FAFF] to-white opacity-90 hover:border-[#6EA0FF] hover:opacity-100'
+          ? 'border-[#B6D0FF] bg-gradient-to-br from-[#F0F6FF] via-[#E6F0FF] to-[#DCEBFF] opacity-90 shadow-[0_3px_0_0_#B6D0FF,0_6px_14px_rgba(0,71,255,0.08)] hover:border-[#60A5FA] hover:opacity-100'
           : selected
-            ? 'border-2 border-[#0047FF] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE] ring-2 ring-[#0047FF]/20 shadow-[0_8px_22px_rgba(0,71,255,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] z-10'
-            : 'border-[#C9DBFA] bg-gradient-to-br from-white via-[#F9FBFF] to-[#EFF5FF] hover:border-[#6EA0FF] hover:shadow-[0_6px_18px_rgba(0,71,255,0.1)]'
+            ? 'border-[#0047FF] bg-gradient-to-br from-[#DBEAFE] via-[#EFF6FF] to-[#BFDBFE] ring-2 ring-[#0047FF]/25 shadow-[0_4px_0_0_#0047FF,0_12px_24px_rgba(0,71,255,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] z-10'
+            : 'border-[#93C5FD] bg-gradient-to-br from-white via-[#EFF6FF] to-[#DBEAFE] shadow-[0_4px_0_0_#93C5FD,0_8px_18px_rgba(0,71,255,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-[#3B82F6] hover:shadow-[0_5px_0_0_#3B82F6,0_12px_22px_rgba(0,71,255,0.2)]'
       }`}
     >
       {/* Clipped inner luxury surface: subtle embossed 3D coin watermark & click sheen */}

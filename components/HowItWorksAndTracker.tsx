@@ -495,7 +495,7 @@ export function OrderTrackerView({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, delay: 0.05, ease: IOS_EASE }}
-          className="lg:col-span-7 rounded-xl border border-[#DCE4F0] bg-white p-4 sm:p-4.5 shadow-[0_2px_10px_rgba(15,23,42,0.025)]"
+          className="lg:col-span-7 blx-3d-blue rounded-2xl p-4 sm:p-5"
         >
           <div className="flex items-center gap-2">
             <Search className="h-4.5 w-4.5 text-[#003EE0]" />
@@ -659,7 +659,7 @@ export function OrderTrackerView({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, delay: 0.1, ease: IOS_EASE }}
-          className="lg:col-span-5 rounded-xl border border-[#DCE4F0] bg-white p-4 sm:p-4.5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] space-y-3.5"
+          className="lg:col-span-5 blx-3d-indigo rounded-2xl p-4 sm:p-5 space-y-3.5"
         >
           <h2 className="font-display text-base sm:text-[17px] font-bold text-[#0F172A]">
             Arti Status Transaksi

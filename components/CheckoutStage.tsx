@@ -197,7 +197,7 @@ export default function CheckoutStage({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: IOS_EASE }}
-            className="blx-luxury-card overflow-hidden rounded-xl"
+            className="blx-3d-blue overflow-hidden rounded-2xl"
           >
             <div
               aria-hidden="true"
@@ -281,7 +281,7 @@ export default function CheckoutStage({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.32, delay: 0.05, ease: IOS_EASE }}
-            className="blx-luxury-card rounded-xl p-3.5 sm:p-4"
+            className="blx-3d-indigo rounded-2xl p-3.5 sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -389,7 +389,7 @@ export default function CheckoutStage({
           transition={{ duration: 0.34, delay: 0.08, ease: IOS_EASE }}
           className="lg:col-span-5 lg:sticky lg:top-20"
         >
-          <div className="blx-luxury-card overflow-hidden rounded-xl">
+          <div className="blx-3d-cyan overflow-hidden rounded-2xl">
             <div
               aria-hidden="true"
               className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"

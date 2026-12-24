@@ -697,7 +697,7 @@ export default function OrderWorkbench({
             <div className="space-y-3.5 lg:col-span-8">
               {/* COMPACT LUXURY "Pilih Jenis Robux" (scoped cleanly to left column) */}
               {mode === 'robux' ? (
-                <div className="blx-luxury-card overflow-hidden rounded-xl">
+                <div className="blx-3d-blue overflow-hidden rounded-2xl">
                   <div
                     aria-hidden="true"
                     className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"
@@ -766,7 +766,7 @@ export default function OrderWorkbench({
                   </div>
                 </div>
               ) : (
-                <div className="blx-luxury-card overflow-hidden rounded-xl">
+                <div className="blx-3d-violet overflow-hidden rounded-2xl">
                   <div
                     aria-hidden="true"
                     className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"
@@ -796,9 +796,9 @@ export default function OrderWorkbench({
               {/* STEP 01 (NOW FIRST ON TOP!): Validasi Akun Roblox Tujuan */}
               <div
                 ref={step1CardRef}
-                className={`blx-luxury-card rounded-xl p-3.5 sm:p-4 transition-[box-shadow,border-color] duration-300 ${
+                className={`blx-3d-blue rounded-2xl p-3.5 sm:p-4 transition-[box-shadow,border-color] duration-300 ${
                   highlightStep1
-                    ? 'border-[#0041E0] ring-2 ring-[#0041E0]/25 shadow-[0_8px_28px_rgba(0,65,224,0.16)]'
+                    ? 'border-[#0041E0] ring-2 ring-[#0041E0]/30 shadow-[0_12px_30px_rgba(0,65,224,0.24),0_4px_0_0_#0041E0]'
                     : ''
                 }`}
               >
@@ -1269,7 +1269,7 @@ export default function OrderWorkbench({
                         </div>
 
                         {/* Validasi wajib matikan Passkey */}
-                        <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
+                        <div className="blx-3d-amber rounded-2xl p-3.5">
                           <div className="flex items-start gap-2 mb-3">
                             <ShieldCheck className="h-4 w-4 text-[#B45309] shrink-0 mt-0.5" />
                             <div>
@@ -1309,7 +1309,7 @@ export default function OrderWorkbench({
               </div>
 
               {/* STEP 02 (BELOW ACCOUNT VALIDATION): Select Nominal / Package / Item */}
-              <div className="blx-luxury-card rounded-xl p-3.5 sm:p-4">
+              <div className="blx-3d-indigo rounded-2xl p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
@@ -1632,14 +1632,14 @@ export default function OrderWorkbench({
                                       setSelectedItemId(item.id)
                                     )
                                   }
-                                  className={`group relative flex flex-col overflow-hidden rounded-xl border text-left transition-[border-color,background-color,box-shadow,opacity] duration-150 ${
+                                  className={`group relative flex flex-col overflow-hidden rounded-2xl border-[1.5px] text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-200 ${
                                     !item.inStock
-                                      ? 'opacity-55 border-[#E2E8F0] bg-[#F8FAFD] cursor-not-allowed'
+                                      ? 'opacity-60 border-[#CBD5E1] bg-gradient-to-b from-[#F8FAFC] to-[#E2E8F0] cursor-not-allowed'
                                       : !isAccountValidated
-                                        ? 'border-[#DCE5F2] bg-white opacity-90 hover:border-[#6EA0FF] hover:opacity-100 cursor-pointer'
+                                        ? 'border-[#93C5FD] bg-gradient-to-b from-white via-[#EFF6FF] to-[#DBEAFE] opacity-95 shadow-[0_4px_0_0_#93C5FD,0_8px_18px_rgba(0,71,255,0.1)] hover:border-[#3B82F6] hover:opacity-100 cursor-pointer'
                                         : selected
-                                          ? 'border-[#0041E0] bg-gradient-to-b from-white via-[#F7FAFF] to-[#EAF2FF] ring-2 ring-[#0041E0]/20 shadow-[0_10px_24px_rgba(0,65,224,0.14)] cursor-pointer'
-                                          : 'border-[#DCE5F2] bg-white hover:border-[#6EA0FF] hover:shadow-[0_6px_18px_rgba(15,23,42,0.06)] cursor-pointer'
+                                          ? 'border-[#0041E0] bg-gradient-to-b from-[#EFF6FF] via-[#DBEAFE] to-[#BFDBFE] ring-2 ring-[#0041E0]/25 shadow-[0_5px_0_0_#0041E0,0_14px_28px_rgba(0,65,224,0.24)] -translate-y-0.5 cursor-pointer'
+                                          : 'border-[#93C5FD] bg-gradient-to-b from-white via-[#EFF6FF] to-[#DBEAFE] shadow-[0_4px_0_0_#93C5FD,0_8px_18px_rgba(0,71,255,0.12)] hover:border-[#3B82F6] hover:shadow-[0_5px_0_0_#3B82F6,0_12px_24px_rgba(0,71,255,0.18)] hover:-translate-y-0.5 cursor-pointer'
                                   }`}
                                 >
                                   {/* 16:10 Rounded Top Banner Image */}
@@ -1739,7 +1739,7 @@ export default function OrderWorkbench({
 
             {/* Right 4 Columns: Sticky Luxury Ringkasan Pesanan -> Lanjut ke Checkout */}
             <div className="lg:col-span-4 lg:sticky lg:top-20">
-              <div className="blx-luxury-card overflow-hidden rounded-xl">
+              <div className="blx-3d-cyan overflow-hidden rounded-2xl">
                 <div
                   aria-hidden="true"
                   className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"

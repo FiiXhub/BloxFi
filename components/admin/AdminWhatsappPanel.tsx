@@ -532,7 +532,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {/* Grup Order Baru */}
-              <div className="space-y-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3">
+              <div className="blx-3d-blue space-y-2 rounded-2xl p-3">
                 <p className="text-xs font-bold text-[#0F172A]">1. Grup Order Baru &amp; Perintah Admin</p>
                 <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
                   {groups.map((g) => (
@@ -557,7 +557,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
               </div>
 
               {/* Grup Invoice Kadaluarsa */}
-              <div className="space-y-2 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3">
+              <div className="blx-3d-amber space-y-2 rounded-2xl p-3">
                 <p className="text-xs font-bold text-[#0F172A]">2. Grup Invoice Kadaluarsa (Expired)</p>
                 <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
                   {groups.map((g) => (
@@ -611,7 +611,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
         </div>
 
         {groupMembers.length > 0 && (
-          <div className="space-y-2 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] p-3">
+          <div className="blx-3d-indigo space-y-2 rounded-2xl p-3">
             <p className="text-xs font-bold text-[#0F172A]">
               Anggota Grup Terdeteksi ({groupMembers.length}) — Klik izin untuk aktifkan real-time:
             </p>
@@ -664,7 +664,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
           </div>
         )}
 
-        <form onSubmit={(e) => void handleSaveAdmin(e)} className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3.5 space-y-3">
+        <form onSubmit={(e) => void handleSaveAdmin(e)} className="blx-3d-cyan rounded-2xl p-3.5 space-y-3">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <input
               type="text"
