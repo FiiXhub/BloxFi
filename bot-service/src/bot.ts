@@ -113,8 +113,14 @@ const baileyLogger = {
 } as any;
 
 function normalizePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
+  const trimmed = (raw || '').trim();
+  const hasPlus = trimmed.startsWith('+');
+  let digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '';
+  if (!hasPlus && digits.startsWith('00') && digits.length > 8) digits = digits.slice(2);
   if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('620') && digits.length >= 11) return `62${digits.slice(3)}`;
+  if (!hasPlus && digits.startsWith('8') && digits.length >= 9 && digits.length <= 13) return `62${digits}`;
   return digits;
 }
 

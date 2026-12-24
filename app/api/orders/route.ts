@@ -17,6 +17,7 @@ import {
 } from '@/lib/security';
 import { readDatabase, sanitizeOrderForPublic, writeDatabase } from '@/lib/store';
 import { fetchTripayLiveChannels } from '@/lib/tripay-channels';
+import { isValidWhatsappNumber, normalizeWhatsappNumber } from '@/lib/whatsapp-phone';
 import type { OrderRecord, PaymentChannel, ServiceType } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -105,10 +106,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const whatsapp = (body.customerWhatsapp || '').replace(/[^\d+]/g, '').trim();
-    if (whatsapp.length < 9 || whatsapp.length > 16) {
+    const whatsapp = normalizeWhatsappNumber(body.customerWhatsapp || '');
+    if (!isValidWhatsappNumber(whatsapp)) {
       return NextResponse.json(
-        { error: 'Masukkan nomor WhatsApp aktif yang valid untuk notifikasi pesanan.' },
+        { error: 'Nomor WhatsApp tidak valid. Gunakan format 08..., +62..., 62..., atau kode negara internasional (+60, +65, dll).' },
         { status: 400 }
       );
     }

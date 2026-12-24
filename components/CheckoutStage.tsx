@@ -28,6 +28,7 @@ import { useMemo, useRef } from 'react';
 import { PaymentProviderLogo } from '@/components/BrandIcons';
 import { RobuxCoin3D } from '@/components/RobuxPackageCard';
 import { calculatePaymentFee, formatIDR, formatRobux } from '@/lib/pricing';
+import { isValidWhatsappNumber, normalizeWhatsappNumber } from '@/lib/whatsapp-phone';
 import type { PaymentChannel, ServiceType } from '@/lib/types';
 
 export interface CheckoutOrderSummary {
@@ -145,8 +146,8 @@ export default function CheckoutStage({
     ].filter((s) => s.channels.length > 0);
   }, [paymentChannels, selectedSummary.subtotal]);
 
-  const cleanWhatsapp = customerWhatsapp.replace(/[^\d+]/g, '').trim();
-  const isWhatsappReady = cleanWhatsapp.length >= 9;
+  const normalizedWhatsapp = normalizeWhatsappNumber(customerWhatsapp);
+  const isWhatsappReady = isValidWhatsappNumber(customerWhatsapp);
 
   return (
     <section className="mx-auto max-w-5xl px-3.5 py-3.5 sm:px-5 sm:py-5">
@@ -416,9 +417,16 @@ export default function CheckoutStage({
                 required
                 value={customerWhatsapp}
                 onChange={(e) => onChangeWhatsapp(e.target.value)}
-                placeholder="Masukkan nomor WhatsApp aktif (08...)"
+                placeholder="08xxx / +628xxx / +60xxx / +65xxx"
                 className="h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-[13.5px] text-[#0F172A] placeholder:text-[#5B6B82] transition-colors focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/12"
               />
+              {customerWhatsapp.trim().length > 0 && (
+                <p className={`mt-1 text-[11px] font-medium ${isWhatsappReady ? 'text-[#15803D]' : 'text-[#B45309]'}`}>
+                  {isWhatsappReady
+                    ? `✓ Format valid: ${normalizedWhatsapp}`
+                    : 'Masukkan nomor aktif (Indonesia: 08/+62/62, atau Luar Negeri: +60, +65, +1, dll)'}
+                </p>
+              )}
             </div>
 
             {/* Optional Email Receipt Field */}
