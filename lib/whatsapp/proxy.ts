@@ -13,11 +13,11 @@ const headers = {
   'X-Bot-Secret': SECRET,
 };
 
-async function botFetch(path: string, init?: RequestInit): Promise<any> {
+async function botFetch(path: string, init?: RequestInit & { signal?: AbortSignal }): Promise<any> {
   const res = await fetch(`${BOT_URL}${path}`, {
     ...init,
     headers: { ...headers, ...(init?.headers ?? {}) },
-    signal: AbortSignal.timeout(15_000),
+    signal: init?.signal ?? AbortSignal.timeout(15_000),
   });
   return res.json();
 }
@@ -31,7 +31,8 @@ export async function connectWaBot(method: 'qr'|'pairing', phone?: string) {
   return botFetch('/connect', {
     method: 'POST',
     body: JSON.stringify({ method, phone }),
-  });
+    signal: AbortSignal.timeout(25_000),
+  } as RequestInit);
 }
 
 export async function disconnectWaBot() {
