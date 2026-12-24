@@ -157,11 +157,11 @@ export default function BloxFiAssistant({
               className="flex h-14 w-14 items-center justify-center rounded-full border-4 border-[#0047FF] bg-white shadow-[0_10px_28px_rgba(0,71,255,0.3)] cursor-pointer overflow-hidden"
             >
               <Image
-                src="/icon.png"
+                src="/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png"
                 alt="Asisten BloxFi"
-                width={38}
-                height={38}
-                className="object-contain"
+                width={42}
+                height={42}
+                className="object-cover"
               />
             </motion.button>
           </div>
@@ -182,7 +182,7 @@ export default function BloxFiAssistant({
             <div className="flex items-center justify-between gap-2 border-b border-[#EEF2F7] bg-white px-4 py-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF6FF] overflow-hidden">
-                  <Image src="/icon.png" alt="BloxFi" width={24} height={24} />
+                  <Image src="/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png" alt="BloxFi" width={28} height={28} className="object-cover" />
                 </div>
                 <div className="min-w-0">
                   <p className="font-display text-sm font-bold text-[#0F172A] truncate">
@@ -226,7 +226,7 @@ export default function BloxFiAssistant({
                 >
                   {m.sender === 'bot' && (
                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-white overflow-hidden">
-                      <Image src="/icon.png" alt="Bot" width={18} height={18} />
+                      <Image src="/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png" alt="Bot" width={20} height={20} className="object-cover" />
                     </div>
                   )}
                   <div

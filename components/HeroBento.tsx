@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import { motion } from 'motion/react';
 import {
+  ArrowRight,
+  Check,
   ChevronRight,
   Clock,
   CreditCard,
@@ -12,6 +15,8 @@ import {
   Megaphone,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
+  Tag,
   UserCheck,
   Zap,
 } from 'lucide-react';
@@ -50,6 +55,16 @@ export default function HeroBento({
   onOpenService,
   onQuickPick,
 }: HeroBentoProps) {
+  const [prefSpeed, setPrefSpeed] = useState<'fast' | 'cheap'>('fast');
+  const [prefPassword, setPrefPassword] = useState<'allow' | 'no'>('no');
+
+  const recommendedService: ServiceType =
+    prefPassword === 'allow' && prefSpeed === 'fast'
+      ? 'robux_instan'
+      : prefSpeed === 'cheap'
+        ? 'robux_5hari'
+        : 'robux_username';
+
   const openServicePage = (service: ServiceType) => {
     onOpenService(service);
   };
@@ -176,52 +191,79 @@ export default function HeroBento({
     title: string;
     mobileTitle: string;
     subtitle: string;
+    badge: string;
+    badgeClass: string;
     rateLabel: string;
     showRobuxIcon: boolean;
     eta: string;
+    prep: string;
+    suitableFor: string;
+    characterImg: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     {
       id: 'robux_username',
       title: 'Robux Via Username',
       mobileTitle: 'Via Username',
-      subtitle: 'Cukup username, tanpa password',
+      subtitle: 'Tanpa kata sandi',
+      badge: 'Paling banyak dipilih',
+      badgeClass: 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]',
       rateLabel: `${formatIDR(data.usernameRates.rate25)} / 25`,
       showRobuxIcon: true,
-      eta: '1-60 Menit',
+      eta: '± 1–15 Menit',
+      prep: 'Username Roblox saja',
+      suitableFor: 'Pemula & anti ribet',
+      characterImg: '/assets/aistudio/image_1b9263f8.png',
       icon: UserCheck,
     },
     {
       id: 'robux_5hari',
       title: 'Robux Pending 5 Hari',
       mobileTitle: 'Pending 5 Hari',
-      subtitle: 'Via Gamepass publik, lebih hemat',
+      subtitle: 'Via Gamepass, lebih hemat',
+      badge: 'Paling hemat',
+      badgeClass: 'bg-[#EDE9FE] text-[#6D28D9] border-[#DDD6FE]',
       rateLabel: `${formatIDR(data.gamepassRatePer100)} / 100`,
       showRobuxIcon: true,
-      eta: '5-8 Hari',
+      eta: '5–8 Hari',
+      prep: 'Link Gamepass publik',
+      suitableFor: 'Borong Robux harga miring',
+      characterImg: '/assets/aistudio/image_2e567dee.png',
       icon: Clock,
     },
     {
       id: 'robux_instan',
       title: 'Robux Via Login',
       mobileTitle: 'Via Login',
-      subtitle: 'Langsung masuk saldo, tanpa pending',
+      subtitle: 'Langsung masuk saldo',
+      badge: 'Tercepat & Instan',
+      badgeClass: 'bg-[#CFFAFE] text-[#0E7490] border-[#A5F3FC]',
       rateLabel: `${formatIDR(data.instanRates.rate80)} / 80`,
       showRobuxIcon: true,
-      eta: '1-10 Menit',
+      eta: '1–10 Menit',
+      prep: 'Username & Password',
+      suitableFor: 'Butuh masuk super cepat',
+      characterImg: '/assets/aistudio/image_306a544e.png',
       icon: KeyRound,
     },
     {
       id: 'item_game',
       title: 'Item Dalam Game',
       mobileTitle: 'Item Game',
-      subtitle: 'Gift Gamepass & item Roblox',
+      subtitle: 'Gift Gamepass & item',
+      badge: 'Populer',
+      badgeClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
       rateLabel: `${inStockItems.length} Item Ready`,
       showRobuxIcon: false,
       eta: 'Gift Langsung',
+      prep: 'Username & Nama Game',
+      suitableFor: 'Blox Fruits & game favorit',
+      characterImg: '/assets/aistudio/image_4b6bb4a6.png',
       icon: Gamepad2,
     },
   ];
+
+  const recommendedCard = serviceCards.find((c) => c.id === recommendedService) ?? serviceCards[0];
 
   return (
     <section
@@ -530,48 +572,131 @@ export default function HeroBento({
         </div>
       </motion.div>
 
-      {/* 4-Column Compact Luxury Service Switcher Cards */}
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
+      {/* Interactive "Bantu Aku Pilih" Recommender Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.36, ease: IOS_EASE }}
+        className="mt-4 rounded-3xl border border-[#BFDBFE] bg-gradient-to-br from-[#EFF6FF] via-[#F5F9FF] to-[#E0ECFF] p-4 sm:p-5 shadow-[0_8px_28px_rgba(0,71,255,0.08)]"
+      >
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-3 flex-1">
+            <div>
+              <p className="inline-flex items-center gap-1.5 font-display text-sm sm:text-base font-bold text-[#0F172A]">
+                <Sparkles className="h-4 w-4 text-[#0047FF]" />
+                <span>Bantu aku pilih</span>
+              </p>
+              <p className="text-xs text-[#526075]">
+                Jawab 2 pertanyaan singkat, langsung ketemu layanan yang paling cocok untukmu
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#334155]">
+                  1. Kamu lebih pilih yang...
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPrefSpeed('fast')}
+                    className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      prefSpeed === 'fast'
+                        ? 'border-[#0047FF] bg-[#0047FF] text-white shadow-sm'
+                        : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#93C5FD]'
+                    }`}
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    <span>Cepat masuk</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrefSpeed('cheap')}
+                    className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      prefSpeed === 'cheap'
+                        ? 'border-[#0047FF] bg-[#0047FF] text-white shadow-sm'
+                        : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#93C5FD]'
+                    }`}
+                  >
+                    <Tag className="h-3.5 w-3.5" />
+                    <span>Paling murah</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#334155]">
+                  2. Boleh berikan password akun?
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPrefPassword('allow')}
+                    className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      prefPassword === 'allow'
+                        ? 'border-[#0047FF] bg-[#0047FF] text-white shadow-sm'
+                        : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#93C5FD]'
+                    }`}
+                  >
+                    <span>Boleh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrefPassword('no')}
+                    className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      prefPassword === 'no'
+                        ? 'border-[#0047FF] bg-[#0047FF] text-white shadow-sm'
+                        : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#93C5FD]'
+                    }`}
+                  >
+                    <span>Nggak mau</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recommendation Pill */}
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.015 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => openServicePage(recommendedCard.id)}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#93C5FD] bg-white p-3 text-left shadow-sm hover:border-[#0047FF] lg:w-[340px] shrink-0 cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]">
+                <Image
+                  src={recommendedCard.characterImg}
+                  alt={recommendedCard.title}
+                  fill
+                  sizes="48px"
+                  className="object-cover"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-[#526075]">Cocok untukmu</p>
+                <p className="font-display text-sm font-bold text-[#003EE0] truncate">
+                  {recommendedCard.title}
+                </p>
+              </div>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0047FF] text-white shadow-sm">
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </motion.button>
+        </div>
+      </motion.div>
+
+      {/* 4-Column Vibrant Character Service Cards */}
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {serviceCards.map((card, idx) => {
           const Icon = card.icon;
           const isActive = activeService === card.id;
+          const isRecommended = recommendedService === card.id;
           const isAvailable = data.serviceAvailability[card.id];
 
-          // SVG decoration backgrounds per service — elegant abstracted shapes
-          const svgDecorations: Record<ServiceType, React.ReactNode> = {
-            robux_username: (
-              <svg className="absolute -right-3 -top-3 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="currentColor" viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="70" cy="30" r="28" />
-                <circle cx="85" cy="65" r="18" />
-                <circle cx="55" cy="75" r="12" />
-                <circle cx="40" cy="20" r="8" />
-              </svg>
-            ),
-            robux_5hari: (
-              <svg className="absolute -right-2 -top-4 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 100 100" aria-hidden="true">
-                <path d="M50 10 L60 35 L88 35 L65 55 L75 80 L50 62 L25 80 L35 55 L12 35 L40 35 Z" />
-                <circle cx="50" cy="50" r="38" strokeDasharray="8 4" />
-              </svg>
-            ),
-            robux_instan: (
-              <svg className="absolute -right-3 -top-3 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="currentColor" viewBox="0 0 100 100" aria-hidden="true">
-                <polygon points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5" />
-                <polygon points="50,20 80,35 80,65 50,80 20,65 20,35" fillOpacity="0.5" />
-              </svg>
-            ),
-            item_game: (
-              <svg className="absolute -right-3 -top-3 h-28 w-28 opacity-[0.07] text-[#0047FF]" fill="currentColor" viewBox="0 0 100 100" aria-hidden="true">
-                <rect x="10" y="30" width="80" height="55" rx="12" />
-                <rect x="30" y="15" width="40" height="22" rx="8" />
-                <circle cx="40" cy="58" r="6" fill="white" />
-                <rect x="34" y="52" width="12" height="12" rx="2" fill="white" />
-                <circle cx="60" cy="58" r="6" fill="white" />
-                <circle cx="70" cy="58" r="6" fill="white" />
-              </svg>
-            ),
-          };
-
-          // Per-service accent color for the icon bg when active
           const accentColors: Record<ServiceType, string> = {
             robux_username: 'from-[#0047FF] to-[#002EB8]',
             robux_5hari: 'from-[#7C3AED] to-[#5B21B6]',
@@ -587,75 +712,88 @@ export default function HeroBento({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{
-                duration: 0.38,
+                duration: 0.35,
                 delay: idx * 0.05,
                 ease: IOS_EASE,
               }}
-              whileTap={{ scale: 0.975 }}
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => openServicePage(card.id)}
-              className={`blx-card-shine relative group flex flex-col justify-between overflow-hidden rounded-xl border p-2.5 sm:p-3.5 text-left transition-[border-color,box-shadow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0041E0] ${
-                isActive
-                  ? 'blx-active-service-card border-[#0041E0] bg-gradient-to-br from-white via-[#F6FAFF] to-[#EEF5FF] ring-1 ring-[#0041E0]/15 shadow-[0_6px_18px_rgba(0,65,224,0.1)]'
-                  : 'border-[#DCE4F0] bg-white hover:border-[#94B5FF] shadow-[0_1px_4px_rgba(15,23,42,0.03)]'
+              className={`blx-card-shine relative group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-[border-color,box-shadow] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0041E0] ${
+                isRecommended
+                  ? 'mt-2 border-2 border-[#0047FF] bg-gradient-to-br from-white via-[#F6FAFF] to-[#EAF2FF] shadow-[0_10px_28px_rgba(0,71,255,0.14)]'
+                  : isActive
+                    ? 'border-[#0041E0] bg-gradient-to-br from-white via-[#F6FAFF] to-[#EEF5FF] ring-1 ring-[#0041E0]/15 shadow-[0_6px_18px_rgba(0,65,224,0.1)]'
+                    : 'border-[#DCE4F0] bg-white hover:border-[#93C5FD] shadow-[0_2px_10px_rgba(15,23,42,0.04)]'
               }`}
             >
-              {/* SVG decoration in background */}
-              {svgDecorations[card.id]}
+              {isRecommended && (
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1 rounded-full bg-[#0047FF] px-3 py-0.5 text-[11px] font-bold text-white shadow-md whitespace-nowrap">
+                  <Check className="h-3 w-3" />
+                  <span>Cocok untukmu</span>
+                </span>
+              )}
 
-              <div className="relative z-10">
-                <div className="flex items-center justify-between gap-1.5">
+              {/* Character Illustration */}
+              <div className="pointer-events-none absolute -right-2 bottom-9 h-28 w-28 opacity-90 transition-transform duration-300 group-hover:scale-105">
+                <Image
+                  src={card.characterImg}
+                  alt={card.title}
+                  fill
+                  sizes="112px"
+                  className="object-contain object-bottom drop-shadow-md"
+                />
+              </div>
+
+              <div className="relative z-10 pr-16">
+                <div className="flex items-center gap-2">
                   <div
-                    className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg transition-colors ${
-                      isActive
-                        ? `bg-gradient-to-br ${accentColors[card.id]} text-white shadow-sm border-0`
-                        : 'border border-[#E2EAF6] bg-[#F4F8FF] text-[#003EE0] group-hover:bg-[#EAF1FF]'
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                      isActive || isRecommended
+                        ? `bg-gradient-to-br ${accentColors[card.id]} text-white shadow-xs`
+                        : 'border border-[#E2EAF6] bg-[#F4F8FF] text-[#003EE0]'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    <Icon className="h-4 w-4" />
                   </div>
-                  <span
-                    className={`text-xs font-medium whitespace-nowrap ${
-                      isAvailable ? 'text-[#526075]' : 'text-[#DC2626]'
-                    }`}
-                  >
-                    {isAvailable ? card.eta : 'Tutup'}
+                  <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${card.badgeClass}`}>
+                    {isAvailable ? card.badge : 'Tutup'}
                   </span>
                 </div>
 
-                <div className="mt-2 sm:mt-2.5">
-                  <h3 className="font-display text-[13.5px] sm:text-[15px] font-bold tracking-tight text-[#0F172A]">
-                    <span className="sm:hidden">{card.mobileTitle}</span>
-                    <span className="hidden sm:inline">{card.title}</span>
+                <div className="mt-2.5">
+                  <h3 className="font-display text-base font-extrabold tracking-tight text-[#0F172A]">
+                    {card.title}
                   </h3>
-                  <p className="mt-0.5 text-xs leading-snug text-[#526075] line-clamp-2">
+                  <p className="text-xs font-semibold text-[#003EE0]">
                     {card.subtitle}
                   </p>
                 </div>
+
+                <div className="mt-2.5 space-y-1.5">
+                  <div className="rounded-xl border border-[#EEF2F7] bg-[#F8FAFD]/95 px-2.5 py-1.5">
+                    <p className="text-[10px] text-[#64748B]">Waktu masuk</p>
+                    <p className="text-xs font-bold text-[#0F172A]">{card.eta}</p>
+                  </div>
+                  <div className="rounded-xl border border-[#EEF2F7] bg-[#F8FAFD]/95 px-2.5 py-1.5">
+                    <p className="text-[10px] text-[#64748B]">Yang perlu disiapkan</p>
+                    <p className="text-xs font-bold text-[#0F172A] truncate">{card.prep}</p>
+                  </div>
+                </div>
               </div>
 
-              <div className="relative z-10 mt-2 sm:mt-2.5 flex items-center justify-between border-t border-[#EEF2F7] pt-2">
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#003EE0] tabular-nums truncate">
+              <div className="relative z-10 mt-3 flex items-center justify-between border-t border-[#EEF2F7] pt-2.5">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#003EE0] tabular-nums">
                   {card.showRobuxIcon && (
                     <RobuxCoin3D className="h-3.5 w-3.5 shrink-0" sizes="14px" />
                   )}
-                  <span className="truncate">{card.rateLabel}</span>
+                  <span>{card.rateLabel}</span>
                 </span>
-                <ChevronRight
-                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
-                    isActive
-                      ? 'text-[#003EE0] translate-x-0.5'
-                      : 'text-[#526075] group-hover:text-[#003EE0] group-hover:translate-x-0.5'
-                  }`}
-                />
+                <span className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] px-2 py-1 text-[11px] font-bold text-[#0047FF] group-hover:bg-[#0047FF] group-hover:text-white transition-colors">
+                  <span>Pilih</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </span>
               </div>
-
-              {isActive && (
-                <motion.div
-                  layoutId="activeServiceBar"
-                  transition={IOS_SPRING}
-                  className="absolute inset-x-0 bottom-0 h-[2.5px] bg-gradient-to-r from-[#003BFF] to-[#00AEF2]"
-                />
-              )}
             </motion.button>
           );
         })}
