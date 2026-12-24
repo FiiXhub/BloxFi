@@ -26,9 +26,9 @@ const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 const MAX_RECENT_ORDERS = 8;
 const AUTO_ADVANCE_MS = 3000;
-const CARD_GAP = 12; // gap-3
-const CARD_WIDTH_DESKTOP = 240;
-const CARD_WIDTH_MOBILE = 280; // kartu sedikit lebih lebar di mobile
+const CARD_GAP = 8; // gap-2
+const CARD_WIDTH_DESKTOP = 210;
+const CARD_WIDTH_MOBILE = 132; // muat 3 kartu di layar mobile
 
 function formatOrderTime(iso: string): string {
   try {
@@ -42,16 +42,17 @@ function formatOrderTime(iso: string): string {
 }
 
 function RecentOrderCard({ order }: { order: PublicRecentOrder }) {
-  const isDone = order.status === 'completed';
+  const themeByService: Record<ServiceType, string> = {
+    robux_username: 'border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 shadow-[0_6px_16px_rgba(0,71,255,0.1)]',
+    robux_5hari: 'border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-white to-[#EDE9FE]/80 shadow-[0_6px_16px_rgba(109,40,217,0.1)]',
+    robux_instan: 'border-[#67E8F9] bg-gradient-to-br from-[#ECFEFF] via-white to-[#CFFAFE]/70 shadow-[0_6px_16px_rgba(8,145,178,0.1)]',
+    item_game: 'border-[#6EE7B7] bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/75 shadow-[0_6px_16px_rgba(5,150,105,0.1)]',
+  };
   return (
     <div
-      className={`flex h-full items-center gap-2.5 rounded-2xl border px-3 py-2.5 shadow-[0_6px_18px_rgba(0,71,255,0.08)] ${
-        isDone
-          ? 'border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/60'
-          : 'border-[#BFDBFE] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/65'
-      }`}
+      className={`flex h-full items-center gap-2 rounded-xl border px-2 py-2 sm:px-3 sm:py-2.5 ${themeByService[order.serviceType] || themeByService.robux_username}`}
     >
-      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-white bg-[#EFF6FF] shadow-xs">
+      <div className="relative h-7 w-7 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-lg border border-white bg-[#EFF6FF] shadow-xs">
         {order.avatarUrl ? (
           <Image
             src={order.avatarUrl}
@@ -63,30 +64,31 @@ function RecentOrderCard({ order }: { order: PublicRecentOrder }) {
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[#0047FF]">
-            <User className="h-4 w-4" />
+            <User className="h-3.5 w-3.5" />
           </div>
         )}
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1 text-[13px] font-bold tabular-nums">
+        <p className="flex items-center gap-0.5 text-[11px] sm:text-[13px] font-bold tabular-nums">
           {order.itemName ? (
             <span className="truncate text-[#0F172A]">{order.itemName}</span>
           ) : (
             <>
-              <RobuxIcon className="h-3 w-3 shrink-0 text-[#0047FF]" />
-              <span className="text-[#0047FF]">{formatRobux(order.robuxAmount)} R$</span>
+              <RobuxIcon className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-[#0047FF]" />
+              <span className="text-[#0047FF] truncate">{formatRobux(order.robuxAmount)} R$</span>
             </>
           )}
         </p>
-        <p className="text-xs text-[#475569] truncate">
-          {SERVICE_SHORT_LABEL[order.serviceType]} ·{' '}
-          <span className="font-medium text-[#0F172A]">{order.maskedUsername}</span>
+        <p className="text-[10px] sm:text-xs text-[#475569] truncate">
+          <span className="font-semibold text-[#0F172A]">{order.maskedUsername}</span>
         </p>
-        <p className="text-[10px] text-[#526075]">{formatOrderTime(order.createdAt)}</p>
+        <p className="text-[9px] sm:text-[10px] text-[#526075] truncate">
+          {SERVICE_SHORT_LABEL[order.serviceType]} · {formatOrderTime(order.createdAt)}
+        </p>
       </div>
 
-      <span className="shrink-0" title={order.status}>
+      <span className="hidden sm:inline shrink-0" title={order.status}>
         {order.status === 'completed' ? (
           <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
         ) : (

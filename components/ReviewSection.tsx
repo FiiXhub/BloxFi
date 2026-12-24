@@ -200,57 +200,67 @@ export function StarRatingInput({
   );
 }
 
+const REVIEW_CARD_THEMES = [
+  'border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 shadow-[0_8px_20px_rgba(0,71,255,0.1)]',
+  'border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-white to-[#EDE9FE]/80 shadow-[0_8px_20px_rgba(109,40,217,0.1)]',
+  'border-[#67E8F9] bg-gradient-to-br from-[#ECFEFF] via-white to-[#CFFAFE]/70 shadow-[0_8px_20px_rgba(8,145,178,0.1)]',
+  'border-[#6EE7B7] bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/75 shadow-[0_8px_20px_rgba(5,150,105,0.1)]',
+];
+
 function ReviewCard({
   review,
   compact = false,
+  colorIndex = 0,
 }: {
   review: PublicReview;
   compact?: boolean;
+  colorIndex?: number;
 }) {
+  const themeClass = REVIEW_CARD_THEMES[colorIndex % REVIEW_CARD_THEMES.length];
   return (
     <article
-      className={`flex h-full flex-col justify-between rounded-2xl border border-[#DCE4F0] bg-[#FAFBFD] transition-colors hover:border-[#BFDBFE] hover:bg-white ${
-        compact ? 'p-3.5' : 'p-4'
+      className={`flex h-full flex-col justify-between rounded-2xl border transition-transform hover:-translate-y-0.5 ${themeClass} ${
+        compact ? 'p-2.5 sm:p-3.5' : 'p-4'
       }`}
     >
       <div className="min-w-0">
         {/* Buyer Avatar + Verified Username */}
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-start justify-between gap-1.5">
+          <div className="flex items-center gap-2 min-w-0">
             <ReviewAvatar
               url={review.robloxAvatarUrl}
               username={review.robloxUsername}
-              size={compact ? 'h-10 w-10' : 'h-11 w-11'}
+              size={compact ? 'h-8 w-8 sm:h-10 sm:w-10' : 'h-11 w-11'}
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1">
-                <p className="font-display text-[13px] font-bold text-[#0F172A] truncate">
+                <p className={`font-display font-bold text-[#0F172A] truncate ${compact ? 'text-[11px] sm:text-[13px]' : 'text-[13px]'}`}>
                   @{review.robloxUsername}
                 </p>
                 <BadgeCheck
-                  className="h-3.5 w-3.5 shrink-0 text-[#0041E0]"
+                  className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-[#0041E0]"
                   aria-label="Pembeli Terverifikasi"
                 />
               </div>
-              <p className="text-[11px] text-[#526075] truncate">
+              <p className="text-[10px] sm:text-[11px] text-[#526075] truncate">
                 {review.robloxDisplayName &&
                 review.robloxDisplayName.toLowerCase() !==
                   review.robloxUsername.toLowerCase()
-                  ? `${review.robloxDisplayName} · Terverifikasi`
-                  : 'Pembeli Terverifikasi'}
+                  ? review.robloxDisplayName
+                  : 'Terverifikasi'}
               </p>
             </div>
           </div>
 
-          <span className="shrink-0 font-display text-xs font-bold text-[#0F172A] tabular-nums">
+          <span className="shrink-0 font-display text-[11px] sm:text-xs font-bold text-[#0F172A] tabular-nums">
             {review.rating}.0
           </span>
         </div>
 
         {/* Rating Stars + Date */}
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="mt-1.5 flex items-center justify-between gap-1">
           <StarDisplay rating={review.rating} />
-          <span className="text-[11px] text-[#526075]">
+          <span className="hidden sm:inline text-[11px] text-[#526075]">
             {formatReviewDate(review.createdAt)}
           </span>
         </div>
@@ -258,7 +268,7 @@ function ReviewCard({
         {/* Comment Body */}
         {compact ? (
           <p
-            className="mt-2 text-[13px] leading-relaxed text-[#334155] break-words"
+            className="mt-1.5 text-[11px] sm:text-[13px] leading-snug sm:leading-relaxed text-[#334155] break-words"
             style={{
               display: '-webkit-box',
               WebkitLineClamp: 2,
@@ -276,7 +286,7 @@ function ReviewCard({
       </div>
 
       {/* Purchased Product Metadata Footer */}
-      <div className="mt-3 flex items-center gap-1.5 border-t border-[#E8EEF6] pt-2.5 text-[11px] text-[#526075]">
+      <div className="mt-2 flex items-center gap-1 border-t border-white/80 pt-2 text-[10px] sm:text-[11px] text-[#526075]">
         {review.itemName ? (
           <span className="font-semibold text-[#0F172A] truncate">
             {review.gameName}: {review.itemName}
@@ -495,7 +505,7 @@ export default function ReviewSection({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.28, ease: EASE_OUT }}
-        className="rounded-2xl border border-[#DCE4F0] bg-white p-4 sm:p-6 shadow-[0_2px_14px_rgba(15,23,42,0.03)]"
+        className="blx-luxury-card rounded-2xl p-4 sm:p-6"
       >
         {/* Header Bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -898,12 +908,12 @@ export default function ReviewSection({
                 WebkitOverflowScrolling: 'touch',
               }}
             >
-              {visibleReviews.map((review) => (
+              {visibleReviews.map((review, idx) => (
                 <div
                   key={review.id}
-                  className="w-[240px] min-w-[240px] flex-shrink-0 sm:w-[270px] sm:min-w-[270px]"
+                  className="w-[152px] min-w-[152px] flex-shrink-0 sm:w-[220px] sm:min-w-[220px]"
                 >
-                  <ReviewCard review={review} compact />
+                  <ReviewCard review={review} compact colorIndex={idx} />
                 </div>
               ))}
               {/* Spacer di akhir agar card terakhir tidak rapat di tepi */}
