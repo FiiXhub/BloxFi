@@ -147,8 +147,8 @@ export default function AdminRobuxStockPanel({
               Saldo total tampil di halaman utama toko sebagai stok live.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] px-3.5 py-2">
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center sm:shrink-0">
+            <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] px-3.5 py-2 flex items-center justify-between sm:block">
               <p className="text-xs text-[#526075]">Total Stok Aktif</p>
               <p className="font-mono text-sm font-bold text-[#003EE0] tabular-nums">
                 {formatRobux(totalBalance)} R$
@@ -157,7 +157,7 @@ export default function AdminRobuxStockPanel({
             <motion.button
               whileTap={{ scale: 0.96 }}
               onClick={() => { setShowForm(!showForm); setError(null); setSuccess(null); }}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0047FF] px-3.5 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0047FF] px-3.5 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Tambah Akun</span>
@@ -341,12 +341,12 @@ export default function AdminRobuxStockPanel({
                 </div>
 
                 {/* Kanan: actions */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:flex sm:shrink-0">
                   <motion.button
                     whileTap={{ scale: 0.96 }}
                     disabled={busyId === acc.id}
                     onClick={() => handleToggle(acc)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold disabled:opacity-50 cursor-pointer ${
+                    className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold disabled:opacity-50 cursor-pointer ${
                       acc.enabled
                         ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
                         : 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
@@ -364,10 +364,10 @@ export default function AdminRobuxStockPanel({
                     whileTap={{ scale: 0.96 }}
                     disabled={busyId === acc.id}
                     onClick={() => handleDelete(acc)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
                     aria-label="Hapus"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </motion.button>
                 </div>
               </div>

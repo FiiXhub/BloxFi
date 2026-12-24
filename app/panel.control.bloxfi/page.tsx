@@ -778,7 +778,10 @@ export default function HiddenAdminPage() {
     { id: 'whatsapp' as AdminTab, label: 'WhatsApp Bot', icon: MessageCircle },
   ];
 
-  const isSystemTabActive = activeTab === 'robux_stock' || activeTab === 'gateways';
+  const isSystemTabActive =
+    activeTab === 'robux_stock' ||
+    activeTab === 'gateways' ||
+    activeTab === 'whatsapp';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1438,6 +1441,31 @@ export default function HiddenAdminPage() {
                         </p>
                         <p className="text-xs text-[#526075] truncate">
                           API keys, webhook, kanal bayar, dan info toko
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#526075]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => selectTab('whatsapp')}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
+                      activeTab === 'whatsapp'
+                        ? 'border-[#0041E0] bg-[#EFF6FF]'
+                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#15803D]">
+                        <MessageCircle className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-[#0F172A]">
+                          WhatsApp Bot
+                        </p>
+                        <p className="text-xs text-[#526075] truncate">
+                          Pairing QR/Code, grup notifikasi, dan reply done
                         </p>
                       </div>
                     </div>

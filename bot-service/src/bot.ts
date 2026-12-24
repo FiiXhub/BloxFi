@@ -434,14 +434,32 @@ export function shutdown(): void {
 }
 
 // ─── Send notifications ───────────────────────────────────────────────────────
+async function sendWithOptionalAvatar(jid: string, text: string, avatarUrl?: string | null) {
+  if (!sock) return null;
+  if (avatarUrl && /^https?:\/\//i.test(avatarUrl)) {
+    try {
+      const sent = await sock.sendMessage(jid, {
+        image: { url: avatarUrl },
+        caption: text,
+      });
+      rememberSentMessage(sent);
+      return sent;
+    } catch (e: any) {
+      console.warn('[Bot] Gagal kirim dengan gambar avatar, fallback ke teks:', e?.message || e);
+    }
+  }
+  const sent = await sock.sendMessage(jid, { text });
+  rememberSentMessage(sent);
+  return sent;
+}
+
 export async function sendNewOrder(order: any): Promise<void> {
   if (status !== 'connected' || !sock) return;
   const cfg = await getConfig();
   if (!cfg.notify_new_order || !cfg.group_jid) return;
   try {
     await sock.groupMetadata(cfg.group_jid).catch(() => null);
-    const sent = await sock.sendMessage(cfg.group_jid, { text: formatNewOrder(order) });
-    rememberSentMessage(sent);
+    const sent = await sendWithOptionalAvatar(cfg.group_jid, formatNewOrder(order), order.robloxAvatarUrl);
     if (sent?.key?.id) {
       msgToInvoice.set(sent.key.id, order.invoiceCode);
       await saveOrderMessage(sent.key.id, order.invoiceCode).catch(() => null);
@@ -462,8 +480,7 @@ export async function sendOrderComplete(order: any): Promise<void> {
       console.warn(`[Bot] Nomor WA buyer tidak terdaftar: ${order.customerWhatsapp}`);
       return;
     }
-    const sent = await sock.sendMessage(jid, { text: formatOrderComplete(order) });
-    rememberSentMessage(sent);
+    await sendWithOptionalAvatar(jid, formatOrderComplete(order), order.robloxAvatarUrl);
     console.log(`[Bot] Notif selesai → ${jid}`);
   } catch (e) {
     console.error('[Bot] Gagal kirim notif selesai:', e);
@@ -492,8 +509,7 @@ export async function sendPendingReminders(): Promise<void> {
         await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
         continue;
       }
-      const sent = await sock.sendMessage(jid, { text: formatOrderReminder(order) });
-      rememberSentMessage(sent);
+      const sent = await sendWithOptionalAvatar(jid, formatOrderReminder(order), order.robloxAvatarUrl);
       await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
       console.log(`[Bot] ⏰ Reminder unpaid 10 menit terkirim → ${order.invoiceCode} (${jid})`);
     } catch (e: any) {

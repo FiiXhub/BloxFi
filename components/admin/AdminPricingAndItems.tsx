@@ -606,7 +606,7 @@ export function AdminItemsPanel({
             return (
               <div
                 key={item.id}
-                className="flex flex-col gap-3 rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-2xl border border-[#DCE4F0] bg-white p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-[#93C5FD] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {/* 16:10 Thumbnail Preview */}
@@ -679,22 +679,27 @@ export function AdminItemsPanel({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <input
-                    type="number"
-                    aria-label={`Harga ${item.name}`}
-                    value={item.price}
-                    onChange={(e) =>
-                      onItemsChange(
-                        itemsState.map((x, i) =>
-                          i === idx
-                            ? { ...x, price: Number(e.target.value) }
-                            : x
+                <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2 sm:flex sm:shrink-0">
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#64748B]">
+                      Rp
+                    </span>
+                    <input
+                      type="number"
+                      aria-label={`Harga ${item.name}`}
+                      value={item.price}
+                      onChange={(e) =>
+                        onItemsChange(
+                          itemsState.map((x, i) =>
+                            i === idx
+                              ? { ...x, price: Number(e.target.value) }
+                              : x
+                          )
                         )
-                      )
-                    }
-                    className="h-10 w-28 rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-right font-mono text-xs text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:outline-none"
-                  />
+                      }
+                      className="h-10 w-full sm:w-32 rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] pl-8 pr-2.5 text-right font-mono text-xs font-semibold text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
