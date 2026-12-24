@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { initTables, getConfig, updateConfig, listWaAdmins, upsertWaAdmin, deleteWaAdmin } from './db.js';
-import { connect, disconnect, shutdown, sendNewOrder, sendOrderProcessing, sendOrderExpired, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getStatus } from './bot.js';
+import { connect, disconnect, shutdown, sendNewOrder, sendOrderProcessing, sendOrderExpired, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getGroupMembers, getStatus } from './bot.js';
 
 process.on('uncaughtException', (err) => {
   console.error('[Bot] uncaughtException:', err?.message || err);
@@ -83,6 +83,11 @@ app.delete('/disconnect', auth, async (_req, res) => {
 app.get('/groups', auth, async (_req, res) => {
   const groups = await getGroups();
   res.json({ groups });
+});
+
+app.get('/groups/members', auth, async (_req, res) => {
+  const members = await getGroupMembers();
+  res.json({ members });
 });
 
 app.post('/groups/select', auth, async (req, res) => {

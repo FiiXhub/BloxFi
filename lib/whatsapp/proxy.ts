@@ -51,6 +51,11 @@ export async function getWaBotGroups() {
   catch { return { groups: [] }; }
 }
 
+export async function getWaBotGroupMembers() {
+  try { return await botFetch('/groups/members'); }
+  catch { return { members: [] }; }
+}
+
 export async function selectWaBotGroup(
   groupJid: string,
   groupName?: string,

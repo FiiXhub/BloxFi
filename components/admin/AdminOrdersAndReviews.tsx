@@ -18,9 +18,10 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RobuxIcon } from '@/components/BrandIcons';
 import ConfirmModal from '@/components/ConfirmModal';
+import LuxurySelect from './LuxurySelect';
 import { formatIDR, formatRobux } from '@/lib/pricing';
 import type { OrderStatus, ReviewRecord } from '@/lib/types';
 import {
@@ -200,28 +201,25 @@ function StatusDropdown({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const containerRef = useState<HTMLDivElement | null>(null);
-  const domRef = containerRef[0];
-  const setDomRef = containerRef[1];
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const current = STATUS_OPTIONS.find(o => o.value === value) ?? STATUS_OPTIONS[0];
 
-  // Close on outside click
-  useState(() => {
+  useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (domRef && !domRef.contains(e.target as Node)) setOpen(false);
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  });
+  }, []);
 
   return (
-    <div className="relative" ref={setDomRef as unknown as React.Ref<HTMLDivElement>}>
+    <div className="relative" ref={containerRef}>
       <button
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen(p => !p)}
-        className={`inline-flex h-10 min-w-[150px] items-center justify-between gap-2 rounded-xl border px-3 text-xs font-semibold transition-all cursor-pointer select-none ${current.badgeClass} ${open ? 'ring-2 ring-[#0047FF]/20' : ''} disabled:opacity-50 disabled:cursor-not-allowed`}
+        className={`inline-flex h-10 w-full sm:min-w-[155px] items-center justify-between gap-2 rounded-xl border px-3 text-xs font-semibold transition-all cursor-pointer select-none ${current.badgeClass} ${open ? 'ring-2 ring-[#0047FF]/20' : ''} disabled:opacity-50 disabled:cursor-not-allowed`}
       >
         <span className="flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full shrink-0 ${current.dotColor}`} />
@@ -231,7 +229,7 @@ function StatusDropdown({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_8px_32px_rgba(15,23,42,0.14)]">
+        <div className="absolute left-0 sm:left-auto sm:right-0 bottom-full z-50 mb-1.5 w-52 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_12px_36px_rgba(15,23,42,0.16)]">
           <div className="p-1.5 space-y-0.5">
             {STATUS_OPTIONS.map((opt) => {
               const isActive = opt.value === value;
@@ -432,39 +430,27 @@ export function AdminOrdersPanel({
         </div>
       </div>
 
-      {/* Mobile Compact Select Filters (No Horizontal Scrollbar) */}
+      {/* Mobile Compact Luxury Dropdown Filters (No Horizontal Scrollbar) */}
       <div className="mt-3 grid grid-cols-2 gap-2 border-b border-[#EEF2F7] pb-3 sm:hidden">
         <div>
           <label className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
             Status
           </label>
-          <select
+          <LuxurySelect
             value={statusFilter}
-            onChange={(e) => onStatusFilterChange(e.target.value)}
-            className="h-9 w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
-          >
-            {STATUS_FILTERS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            onChange={onStatusFilterChange}
+            options={STATUS_FILTERS.map((item) => ({ value: item.id, label: item.label }))}
+          />
         </div>
         <div>
           <label className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
             Layanan
           </label>
-          <select
+          <LuxurySelect
             value={serviceFilter}
-            onChange={(e) => onServiceFilterChange(e.target.value)}
-            className="h-9 w-full rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
-          >
-            {SERVICE_FILTERS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            onChange={onServiceFilterChange}
+            options={SERVICE_FILTERS.map((item) => ({ value: item.id, label: item.label }))}
+          />
         </div>
       </div>
 
@@ -678,11 +664,11 @@ export function AdminOrdersPanel({
                 <AnimatePresence initial={false}>
                   {isExpanded && (
                     <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.2, ease: ADMIN_EASE }}
-                      className="overflow-hidden border-t border-[#EEF2F7]"
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16, ease: ADMIN_EASE }}
+                      className="overflow-visible border-t border-[#EEF2F7]"
                     >
                       <div className="p-3 sm:p-4 space-y-3 bg-[#FAFBFD]/60">
                         {/* Compact 4-Metric Strip */}

@@ -890,6 +890,47 @@ export async function getGroups(): Promise<{ jid: string; name: string }[]> {
   }
 }
 
+export async function getGroupMembers(): Promise<
+  Array<{ phone: string; name: string; isGroupAdmin: boolean }>
+> {
+  if (status !== 'connected' || !sock) return [];
+  const cfg = await getConfig();
+  if (!cfg.group_jid) return [];
+  try {
+    const meta = await sock.groupMetadata(cfg.group_jid);
+    const participants: any[] = Array.isArray(meta?.participants) ? meta.participants : [];
+    const results: Array<{ phone: string; name: string; isGroupAdmin: boolean }> = [];
+    const seen = new Set<string>();
+
+    for (const p of participants) {
+      const rawId = String(p.phoneNumber || p.id || '');
+      let phone = '';
+      if (rawId.endsWith('@lid')) {
+        try {
+          const lidUser = rawId.split('@')[0].split(':')[0];
+          const mapped =
+            (await (sock as any).signalRepository?.lidMapping?.getPNForLID?.(rawId)) ||
+            (await getSessionKey(`key:lid-mapping:${lidUser}_reverse`));
+          if (mapped) phone = normalizePhone(String(mapped).split('@')[0].split(':')[0]);
+        } catch {}
+      } else {
+        phone = normalizePhone(rawId.split('@')[0].split(':')[0]);
+      }
+
+      if (!phone || seen.has(phone)) continue;
+      seen.add(phone);
+      results.push({
+        phone,
+        name: String(p.notify || p.name || `+${phone}`),
+        isGroupAdmin: p.admin === 'admin' || p.admin === 'superadmin',
+      });
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
 export function getStatus() {
   return { status, qrCode: currentQr, pairingCode: currentPairingCode, error: lastError };
 }

@@ -6,6 +6,7 @@ import Footer from './Footer';
 import HeroBento, { type QuickPickTarget } from './HeroBento';
 import { GuidePageView, OrderTrackerView } from './HowItWorksAndTracker';
 import MobileBottomNav from './MobileBottomNav';
+import BloxFiAssistant from './BloxFiAssistant';
 import Navbar from './Navbar';
 import OrderWorkbench from './OrderWorkbench';
 import RecentOrdersStrip from './RecentOrdersStrip';
@@ -203,6 +204,11 @@ export default function StorefrontClient({
 
         <Footer data={initialData} onNavigate={handleNavigate} />
         <MobileBottomNav activeTab={activeTab} onNavigate={handleNavigate} />
+        <BloxFiAssistant
+          whatsappUrl={initialData.whatsappUrl}
+          operatingHours={initialData.operatingHours}
+          onNavigateCekPesanan={() => handleNavigate('cek_pesanan')}
+        />
       </div>
     </MotionConfig>
   );

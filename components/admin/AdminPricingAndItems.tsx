@@ -25,6 +25,7 @@ import type {
   UsernameBaseRates,
 } from '@/lib/types';
 import { ADMIN_EASE } from './admin-types';
+import LuxurySelect from './LuxurySelect';
 
 type PackageGroupKey = 'robux_username' | 'robux_5hari' | 'robux_instan';
 
@@ -542,23 +543,23 @@ export function AdminItemsPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#334155]">
+            <label className="mb-1 block text-xs font-semibold text-[#334155]">
               Metode Pengiriman
             </label>
-            <select
+            <LuxurySelect
               value={newItem.deliveryMethod}
-              onChange={(e) =>
+              onChange={(val) =>
                 onNewItemChange({
                   ...newItem,
-                  deliveryMethod: e.target.value as GameItem['deliveryMethod'],
+                  deliveryMethod: val as GameItem['deliveryMethod'],
                 })
               }
-              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
-            >
-              <option value="gift_ingame">Gift In-Game</option>
-              <option value="trade">Via Trade</option>
-              <option value="private_server">Private Server</option>
-            </select>
+              options={[
+                { value: 'gift_ingame', label: 'Gift In-Game' },
+                { value: 'trade', label: 'Via Trade' },
+                { value: 'private_server', label: 'Private Server' },
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">

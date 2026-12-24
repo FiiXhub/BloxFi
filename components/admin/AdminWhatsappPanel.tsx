@@ -22,6 +22,13 @@ import {
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import LuxurySelect from './LuxurySelect';
+
+interface WaGroupMember {
+  phone: string;
+  name: string;
+  isGroupAdmin: boolean;
+}
 
 interface WaAdminItem {
   phone: string;
@@ -78,6 +85,8 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
   const [adminPerms, setAdminPerms] = useState<string[]>(['orders']);
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [deletingAdminPhone, setDeletingAdminPhone] = useState<string | null>(null);
+  const [groupMembers, setGroupMembers] = useState<WaGroupMember[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState(false);
   // Simpan QR/pairing code di state lokal agar tidak hilang saat status berubah (v2)
   const [savedQr, setSavedQr] = useState<string | null>(null);
   const [savedPairingCode, setSavedPairingCode] = useState<string | null>(null);
@@ -248,6 +257,50 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
       setFeedback({ type: 'error', text: 'Gagal menyimpan admin.' });
     } finally {
       setSavingAdmin(false);
+    }
+  }
+
+  async function handleLoadGroupMembers() {
+    setLoadingMembers(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/members', { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json() as { members?: WaGroupMember[] };
+      if (res.ok && data.members) {
+        setGroupMembers(data.members);
+      } else {
+        setFeedback({ type: 'error', text: 'Gagal membaca anggota grup.' });
+      }
+    } catch {
+      setFeedback({ type: 'error', text: 'Gagal membaca anggota grup.' });
+    } finally {
+      setLoadingMembers(false);
+    }
+  }
+
+  async function handleToggleMemberPerm(member: WaGroupMember, perm: string) {
+    const existing = status?.admins?.find((a) => a.phone === member.phone);
+    const currentPerms = existing?.permissions ?? [];
+    const nextPerms = currentPerms.includes(perm)
+      ? currentPerms.filter((p) => p !== perm)
+      : [...currentPerms, perm];
+
+    if (nextPerms.length === 0) {
+      await handleDeleteAdmin(member.phone);
+      return;
+    }
+
+    const res = await fetch('/api/admin/whatsapp/admins', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        phone: member.phone,
+        name: existing?.name || member.name,
+        role: nextPerms.length === 4 ? 'super_admin' : 'order_admin',
+        permissions: nextPerms,
+      }),
+    });
+    if (res.ok) {
+      await fetchStatus();
     }
   }
 
@@ -534,17 +587,82 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
 
       {/* Multi-Admin WhatsApp RBAC */}
       <div className="rounded-2xl blx-luxury-card p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-sm font-bold text-[#0F172A] flex items-center gap-2">
               <Shield className="h-4 w-4 text-[#0047FF]" />
               Hak Akses Admin WhatsApp (Real-Time)
             </h3>
             <p className="text-xs text-[#526075] mt-0.5">
-              Tentukan nomor WhatsApp mana saja yang boleh menjalankan perintah bot beserta tugasnya. (Jika kosong, semua admin grup diizinkan).
+              Baca anggota grup otomatis atau tambah nomor manual, lalu centang hak akses secara real-time.
             </p>
           </div>
+          {isConnected && status?.groupJid && (
+            <button
+              type="button"
+              disabled={loadingMembers}
+              onClick={() => void handleLoadGroupMembers()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#0047FF] hover:bg-[#DBEAFE] disabled:opacity-60 cursor-pointer"
+            >
+              {loadingMembers ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+              <span>{groupMembers.length > 0 ? 'Refresh Anggota Grup' : 'Baca Anggota Grup'}</span>
+            </button>
+          )}
         </div>
+
+        {groupMembers.length > 0 && (
+          <div className="space-y-2 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] p-3">
+            <p className="text-xs font-bold text-[#0F172A]">
+              Anggota Grup Terdeteksi ({groupMembers.length}) — Klik izin untuk aktifkan real-time:
+            </p>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {groupMembers.map((m) => {
+                const adm = status?.admins?.find((a) => a.phone === m.phone);
+                const perms = adm?.role === 'super_admin' ? ['orders', 'stock', 'price', 'items'] : (adm?.permissions ?? []);
+                return (
+                  <div key={m.phone} className="rounded-xl border border-[#DCE4F0] bg-white p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-display text-xs font-bold text-[#0F172A] truncate">{m.name}</p>
+                        <p className="font-mono text-[11px] text-[#526075]">+{m.phone}</p>
+                      </div>
+                      {m.isGroupAdmin && (
+                        <span className="rounded-md bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-bold text-[#0047FF]">
+                          Admin Grup
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { id: 'orders', label: 'Order' },
+                        { id: 'stock', label: 'Stok' },
+                        { id: 'price', label: 'Harga' },
+                        { id: 'items', label: 'Item' },
+                      ].map((p) => {
+                        const active = perms.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => void handleToggleMemberPerm(m, p.id)}
+                            className={`flex h-7 items-center justify-center gap-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                              active
+                                ? 'border-[#0047FF] bg-[#EFF6FF] text-[#0047FF]'
+                                : 'border-[#E2E8F0] bg-[#FAFBFD] text-[#64748B] hover:border-[#BFDBFE]'
+                            }`}
+                          >
+                            {active && <Check className="h-3 w-3" />}
+                            <span>{p.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <form onSubmit={(e) => void handleSaveAdmin(e)} className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3.5 space-y-3">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -563,19 +681,19 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
               placeholder="No WA (08xx / 628xx)"
               className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 font-mono text-xs text-[#0F172A] focus:border-[#0047FF] focus:outline-none"
             />
-            <select
+            <LuxurySelect
               value={adminRole}
-              onChange={(e) => {
-                const r = e.target.value as 'super_admin' | 'order_admin';
+              onChange={(val) => {
+                const r = val as 'super_admin' | 'order_admin';
                 setAdminRole(r);
                 if (r === 'super_admin') setAdminPerms(['orders', 'stock', 'price', 'items']);
                 else setAdminPerms(['orders']);
               }}
-              className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] focus:border-[#0047FF] focus:outline-none"
-            >
-              <option value="order_admin">Order Admin (Custom Izin)</option>
-              <option value="super_admin">Super Admin (Semua Izin)</option>
-            </select>
+              options={[
+                { value: 'order_admin', label: 'Order Admin (Custom Izin)' },
+                { value: 'super_admin', label: 'Super Admin (Semua Izin)' },
+              ]}
+            />
           </div>
 
           {adminRole === 'order_admin' && (
