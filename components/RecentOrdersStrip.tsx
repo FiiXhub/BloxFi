@@ -257,7 +257,7 @@ export default function RecentOrdersStrip({
               whileHover={{ y: -2 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => onQuickPick(item.target)}
-              className="group flex items-center justify-between gap-2 rounded-lg border border-[#DCE4F0] bg-white px-3 py-2.5 text-left transition-[border-color,box-shadow] duration-150 hover:border-[#0047FF] hover:shadow-[0_4px_12px_rgba(0,71,255,0.08)] shadow-[0_1px_4px_rgba(15,23,42,0.025)] cursor-pointer"
+              className="blx-3d-blue group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-all duration-150 hover:border-[#0047FF] hover:-translate-y-0.5 cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
                 {item.isRobux && (

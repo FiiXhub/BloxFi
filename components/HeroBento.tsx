@@ -212,16 +212,16 @@ export default function HeroBento({
       subtitle: 'Tanpa kata sandi',
       badge: 'Paling banyak dipilih',
       badgeClass: 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]',
-      cardGradient: 'from-[#EFF6FF] via-white to-[#DBEAFE]/70',
-      cardBorder: 'border-[#93C5FD] hover:border-[#0047FF]',
-      cardShadow: 'shadow-[0_12px_28px_rgba(0,71,255,0.13)] hover:shadow-[0_16px_36px_rgba(0,71,255,0.2)]',
-      orbColor: 'bg-[#0047FF]/12',
+      cardGradient: 'from-[#D8EAFF] via-[#E6F1FF] to-[#C6DFFF]',
+      cardBorder: 'border-[#7DB4FF] hover:border-[#0047FF]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(0,71,255,0.16),0_4px_0_0_#93C5FD] hover:shadow-[0_18px_36px_rgba(0,71,255,0.24),0_6px_0_0_#60A5FA]',
+      orbColor: 'bg-[#0047FF]/15',
       rateLabel: `${formatIDR(data.usernameRates.rate25)} / 25`,
       showRobuxIcon: true,
       eta: '± 1–15 Menit',
       prep: 'Username Roblox saja',
       suitableFor: 'Pemula & anti ribet',
-      characterImg: '/assets/mascots/mascot-username.png',
+      characterImg: '/assets/cards/card-username.jpg',
       icon: UserCheck,
     },
     {
@@ -230,17 +230,17 @@ export default function HeroBento({
       mobileTitle: 'Pending 5 Hari',
       subtitle: 'Via Gamepass, lebih hemat',
       badge: 'Paling hemat',
-      badgeClass: 'bg-[#EDE9FE] text-[#6D28D9] border-[#DDD6FE]',
-      cardGradient: 'from-[#F5F3FF] via-white to-[#EDE9FE]/80',
-      cardBorder: 'border-[#C4B5FD] hover:border-[#7C3AED]',
-      cardShadow: 'shadow-[0_12px_28px_rgba(109,40,217,0.12)] hover:shadow-[0_16px_36px_rgba(109,40,217,0.2)]',
-      orbColor: 'bg-[#7C3AED]/12',
+      badgeClass: 'bg-white/90 text-[#6D28D9] border-[#C4B5FD]',
+      cardGradient: 'from-[#EAE4FF] via-[#F2EEFF] to-[#DCD1FF]',
+      cardBorder: 'border-[#B49BFF] hover:border-[#7C3AED]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(109,40,217,0.15),0_4px_0_0_#C4B5FD] hover:shadow-[0_18px_36px_rgba(109,40,217,0.22),0_6px_0_0_#A78BFA]',
+      orbColor: 'bg-[#7C3AED]/15',
       rateLabel: `${formatIDR(data.gamepassRatePer100)} / 100`,
       showRobuxIcon: true,
       eta: '5–8 Hari',
       prep: 'Link Gamepass publik',
       suitableFor: 'Borong Robux harga miring',
-      characterImg: '/assets/mascots/mascot-5hari.png',
+      characterImg: '/assets/cards/card-gamepass.jpg',
       icon: Clock,
     },
     {
@@ -249,17 +249,17 @@ export default function HeroBento({
       mobileTitle: 'Via Login',
       subtitle: 'Langsung masuk saldo',
       badge: 'Tercepat & Instan',
-      badgeClass: 'bg-[#CFFAFE] text-[#0E7490] border-[#A5F3FC]',
-      cardGradient: 'from-[#ECFEFF] via-white to-[#CFFAFE]/70',
-      cardBorder: 'border-[#67E8F9] hover:border-[#0891B2]',
-      cardShadow: 'shadow-[0_12px_28px_rgba(8,145,178,0.12)] hover:shadow-[0_16px_36px_rgba(8,145,178,0.2)]',
-      orbColor: 'bg-[#0891B2]/12',
+      badgeClass: 'bg-white/90 text-[#047857] border-[#6EE7B7]',
+      cardGradient: 'from-[#D7F9EC] via-[#E8FDF5] to-[#BCF3DD]',
+      cardBorder: 'border-[#5EEAD4] hover:border-[#059669]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(5,150,105,0.15),0_4px_0_0_#6EE7B7] hover:shadow-[0_18px_36px_rgba(5,150,105,0.22),0_6px_0_0_#34D399]',
+      orbColor: 'bg-[#059669]/15',
       rateLabel: `${formatIDR(data.instanRates.rate80)} / 80`,
       showRobuxIcon: true,
       eta: '1–10 Menit',
       prep: 'Username & Password',
       suitableFor: 'Butuh masuk super cepat',
-      characterImg: '/assets/mascots/mascot-login.png',
+      characterImg: '/assets/cards/card-login.jpg',
       icon: KeyRound,
     },
     {
@@ -268,17 +268,17 @@ export default function HeroBento({
       mobileTitle: 'Item Game',
       subtitle: 'Gift Gamepass & item',
       badge: 'Populer',
-      badgeClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
-      cardGradient: 'from-[#ECFDF5] via-white to-[#D1FAE5]/75',
-      cardBorder: 'border-[#6EE7B7] hover:border-[#059669]',
-      cardShadow: 'shadow-[0_12px_28px_rgba(5,150,105,0.12)] hover:shadow-[0_16px_36px_rgba(5,150,105,0.2)]',
-      orbColor: 'bg-[#059669]/12',
+      badgeClass: 'bg-white/90 text-[#B45309] border-[#FCD34D]',
+      cardGradient: 'from-[#FEF0D1] via-[#FFF6E3] to-[#FDE2A8]',
+      cardBorder: 'border-[#FBBF24] hover:border-[#D97706]',
+      cardShadow: 'shadow-[0_12px_28px_rgba(217,119,6,0.15),0_4px_0_0_#FCD34D] hover:shadow-[0_18px_36px_rgba(217,119,6,0.22),0_6px_0_0_#F59E0B]',
+      orbColor: 'bg-[#D97706]/15',
       rateLabel: `${inStockItems.length} Item Ready`,
       showRobuxIcon: false,
       eta: 'Gift Langsung',
       prep: 'Username & Nama Game',
       suitableFor: 'Blox Fruits & game favorit',
-      characterImg: '/assets/mascots/mascot-item.png',
+      characterImg: '/assets/cards/card-items.jpg',
       icon: Gamepad2,
     },
   ];
@@ -323,7 +323,7 @@ export default function HeroBento({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.42, ease: IOS_EASE }}
-        className="blx-card-shine blx-luxury-card overflow-hidden rounded-xl"
+        className="blx-card-shine blx-3d-blue overflow-hidden rounded-2xl"
       >
         <div
           aria-hidden="true"
@@ -378,7 +378,7 @@ export default function HeroBento({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.42, delay: 0.18, ease: IOS_EASE }}
-              className="mt-3.5 sm:mt-5 w-full max-w-[360px] lg:max-w-none divide-y divide-[#E8EEF7] rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] text-left"
+              className="mt-3.5 sm:mt-5 w-full max-w-[360px] lg:max-w-none divide-y divide-[#BFDBFE] rounded-xl border border-[#93C5FD] bg-gradient-to-r from-[#E0ECFF] via-[#EFF6FF] to-[#DBEAFE] text-left shadow-xs"
             >
               <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs">
                 <span className="font-medium text-[#526075] whitespace-nowrap">
@@ -427,7 +427,7 @@ export default function HeroBento({
                 whileTap={{ scale: 0.965 }}
                 transition={IOS_SPRING}
                 onClick={() => openServicePage('item_game')}
-                className="inline-flex h-11 items-center justify-center gap-1.5 sm:gap-2 rounded-lg border border-[#CBD5E1] bg-white px-3 sm:px-4.5 font-display text-[12.5px] sm:text-[13.5px] font-semibold text-[#0F172A] transition-colors duration-200 hover:border-[#0047FF] hover:text-[#0047FF] whitespace-nowrap cursor-pointer"
+                className="inline-flex h-11 items-center justify-center gap-1.5 sm:gap-2 rounded-xl border-[1.5px] border-[#93C5FD] bg-gradient-to-r from-[#EFF6FF] to-[#DBEAFE] px-3 sm:px-4.5 font-display text-[12.5px] sm:text-[13.5px] font-semibold text-[#003EE0] shadow-[0_3px_0_0_#93C5FD] transition-all duration-200 hover:border-[#0047FF] hover:brightness-98 whitespace-nowrap cursor-pointer"
               >
                 <Gift className="h-4 w-4 shrink-0 text-[#0047FF]" />
                 <span>Gift Item ({inStockItems.length})</span>
@@ -501,7 +501,7 @@ export default function HeroBento({
                         whileTap={{ scale: 0.96 }}
                         transition={IOS_SPRING}
                         onClick={() => onQuickPick(item.target)}
-                        className="group flex w-full items-center justify-between gap-1.5 sm:gap-2 rounded-lg border border-[#DCE4F0] bg-white px-2.5 py-2 sm:px-3 sm:py-2.5 text-left shadow-[0_6px_18px_rgba(15,23,42,0.075)] transition-[border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#0047FF] hover:shadow-[0_10px_26px_rgba(0,71,255,0.12)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]"
+                        className="group flex w-full items-center justify-between gap-1.5 sm:gap-2 rounded-xl border-[1.5px] border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE] px-2.5 py-2 sm:px-3 sm:py-2.5 text-left shadow-[0_8px_20px_rgba(0,71,255,0.14),0_3px_0_0_#93C5FD] transition-[border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#0047FF] hover:shadow-[0_12px_28px_rgba(0,71,255,0.22)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
@@ -760,14 +760,14 @@ export default function HeroBento({
                 <div className={`absolute -bottom-8 -left-8 h-28 w-28 rounded-full blur-2xl ${card.orbColor}`} />
               </div>
 
-              {/* Transparent Mascot Illustration */}
-              <div className="pointer-events-none absolute right-0.5 bottom-11 z-10 h-32 w-24 sm:h-36 sm:w-28 transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5">
+              {/* 3D Custom Card Illustration */}
+              <div className="pointer-events-none absolute right-2 bottom-12 z-10 h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-2xl transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5">
                 <Image
                   src={card.characterImg}
                   alt={card.title}
                   fill
                   sizes="112px"
-                  className="object-contain object-bottom drop-shadow-[0_8px_14px_rgba(15,23,42,0.18)]"
+                  className="object-cover mix-blend-multiply drop-shadow-[0_6px_12px_rgba(15,23,42,0.16)]"
                 />
               </div>
 

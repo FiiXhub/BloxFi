@@ -505,7 +505,7 @@ export default function ReviewSection({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.28, ease: EASE_OUT }}
-        className="blx-luxury-card rounded-2xl p-4 sm:p-6"
+        className="blx-3d-indigo rounded-2xl p-4 sm:p-6"
       >
         {/* Header Bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -522,7 +522,7 @@ export default function ReviewSection({
           {/* Kanan: rating + panah + lihat semua — sejajar satu baris di desktop */}
           <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             {summary.totalReviews > 0 && (
-              <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] px-3 py-2">
+              <div className="flex items-center gap-2 rounded-xl border border-[#FCD34D] bg-gradient-to-r from-[#FFFBEB] to-[#FEF3C7] px-3 py-2 shadow-2xs">
                 <StarDisplay rating={summary.averageRating} size="md" />
                 <span className="font-display text-sm font-bold text-[#0F172A] tabular-nums">
                   {summary.averageRating.toFixed(1)}

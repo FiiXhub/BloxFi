@@ -26,12 +26,13 @@
   }
 
   body {
-    background-color: #EEF3FC;
+    background-color: #E7F0FF;
     background-image:
-      radial-gradient(ellipse 80% 480px at 50% -60px, rgba(0, 198, 255, 0.16), transparent 72%),
-      radial-gradient(ellipse 55% 420px at 94% 60px, rgba(0, 71, 255, 0.11), transparent 65%),
-      radial-gradient(ellipse 50% 380px at 6% 320px, rgba(124, 58, 237, 0.08), transparent 68%);
-    background-repeat: no-repeat;
+      radial-gradient(ellipse 90% 520px at 50% -80px, rgba(0, 174, 255, 0.24), transparent 70%),
+      radial-gradient(ellipse 60% 460px at 96% 120px, rgba(0, 71, 255, 0.16), transparent 65%),
+      radial-gradient(ellipse 55% 440px at 4% 380px, rgba(124, 58, 237, 0.13), transparent 68%),
+      linear-gradient(180deg, #E8F1FF 0%, #EEF4FF 45%, #F0ECFF 100%);
+    background-attachment: fixed;
     color: #0F172A;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }

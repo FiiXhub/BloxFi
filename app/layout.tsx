@@ -77,7 +77,7 @@ export default function RootLayout({
     <html lang="id">
       <body
         suppressHydrationWarning
-        className="font-sans antialiased bg-[#F4F7FB] text-[#0F172A] selection:bg-[#0047FF]/12 selection:text-[#0036CC] overflow-x-hidden"
+        className="font-sans antialiased text-[#0F172A] selection:bg-[#0047FF]/12 selection:text-[#0036CC] overflow-x-hidden"
       >
         <div className="blx-mesh-bg" aria-hidden="true" />
         <script
