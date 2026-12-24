@@ -162,7 +162,31 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
   });
 
   if (opts?.usePairingCode && opts.phone) {
-    await new Promise(r => setTimeout(r, 3000));
+    // Tunggu sampai socket siap (creds ter-generate) sebelum request pairing code
+    // Baileys perlu melakukan handshake noise protocol dulu sebelum creds.noiseKey.public tersedia
+    await new Promise<void>((resolve) => {
+      let resolved = false;
+      // Polling creds setiap 500ms, max 15 detik
+      const interval = setInterval(() => {
+        if (resolved) return;
+        const creds = (sock as any)?.authState?.creds;
+        if (creds?.noiseKey?.public && creds?.signedPreKey?.public) {
+          resolved = true;
+          clearInterval(interval);
+          clearTimeout(timeout);
+          resolve();
+        }
+      }, 500);
+      // Fallback timeout 15 detik
+      const timeout = setTimeout(() => {
+        if (!resolved) {
+          resolved = true;
+          clearInterval(interval);
+          resolve();
+        }
+      }, 15_000);
+    });
+
     try {
       const phone = opts.phone.replace(/\D/g, '');
       const code = await (sock as any).requestPairingCode(phone);
