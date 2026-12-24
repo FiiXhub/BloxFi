@@ -1,5 +1,6 @@
 import makeWASocket, {
   DisconnectReason,
+  initAuthCreds,
   type WASocket,
   type ConnectionState,
 } from '@whiskeysockets/baileys';
@@ -22,7 +23,7 @@ const msgToInvoice = new Map<string, string>();
 async function usePgAuthState() {
   const creds = await getSessionKey('creds');
   const state: any = {
-    creds: creds ?? {},
+    creds: creds ?? initAuthCreds(),
     keys: {
       get: async (type: string, ids: string[]) => {
         const data: any = {};
@@ -162,29 +163,9 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
   });
 
   if (opts?.usePairingCode && opts.phone) {
-    // Tunggu sampai Baileys siap dengan mendengarkan connection.update
-    // 'creds' ter-generate saat koneksi noise protocol selesai (sebelum 'open')
-    await new Promise<void>((resolve) => {
-      let resolved = false;
-
-      const done = () => {
-        if (!resolved) {
-          resolved = true;
-          resolve();
-        }
-      };
-
-      // Baileys emit 'creds.update' setelah noise handshake selesai
-      // yang berarti creds.noiseKey dan creds.signedPreKey sudah ter-generate
-      sock!.ev.once('creds.update', () => {
-        // Tunggu sedikit agar semua keys ter-generate sempurna
-        setTimeout(done, 1000);
-      });
-
-      // Fallback: timeout 20 detik
-      setTimeout(done, 20_000);
-    });
-
+    // Tunggu sebentar agar WebSocket establish dulu ke server WhatsApp
+    // initAuthCreds() sudah generate noiseKey & signedPreKey sehingga pairing bisa langsung diminta
+    await new Promise(r => setTimeout(r, 3000));
     try {
       const phone = opts.phone.replace(/\D/g, '');
       const code = await (sock as any).requestPairingCode(phone);
