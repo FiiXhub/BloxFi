@@ -120,8 +120,8 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#DCE4F0] bg-[#F4F7FB]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3.5 sm:px-6">
+      <header className="sticky top-0 z-40 px-0 sm:px-4">
+        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-3 sm:rounded-b-[26px] border-b sm:border-x border-[#DCE6F8]/90 bg-white/90 px-4 sm:px-6 backdrop-blur-xl shadow-[0_12px_36px_-12px_rgba(15,23,42,0.12)]">
 
           {/* Brand */}
           <motion.button
@@ -145,23 +145,23 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
           </motion.button>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-0.5 rounded-xl border border-[#DCE4F0]/90 bg-white/80 p-1 text-[13px] font-medium">
+          <nav className="hidden md:flex items-center gap-1 rounded-full bg-[#F1F5FD] p-1 border border-[#DCE6F8] text-[13px] font-semibold">
             {/* Beranda */}
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               transition={IOS_SPRING}
               onClick={() => handleSelect('beranda')}
-              className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 whitespace-nowrap cursor-pointer transition-colors ${
-                activeTab === 'beranda' ? 'font-semibold text-[#0047FF]' : 'text-[#475569] hover:text-[#0F172A]'
+              className={`relative flex h-8 items-center gap-1.5 rounded-full px-3.5 whitespace-nowrap cursor-pointer transition-colors ${
+                activeTab === 'beranda' ? 'font-bold text-white' : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               {activeTab === 'beranda' && (
                 <motion.span layoutId="desktopNavActive" transition={IOS_SPRING}
-                  className="absolute inset-0 rounded-lg bg-[#EEF4FF] border border-[#BFDBFE]/80" />
+                  className="absolute inset-0 rounded-full bg-[#0F172A] shadow-sm" />
               )}
               <span className="relative z-10 flex items-center gap-1.5">
-                <Home className="h-4 w-4 shrink-0" />
+                <Home className="h-3.5 w-3.5 shrink-0" />
                 <span>Beranda</span>
               </span>
             </motion.button>
@@ -173,16 +173,16 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
                 whileTap={{ scale: 0.96 }}
                 transition={IOS_SPRING}
                 onClick={() => setRobuxDropdownOpen((p) => !p)}
-                className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 whitespace-nowrap cursor-pointer transition-colors ${
-                  isRobuxActive ? 'font-semibold text-[#0047FF]' : 'text-[#475569] hover:text-[#0F172A]'
+                className={`relative flex h-8 items-center gap-1.5 rounded-full px-3.5 whitespace-nowrap cursor-pointer transition-colors ${
+                  isRobuxActive ? 'font-bold text-white' : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 {isRobuxActive && (
                   <motion.span layoutId="desktopNavActive" transition={IOS_SPRING}
-                    className="absolute inset-0 rounded-lg bg-[#EEF4FF] border border-[#BFDBFE]/80" />
+                    className="absolute inset-0 rounded-full bg-[#0F172A] shadow-sm" />
                 )}
                 <span className="relative z-10 flex items-center gap-1.5">
-                  <RobuxIcon className="h-4 w-4 shrink-0" />
+                  <RobuxIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>Beli Robux</span>
                   <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${robuxDropdownOpen ? 'rotate-180' : ''}`} />
                 </span>
@@ -259,13 +259,13 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
                   whileTap={{ scale: 0.96 }}
                   transition={IOS_SPRING}
                   onClick={() => handleSelect(item.id, item.service)}
-                  className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 whitespace-nowrap cursor-pointer transition-colors ${
-                    active ? 'font-semibold text-[#0047FF]' : 'text-[#475569] hover:text-[#0F172A]'
+                  className={`relative flex h-8 items-center gap-1.5 rounded-full px-3.5 whitespace-nowrap cursor-pointer transition-colors ${
+                    active ? 'font-bold text-white' : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   {active && (
                     <motion.span layoutId="desktopNavActive" transition={IOS_SPRING}
-                      className="absolute inset-0 rounded-lg bg-[#EEF4FF] border border-[#BFDBFE]/80" />
+                      className="absolute inset-0 rounded-full bg-[#0F172A] shadow-sm" />
                   )}
                   <span className="relative z-10 flex items-center gap-1.5">
                     {item.icon}
@@ -280,7 +280,7 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
               href="/faq"
-              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DCE4F0] bg-white px-3 text-[13px] font-semibold text-[#334155] hover:border-[#0047FF]/40 hover:text-[#0047FF] transition-colors"
+              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE6F8] bg-white px-3.5 text-[13px] font-semibold text-[#334155] hover:border-[#0047FF]/40 hover:text-[#0047FF] transition-colors"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               <span>FAQ</span>
@@ -290,7 +290,7 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
               whileTap={{ scale: 0.96 }}
               transition={IOS_SPRING}
               onClick={() => handleSelect('robux_username', 'robux_username')}
-              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0047FF] px-4 text-[13px] font-semibold text-white shadow-[0_3px_10px_rgba(0,71,255,0.2)] hover:bg-[#0036CC] transition-colors cursor-pointer"
+              className="blx-sheen-btn hidden md:inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#003BFF] via-[#0055FF] to-[#0088FF] px-4.5 text-[13px] font-semibold text-white shadow-[0_10px_24px_-6px_rgba(0,71,255,0.5)] hover:brightness-105 transition-all cursor-pointer"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               Order Sekarang

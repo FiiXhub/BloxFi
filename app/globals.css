@@ -26,12 +26,12 @@
   }
 
   body {
-    background-color: #E7F0FF;
+    background-color: #F7FAFF;
     background-image:
-      radial-gradient(ellipse 90% 520px at 50% -80px, rgba(0, 174, 255, 0.24), transparent 70%),
-      radial-gradient(ellipse 60% 460px at 96% 120px, rgba(0, 71, 255, 0.16), transparent 65%),
-      radial-gradient(ellipse 55% 440px at 4% 380px, rgba(124, 58, 237, 0.13), transparent 68%),
-      linear-gradient(180deg, #E8F1FF 0%, #EEF4FF 45%, #F0ECFF 100%);
+      radial-gradient(ellipse 75% 440px at 10% -60px, rgba(56, 189, 248, 0.16), transparent 68%),
+      radial-gradient(ellipse 65% 420px at 92% -40px, rgba(0, 71, 255, 0.12), transparent 66%),
+      radial-gradient(ellipse 55% 400px at 50% 100%, rgba(124, 58, 237, 0.08), transparent 72%),
+      linear-gradient(180deg, #F8FAFF 0%, #F3F7FF 52%, #F6F4FF 100%);
     background-attachment: fixed;
     color: #0F172A;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -238,36 +238,36 @@
   animation: ripple 0.4s ease-out;
 }
 
-/* ─── 3D Elevated Full-Color Cards ──────────────────────────────────────── */
+/* ─── Ultra-Modern Satin Luxury Cards (Full-Color & Diffused Glow) ──────── */
 .blx-3d-blue {
-  background: linear-gradient(145deg, #FFFFFF 0%, #F2F7FF 52%, #E3EEFF 100%);
-  border: 1.5px solid #B6D0FF;
-  box-shadow: 0 10px 26px -6px rgba(0, 71, 255, 0.2), 0 4px 0 0 #B6D0FF, inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #FFFFFF 0%, #F0F6FF 48%, #DFECFF 100%);
+  border: 1px solid #B6D0FF;
+  box-shadow: 0 16px 38px -14px rgba(0, 71, 255, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 .blx-3d-cyan {
-  background: linear-gradient(145deg, #FFFFFF 0%, #ECFEFF 52%, #CFFAFE 100%);
-  border: 1.5px solid #7DD3FC;
-  box-shadow: 0 10px 26px -6px rgba(6, 182, 212, 0.22), 0 4px 0 0 #7DD3FC, inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #FFFFFF 0%, #ECFEFF 48%, #CFFAFE 100%);
+  border: 1px solid #7DD3FC;
+  box-shadow: 0 16px 38px -14px rgba(6, 182, 212, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 .blx-3d-indigo {
-  background: linear-gradient(145deg, #FFFFFF 0%, #EEF2FF 52%, #E0E7FF 100%);
-  border: 1.5px solid #A5B4FC;
-  box-shadow: 0 10px 26px -6px rgba(79, 70, 229, 0.2), 0 4px 0 0 #A5B4FC, inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #FFFFFF 0%, #EEF2FF 48%, #E0E7FF 100%);
+  border: 1px solid #A5B4FC;
+  box-shadow: 0 16px 38px -14px rgba(79, 70, 229, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 .blx-3d-emerald {
-  background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 52%, #D1FAE5 100%);
-  border: 1.5px solid #6EE7B7;
-  box-shadow: 0 10px 26px -6px rgba(16, 185, 129, 0.2), 0 4px 0 0 #6EE7B7, inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 48%, #D1FAE5 100%);
+  border: 1px solid #6EE7B7;
+  box-shadow: 0 16px 38px -14px rgba(16, 185, 129, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 .blx-3d-amber {
-  background: linear-gradient(145deg, #FFFBEB 0%, #FEF3C7 55%, #FDE68A 100%);
-  border: 1.5px solid #FCD34D;
-  box-shadow: 0 10px 26px -6px rgba(217, 119, 6, 0.22), 0 4px 0 0 #F59E0B, inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #FFFDF5 0%, #FEF3C7 52%, #FDE68A 100%);
+  border: 1px solid #FCD34D;
+  box-shadow: 0 16px 38px -14px rgba(217, 119, 6, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 .blx-3d-violet {
-  background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 52%, #EDE9FE 100%);
-  border: 1.5px solid #C4B5FD;
-  box-shadow: 0 10px 26px -6px rgba(124, 58, 237, 0.2), 0 4px 0 0 #C4B5FD, inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 48%, #EDE9FE 100%);
+  border: 1px solid #C4B5FD;
+  box-shadow: 0 16px 38px -14px rgba(124, 58, 237, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 

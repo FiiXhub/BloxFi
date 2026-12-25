@@ -22,33 +22,43 @@ interface FooterProps {
 
 export default function Footer({ data, onNavigate }: FooterProps) {
   return (
-    <footer className="mt-8 border-t-2 border-[#B6D0FF] bg-gradient-to-b from-[#F4F8FF] via-[#EBF2FF] to-[#E0ECFF]">
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <footer className="mt-10 rounded-t-[36px] sm:rounded-t-[52px] bg-gradient-to-br from-[#0034CC] via-[#0047FF] to-[#0284C7] text-white shadow-[0_-16px_48px_-12px_rgba(0,71,255,0.32)] overflow-hidden relative">
+      {/* Subtle decorative radial highlights */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-cyan-300/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-20 bottom-0 h-64 w-64 rounded-full bg-indigo-400/20 blur-3xl"
+      />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-5 pt-10 pb-8 sm:px-8 sm:pt-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           {/* Brand */}
           <div className="md:col-span-5">
             <div className="flex items-center gap-2.5">
-              <div className="relative h-8 w-8 overflow-hidden rounded-lg border border-[#DCE4F0] bg-white shadow-sm">
+              <div className="relative h-9 w-9 overflow-hidden rounded-xl border border-white/30 bg-white shadow-md">
                 <Image
                   src="/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png"
                   alt="Logo BloxFi"
                   fill
-                  sizes="32px"
+                  sizes="36px"
                   className="object-contain p-1"
                   referrerPolicy="no-referrer"
                 />
               </div>
               <div>
-                <span className="font-display text-base font-bold text-[#0F172A]">BloxFi</span>
-                <span className="ml-2 text-xs font-medium text-[#94A3B8]">{data.domain}</span>
+                <span className="font-display text-lg font-extrabold tracking-tight text-white">BloxFi</span>
+                <span className="ml-2 text-xs font-medium text-blue-100/80">{data.domain}</span>
               </div>
             </div>
-            <p className="mt-3 max-w-sm text-xs leading-relaxed text-[#526075]">
+            <p className="mt-3 max-w-sm text-xs leading-relaxed text-blue-100/90">
               Platform top-up Robux Roblox dan item dalam game terpercaya di Indonesia.
               Pembayaran resmi via Tripay. BloxFi beroperasi secara independen.
             </p>
             {/* Legal links */}
-            <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1.5 text-xs">
+            <div className="mt-4 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs">
               {[
                 { href: '/terms',   label: 'Ketentuan' },
                 { href: '/privacy', label: 'Privasi' },
@@ -60,7 +70,7 @@ export default function Footer({ data, onNavigate }: FooterProps) {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="text-[#94A3B8] hover:text-[#0047FF] transition-colors"
+                  className="text-blue-100/80 hover:text-white transition-colors font-medium"
                 >
                   {link.label}
                 </Link>
@@ -70,15 +80,15 @@ export default function Footer({ data, onNavigate }: FooterProps) {
 
           {/* Menu Layanan */}
           <div className="md:col-span-4">
-            <p className="font-display text-sm font-bold text-[#0F172A]">Menu Layanan</p>
-            <ul className="mt-3 space-y-2 text-xs text-[#526075]">
+            <p className="font-display text-sm font-bold text-white">Menu Layanan</p>
+            <ul className="mt-3 space-y-2.5 text-xs text-blue-100/90">
               <li>
                 <button
                   type="button"
                   onClick={() => onNavigate('beli_robux', 'robux_username')}
-                  className="inline-flex items-center gap-2 hover:text-[#0047FF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 hover:text-white transition-colors cursor-pointer"
                 >
-                  <UserCheck className="h-3.5 w-3.5 text-[#0047FF]" />
+                  <UserCheck className="h-3.5 w-3.5 text-cyan-200" />
                   Robux Via Username
                 </button>
               </li>
@@ -86,9 +96,9 @@ export default function Footer({ data, onNavigate }: FooterProps) {
                 <button
                   type="button"
                   onClick={() => onNavigate('beli_robux', 'robux_5hari')}
-                  className="inline-flex items-center gap-2 hover:text-[#0047FF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 hover:text-white transition-colors cursor-pointer"
                 >
-                  <Clock className="h-3.5 w-3.5 text-[#0047FF]" />
+                  <Clock className="h-3.5 w-3.5 text-cyan-200" />
                   Robux Pending 5 Hari (Gamepass)
                 </button>
               </li>
@@ -96,9 +106,9 @@ export default function Footer({ data, onNavigate }: FooterProps) {
                 <button
                   type="button"
                   onClick={() => onNavigate('beli_robux', 'robux_instan')}
-                  className="inline-flex items-center gap-2 hover:text-[#0047FF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 hover:text-white transition-colors cursor-pointer"
                 >
-                  <KeyRound className="h-3.5 w-3.5 text-[#0047FF]" />
+                  <KeyRound className="h-3.5 w-3.5 text-cyan-200" />
                   Robux Via Login (Instan)
                 </button>
               </li>
@@ -106,9 +116,9 @@ export default function Footer({ data, onNavigate }: FooterProps) {
                 <button
                   type="button"
                   onClick={() => onNavigate('item_game', 'item_game')}
-                  className="inline-flex items-center gap-2 hover:text-[#0047FF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 hover:text-white transition-colors cursor-pointer"
                 >
-                  <Gamepad2 className="h-3.5 w-3.5 text-[#0047FF]" />
+                  <Gamepad2 className="h-3.5 w-3.5 text-cyan-200" />
                   Item Dalam Game
                 </button>
               </li>
@@ -116,17 +126,17 @@ export default function Footer({ data, onNavigate }: FooterProps) {
                 <button
                   type="button"
                   onClick={() => onNavigate('cara_beli')}
-                  className="inline-flex items-center gap-1.5 font-medium text-[#334155] hover:text-[#0047FF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-cyan-200 transition-colors cursor-pointer"
                 >
-                  <BookOpen className="h-3.5 w-3.5 text-[#0047FF]" />
+                  <BookOpen className="h-3.5 w-3.5 text-cyan-200" />
                   Cara Beli
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('cek_pesanan')}
-                  className="inline-flex items-center gap-1.5 font-medium text-[#334155] hover:text-[#0047FF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-cyan-200 transition-colors cursor-pointer"
                 >
-                  <ClipboardCheck className="h-3.5 w-3.5 text-[#0047FF]" />
+                  <ClipboardCheck className="h-3.5 w-3.5 text-cyan-200" />
                   Cek Pesanan
                 </button>
               </li>
@@ -135,17 +145,17 @@ export default function Footer({ data, onNavigate }: FooterProps) {
 
           {/* Bantuan */}
           <div className="md:col-span-3">
-            <p className="font-display text-sm font-bold text-[#0F172A]">Bantuan Pelanggan</p>
-            <p className="mt-2.5 text-xs text-[#526075] leading-relaxed">{data.operatingHours}</p>
+            <p className="font-display text-sm font-bold text-white">Bantuan Pelanggan</p>
+            <p className="mt-2.5 text-xs text-blue-100/85 leading-relaxed">{data.operatingHours}</p>
             <div className="mt-3 flex flex-col gap-2">
               <motion.a
                 whileTap={{ scale: 0.96 }}
                 href={data.whatsappAdminLogin}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#25D366]/60 hover:bg-[#F0FDF4] hover:text-[#15803D]"
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 font-display text-xs font-bold text-[#0034CC] shadow-md transition-transform hover:scale-[1.02]"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                <MessageCircle className="h-3.5 w-3.5 text-[#16A34A]" />
                 Admin Robux Login
               </motion.a>
               <motion.a
@@ -153,9 +163,9 @@ export default function Footer({ data, onNavigate }: FooterProps) {
                 href={data.whatsappAdminGamepass}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-3.5 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#A855F7]/60 hover:bg-[#F5F3FF] hover:text-[#7C3AED]"
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-white/15 border border-white/30 backdrop-blur-md px-4 font-display text-xs font-bold text-white transition-colors hover:bg-white/25"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#A855F7]" />
+                <MessageCircle className="h-3.5 w-3.5 text-cyan-200" />
                 Admin Gift Gamepass
               </motion.a>
             </div>
@@ -163,16 +173,16 @@ export default function Footer({ data, onNavigate }: FooterProps) {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF2F7] pt-5 text-xs text-[#94A3B8]">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/20 pt-5 text-xs text-blue-100/80">
           <p>
             © {new Date().getFullYear()} BloxFi ({data.domain}). Seluruh hak cipta dilindungi.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <span>Pembayaran resmi diproses via Tripay</span>
-            <span className="h-3 w-px bg-[#DCE4F0]" />
-            <Link href="/terms" className="hover:text-[#0047FF] transition-colors">Terms</Link>
-            <Link href="/privacy" className="hover:text-[#0047FF] transition-colors">Privacy</Link>
-            <Link href="/refund" className="hover:text-[#0047FF] transition-colors">Refund</Link>
+            <span className="h-3 w-px bg-white/30" />
+            <Link href="/terms" className="hover:text-white transition-colors">Terms</Link>
+            <Link href="/privacy" className="hover:text-white transition-colors">Privacy</Link>
+            <Link href="/refund" className="hover:text-white transition-colors">Refund</Link>
           </div>
         </div>
       </div>

@@ -109,6 +109,7 @@ export default function StorefrontClient({
                   activeService={activeService}
                   onOpenService={handleOpenService}
                   onQuickPick={handleQuickPick}
+                  onNavigate={handleNavigate}
                 />
                 <RecentOrdersStrip
                   data={initialData}
