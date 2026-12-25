@@ -359,70 +359,86 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed top-14 left-3 right-3 z-40 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_16px_48px_rgba(15,23,42,0.18)] md:hidden"
+              className="fixed top-15 left-3 right-3 z-40 overflow-hidden rounded-3xl border-[1.5px] border-[#7DB4FF] bg-gradient-to-br from-[#D6E8FF] via-[#E6E4FF] to-[#CBE5FF] shadow-[0_20px_54px_rgba(0,71,255,0.28)] md:hidden"
             >
-              <div className="p-3 space-y-1">
+              <div className="bg-gradient-to-r from-[#0034CC] via-[#0047FF] to-[#0284C7] px-4 py-3 text-white flex items-center justify-between">
+                <div>
+                  <p className="font-display text-sm font-extrabold">Menu Navigasi BloxFi</p>
+                  <p className="text-[11px] text-blue-100">Top Up Robux &amp; Item Roblox 24 Jam</p>
+                </div>
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold">Legal 100%</span>
+              </div>
+              <div className="p-3 space-y-1.5">
                 {/* Beranda */}
                 <button
                   type="button"
                   onClick={() => handleSelect('beranda')}
-                  className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-left cursor-pointer transition-colors ${
-                    activeTab === 'beranda' ? 'bg-[#EEF4FF] text-[#0047FF]' : 'hover:bg-[#F8FAFD] text-[#0F172A]'
+                  className={`w-full flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left cursor-pointer transition-all ${
+                    activeTab === 'beranda'
+                      ? 'bg-gradient-to-r from-[#0047FF] to-[#0077FF] text-white shadow-md'
+                      : 'bg-white/75 border border-white/80 hover:bg-white text-[#0F172A]'
                   }`}
                 >
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                    activeTab === 'beranda' ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF]' : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]'
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    activeTab === 'beranda' ? 'bg-white/20 text-white' : 'bg-gradient-to-br from-[#0047FF] to-[#0284C7] text-white shadow-xs'
                   }`}>
                     <Home className="h-4.5 w-4.5" />
                   </span>
-                  <span className="font-semibold text-[14px]">Beranda</span>
+                  <span className="font-display font-bold text-[14px]">Beranda</span>
                 </button>
 
                 {/* Beli Robux — section header */}
-                <div className="pt-1 pb-0.5 px-1">
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">Beli Robux</p>
+                <div className="pt-1.5 pb-0.5 px-1">
+                  <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#1E3A8A]/75">Beli Robux</p>
                 </div>
-                {ROBUX_SERVICES.map((item) => {
+                {ROBUX_SERVICES.map((item, sIdx) => {
                   const isActive = activeTab === item.tab;
+                  const badgeBg = sIdx === 0
+                    ? 'from-[#0047FF] to-[#2563EB]'
+                    : sIdx === 1
+                      ? 'from-[#7C3AED] to-[#6D28D9]'
+                      : 'from-[#059669] to-[#0D9488]';
                   return (
                     <button
                       key={item.tab}
                       type="button"
                       onClick={() => handleSelect(item.tab, item.service)}
-                      className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left cursor-pointer transition-colors ${
-                        isActive ? 'bg-[#EEF4FF]' : 'hover:bg-[#F8FAFD]'
+                      className={`w-full flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left cursor-pointer transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-r from-[#0047FF] to-[#0077FF] text-white shadow-md'
+                          : 'bg-white/75 border border-white/80 hover:bg-white text-[#0F172A]'
                       }`}
                     >
-                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                        isActive ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF]' : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]'
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        isActive ? 'bg-white/20 text-white' : `bg-gradient-to-br ${badgeBg} text-white shadow-xs`
                       }`}>
                         {item.icon}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className={`font-semibold text-[14px] ${isActive ? 'text-[#0047FF]' : 'text-[#0F172A]'}`}>
+                          <span className={`font-display font-bold text-[14px] ${isActive ? 'text-white' : 'text-[#0F172A]'}`}>
                             {item.label}
                           </span>
                           {item.badge && (
-                            <span className="rounded-md bg-[#0047FF] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isActive ? 'bg-white text-[#0047FF]' : 'bg-[#0047FF] text-white'}`}>
                               {item.badge}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#64748B]">{item.desc}</p>
+                        <p className={`text-xs ${isActive ? 'text-blue-100' : 'text-[#475569]'}`}>{item.desc}</p>
                       </div>
                     </button>
                   );
                 })}
 
                 {/* Divider */}
-                <div className="my-1.5 border-t border-[#F1F5F9]" />
+                <div className="my-1.5 border-t border-[#93C5FD]/50" />
 
                 {/* Item Game, Cara Beli, Cek Pesanan */}
                 {[
-                  { id: 'item_game' as StorefrontTab, service: 'item_game' as ServiceType, label: 'Item Game', icon: <Gift className="h-4.5 w-4.5" /> },
-                  { id: 'cara_beli' as StorefrontTab, label: 'Cara Beli', icon: <BookOpen className="h-4.5 w-4.5" /> },
-                  { id: 'cek_pesanan' as StorefrontTab, label: 'Cek Pesanan', icon: <ClipboardCheck className="h-4.5 w-4.5" /> },
+                  { id: 'item_game' as StorefrontTab, service: 'item_game' as ServiceType, label: 'Item Game', icon: <Gift className="h-4.5 w-4.5" />, bg: 'from-[#D97706] to-[#F59E0B]' },
+                  { id: 'cara_beli' as StorefrontTab, label: 'Cara Beli', icon: <BookOpen className="h-4.5 w-4.5" />, bg: 'from-[#0891B2] to-[#06B6D4]' },
+                  { id: 'cek_pesanan' as StorefrontTab, label: 'Cek Pesanan', icon: <ClipboardCheck className="h-4.5 w-4.5" />, bg: 'from-[#4F46E5] to-[#6366F1]' },
                 ].map((item) => {
                   const isActive = activeTab === item.id;
                   return (
@@ -430,16 +446,18 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
                       key={item.id}
                       type="button"
                       onClick={() => handleSelect(item.id, item.service)}
-                      className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left cursor-pointer transition-colors ${
-                        isActive ? 'bg-[#EEF4FF] text-[#0047FF]' : 'hover:bg-[#F8FAFD] text-[#0F172A]'
+                      className={`w-full flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left cursor-pointer transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-r from-[#0047FF] to-[#0077FF] text-white shadow-md'
+                          : 'bg-white/75 border border-white/80 hover:bg-white text-[#0F172A]'
                       }`}
                     >
-                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                        isActive ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0047FF]' : 'border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]'
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        isActive ? 'bg-white/20 text-white' : `bg-gradient-to-br ${item.bg} text-white shadow-xs`
                       }`}>
                         {item.icon}
                       </span>
-                      <span className="font-semibold text-[14px]">{item.label}</span>
+                      <span className="font-display font-bold text-[14px]">{item.label}</span>
                     </button>
                   );
                 })}
@@ -448,21 +466,21 @@ export default function Navbar({ activeTab, onNavigate }: NavbarProps) {
                 <Link
                   href="/faq"
                   onClick={() => setMobileOpen(false)}
-                  className="w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left hover:bg-[#F8FAFD] text-[#0F172A] transition-colors"
+                  className="w-full flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left bg-white/75 border border-white/80 hover:bg-white text-[#0F172A] transition-colors"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFD] text-[#64748B]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#F43F5E] text-white shadow-xs">
                     <HelpCircle className="h-4.5 w-4.5" />
                   </span>
-                  <span className="font-semibold text-[14px]">FAQ (Pusat Bantuan)</span>
+                  <span className="font-display font-bold text-[14px]">FAQ (Pusat Bantuan)</span>
                 </Link>
               </div>
 
               {/* CTA bottom */}
-              <div className="border-t border-[#F1F5F9] p-3">
+              <div className="border-t border-[#93C5FD]/50 bg-white/40 p-3">
                 <button
                   type="button"
                   onClick={() => handleSelect('robux_username', 'robux_username')}
-                  className="w-full flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0047FF] font-display text-[14px] font-semibold text-white cursor-pointer hover:bg-[#0036CC] transition-colors shadow-[0_4px_14px_rgba(0,71,255,0.25)]"
+                  className="blx-sheen-btn w-full flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#002EB8] via-[#0047FF] to-[#0088FF] font-display text-[14px] font-bold text-white cursor-pointer hover:brightness-105 transition-all shadow-[0_8px_20px_rgba(0,71,255,0.35)]"
                 >
                   <ShoppingBag className="h-4.5 w-4.5" />
                   Order Robux Sekarang

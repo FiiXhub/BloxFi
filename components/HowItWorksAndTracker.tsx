@@ -458,30 +458,30 @@ export function OrderTrackerView({
       id="cek-pesanan"
       className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-7 space-y-4"
     >
-      {/* Dedicated Vibrant Cek Pesanan Header */}
+      {/* Dedicated Vibrant Royal Blue Cek Pesanan Header */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, ease: IOS_EASE }}
-        className="rounded-2xl border border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 p-4 sm:p-5 shadow-[0_10px_28px_rgba(0,71,255,0.1)]"
+        className="rounded-3xl bg-gradient-to-r from-[#0034CC] via-[#0047FF] to-[#0284C7] p-5 sm:p-6 text-white shadow-[0_18px_40px_-12px_rgba(0,71,255,0.45)]"
       >
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0047FF] to-[#002EB8] text-white shadow-sm">
-            <ClipboardCheck className="h-5 w-5" />
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 border border-white/30 text-white shadow-md">
+            <ClipboardCheck className="h-6 w-6" />
           </div>
           <div>
             <button
               type="button"
               onClick={onBackHome}
-              className="mb-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#003EE0] hover:underline cursor-pointer"
+              className="mb-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-blue-50 hover:bg-white/25 cursor-pointer transition-colors"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3 w-3" />
               <span>Kembali ke Beranda</span>
             </button>
-            <h1 className="font-display text-[22px] sm:text-2xl font-bold tracking-tight text-[#0F172A]">
+            <h1 className="font-display text-[22px] sm:text-2xl font-extrabold tracking-tight text-white">
               Cek Status Pesanan
             </h1>
-            <p className="mt-0.5 text-xs text-[#526075]">
+            <p className="mt-0.5 text-xs text-blue-100/95">
               Lacak pembayaran dan status pengiriman Robux atau Item Game Anda
               secara real-time dengan nomor invoice.
             </p>
@@ -665,46 +665,46 @@ export function OrderTrackerView({
             Arti Status Transaksi
           </h2>
 
-          <div className="space-y-3 text-xs">
-            <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#FCD34D] bg-gradient-to-r from-[#FEF3C7] to-[#FDE68A]/70 p-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#D97706] text-white shadow-xs">
                 <Clock className="h-4 w-4" />
               </div>
               <div>
-                <p className="font-display font-bold text-[#0F172A]">
+                <p className="font-display font-bold text-[#78350F]">
                   Menunggu Pembayaran
                 </p>
-                <p className="text-[#526075]">
+                <p className="text-[#92400E]">
                   Invoice aktif, segera selesaikan transfer di kanal Midtrans
                   atau Tripay.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] text-[#003EE0]">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#7DB4FF] bg-gradient-to-r from-[#DBEAFE] to-[#BFDBFE]/80 p-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0047FF] text-white shadow-xs">
                 <Zap className="h-4 w-4" />
               </div>
               <div>
-                <p className="font-display font-bold text-[#0F172A]">
+                <p className="font-display font-bold text-[#1E3A8A]">
                   Sedang Diproses Otomatis
                 </p>
-                <p className="text-[#526075]">
+                <p className="text-[#1E40AF]">
                   Pembayaran diterima dan sistem sedang mengirim Robux / item ke
                   akun tujuan.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#DCFCE7] text-[#15803D]">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#6EE7B7] bg-gradient-to-r from-[#D1FAE5] to-[#A7F3D0]/80 p-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#059669] text-white shadow-xs">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
               <div>
-                <p className="font-display font-bold text-[#0F172A]">
+                <p className="font-display font-bold text-[#065F46]">
                   Selesai Terkirim
                 </p>
-                <p className="text-[#526075]">
+                <p className="text-[#047857]">
                   Robux atau Item Game berhasil dikirim. Cek saldo atau pending
                   Roblox Anda.
                 </p>
@@ -713,16 +713,16 @@ export function OrderTrackerView({
           </div>
 
           {whatsappUrl && (
-            <div className="border-t border-[#EEF2F7] pt-3.5 flex flex-col gap-2">
+            <div className="border-t border-[#A78BFA]/40 pt-3.5 flex flex-col gap-2">
               <motion.a
                 whileTap={{ scale: 0.97 }}
                 transition={IOS_SPRING}
                 href={whatsappAdminLogin || whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#25D366] hover:text-[#25D366]"
+                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#15803D] to-[#16A34A] px-4 font-display text-xs font-bold text-white shadow-sm hover:brightness-105 transition-all"
               >
-                <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                <MessageCircle className="h-4 w-4 text-white" />
                 <span>Admin Robux Login</span>
               </motion.a>
               <motion.a
@@ -731,9 +731,9 @@ export function OrderTrackerView({
                 href={whatsappAdminGamepass || whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE4F0] bg-[#F8FAFD] px-4 font-display text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#A855F7] hover:text-[#A855F7]"
+                className="flex h-10.5 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#7C3AED] px-4 font-display text-xs font-bold text-white shadow-sm hover:brightness-105 transition-all"
               >
-                <MessageCircle className="h-4 w-4 text-[#A855F7]" />
+                <MessageCircle className="h-4 w-4 text-white" />
                 <span>Admin Gift Gamepass</span>
               </motion.a>
             </div>

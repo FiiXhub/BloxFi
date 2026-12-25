@@ -1828,12 +1828,12 @@ export default function OrderWorkbench({
                                   }
                                   className={`group relative flex flex-col overflow-hidden rounded-2xl border-[1.5px] text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-200 ${
                                     !item.inStock
-                                      ? 'opacity-60 border-[#CBD5E1] bg-gradient-to-b from-[#F8FAFC] to-[#E2E8F0] cursor-not-allowed'
+                                      ? 'opacity-65 border-[#94A3B8] bg-gradient-to-b from-[#CBD5E1] to-[#E2E8F0] cursor-not-allowed'
                                       : !isAccountValidated
-                                        ? 'border-[#93C5FD] bg-gradient-to-b from-white via-[#EFF6FF] to-[#DBEAFE] opacity-95 shadow-[0_4px_0_0_#93C5FD,0_8px_18px_rgba(0,71,255,0.1)] hover:border-[#3B82F6] hover:opacity-100 cursor-pointer'
+                                        ? 'border-[#7DB4FF] bg-gradient-to-b from-[#CFE4FF] via-[#E2EEFF] to-[#BBD8FF] opacity-95 shadow-[0_10px_22px_-6px_rgba(0,71,255,0.18)] hover:border-[#0047FF] hover:opacity-100 cursor-pointer'
                                         : selected
-                                          ? 'border-[#0041E0] bg-gradient-to-b from-[#EFF6FF] via-[#DBEAFE] to-[#BFDBFE] ring-2 ring-[#0041E0]/25 shadow-[0_5px_0_0_#0041E0,0_14px_28px_rgba(0,65,224,0.24)] -translate-y-0.5 cursor-pointer'
-                                          : 'border-[#93C5FD] bg-gradient-to-b from-white via-[#EFF6FF] to-[#DBEAFE] shadow-[0_4px_0_0_#93C5FD,0_8px_18px_rgba(0,71,255,0.12)] hover:border-[#3B82F6] hover:shadow-[0_5px_0_0_#3B82F6,0_12px_24px_rgba(0,71,255,0.18)] hover:-translate-y-0.5 cursor-pointer'
+                                          ? 'border-[#003BFF] bg-gradient-to-b from-[#B8D7FF] via-[#D6E8FF] to-[#A4CBFF] ring-2 ring-[#0041E0]/30 shadow-[0_16px_32px_-8px_rgba(0,65,224,0.34)] -translate-y-0.5 cursor-pointer'
+                                          : 'border-[#7DB4FF] bg-gradient-to-b from-[#CFE4FF] via-[#E2EEFF] to-[#BBD8FF] shadow-[0_10px_22px_-6px_rgba(0,71,255,0.2)] hover:border-[#0047FF] hover:shadow-[0_14px_28px_-6px_rgba(0,71,255,0.28)] hover:-translate-y-0.5 cursor-pointer'
                                   }`}
                                 >
                                   {/* 16:10 Rounded Top Banner Image */}

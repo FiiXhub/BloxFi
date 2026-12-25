@@ -112,10 +112,10 @@ export default function RobuxPackageCard({
       onClick={handleClick}
       className={`group relative flex min-h-[60px] w-full items-center gap-2 rounded-xl border-[1.5px] px-2.5 py-2 text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF] ${
         locked
-          ? 'border-[#B6D0FF] bg-gradient-to-br from-[#F0F6FF] via-[#E6F0FF] to-[#DCEBFF] opacity-90 shadow-[0_3px_0_0_#B6D0FF,0_6px_14px_rgba(0,71,255,0.08)] hover:border-[#60A5FA] hover:opacity-100'
+          ? 'border-[#93C5FD] bg-gradient-to-br from-[#D4E7FF] via-[#E2EEFF] to-[#C2DCFF] opacity-95 shadow-[0_6px_14px_-4px_rgba(0,71,255,0.16)] hover:border-[#3B82F6] hover:opacity-100'
           : selected
-            ? 'border-[#0047FF] bg-gradient-to-br from-[#DBEAFE] via-[#EFF6FF] to-[#BFDBFE] ring-2 ring-[#0047FF]/25 shadow-[0_4px_0_0_#0047FF,0_12px_24px_rgba(0,71,255,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] z-10'
-            : 'border-[#93C5FD] bg-gradient-to-br from-white via-[#EFF6FF] to-[#DBEAFE] shadow-[0_4px_0_0_#93C5FD,0_8px_18px_rgba(0,71,255,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-[#3B82F6] hover:shadow-[0_5px_0_0_#3B82F6,0_12px_22px_rgba(0,71,255,0.2)]'
+            ? 'border-[#002EB8] bg-gradient-to-br from-[#003BFF] via-[#0055FF] to-[#0088FF] text-white ring-2 ring-[#0047FF]/35 shadow-[0_12px_26px_-6px_rgba(0,71,255,0.5)] z-10'
+            : 'border-[#7DB4FF] bg-gradient-to-br from-[#CDE3FF] via-[#E2EEFF] to-[#B8D6FF] shadow-[0_8px_18px_-6px_rgba(0,71,255,0.2)] hover:border-[#0047FF] hover:shadow-[0_12px_24px_-6px_rgba(0,71,255,0.3)]'
       }`}
     >
       {/* Clipped inner luxury surface: subtle embossed 3D coin watermark & click sheen */}
@@ -192,22 +192,22 @@ export default function RobuxPackageCard({
 
       {/* Compact Luxury Text Block */}
       <span className="relative z-10 min-w-0 flex-1 pr-3">
-        <span className="flex items-baseline gap-1 font-display text-sm font-bold leading-tight text-[#0F172A] tabular-nums">
+        <span className={`flex items-baseline gap-1 font-display text-sm font-bold leading-tight tabular-nums ${selected ? 'text-white' : 'text-[#0F172A]'}`}>
           <span className="truncate">{robuxLabel}</span>
-          <span className="text-xs font-semibold text-[#526075]">R$</span>
+          <span className={`text-xs font-semibold ${selected ? 'text-cyan-200' : 'text-[#334155]'}`}>R$</span>
         </span>
         {metaLabel && (
           <span
             className={`block text-xs font-medium leading-tight mt-0.5 truncate tabular-nums ${
-              metaAccent ? 'text-[#003EE0]' : 'text-[#526075]'
+              selected ? 'text-blue-100' : metaAccent ? 'text-[#003EE0]' : 'text-[#334155]'
             }`}
           >
             {metaLabel}
           </span>
         )}
         <span
-          className={`block mt-0.5 text-xs font-semibold leading-tight tabular-nums truncate ${
-            selected ? 'text-[#003EE0]' : 'text-[#334155]'
+          className={`block mt-0.5 text-xs font-bold leading-tight tabular-nums truncate ${
+            selected ? 'text-white' : 'text-[#0034CC]'
           }`}
         >
           {priceLabel}
@@ -220,7 +220,7 @@ export default function RobuxPackageCard({
           initial={{ scale: 0.4, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={IOS_SPRING}
-          className="absolute top-1.5 right-1.5 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#0047FF] text-white shadow-[0_2px_6px_rgba(0,71,255,0.3)]"
+          className="absolute top-1.5 right-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#0047FF] shadow-sm"
         >
           <Check className="h-2.5 w-2.5 stroke-[3]" />
         </motion.span>

@@ -483,7 +483,15 @@ export default function HeroBento({
                         whileTap={{ scale: 0.96 }}
                         transition={IOS_SPRING}
                         onClick={() => onQuickPick(item.target)}
-                        className="group flex w-full items-center justify-between gap-1.5 sm:gap-2 rounded-xl border border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE] px-2.5 py-2 sm:px-3 sm:py-2.5 text-left shadow-[0_10px_24px_-6px_rgba(0,71,255,0.18)] transition-all duration-300 hover:border-[#0047FF] hover:shadow-[0_14px_30px_-6px_rgba(0,71,255,0.26)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]"
+                        className={`group flex w-full items-center justify-between gap-1.5 sm:gap-2 rounded-xl border-[1.5px] px-2.5 py-2 sm:px-3 sm:py-2.5 text-left shadow-[0_10px_24px_-6px_rgba(0,71,255,0.22)] transition-all duration-300 hover:border-[#0047FF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF] ${
+                          idx === 0
+                            ? 'border-[#60A5FA] bg-gradient-to-br from-[#CBE2FF] to-[#E3F0FF]'
+                            : idx === 1
+                              ? 'border-[#A78BFA] bg-gradient-to-br from-[#E2D6FF] to-[#F1EBFF]'
+                              : idx === 2
+                                ? 'border-[#34D399] bg-gradient-to-br from-[#C4F9DF] to-[#E6FDF1]'
+                                : 'border-[#FBBF24] bg-gradient-to-br from-[#FDE68A] to-[#FEF3C7]'
+                        }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
@@ -594,7 +602,7 @@ export default function HeroBento({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.2 }}
         transition={{ duration: 0.35, ease: IOS_EASE }}
-        className="rounded-[26px] border border-[#BFDBFE] bg-gradient-to-r from-[#EBF4FF] via-[#F4F2FF] to-[#E6FAFF] p-4 sm:p-5 shadow-[0_16px_36px_-16px_rgba(0,71,255,0.16)]"
+        className="rounded-[26px] border-[1.5px] border-[#93C5FD] bg-gradient-to-r from-[#C8E0FF] via-[#DFD8FF] to-[#BFEAFF] p-4 sm:p-5 shadow-[0_18px_38px_-14px_rgba(0,71,255,0.24)]"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-3 flex-1">

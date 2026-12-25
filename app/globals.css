@@ -26,12 +26,12 @@
   }
 
   body {
-    background-color: #F7FAFF;
+    background-color: #D6E6FF;
     background-image:
-      radial-gradient(ellipse 75% 440px at 10% -60px, rgba(56, 189, 248, 0.16), transparent 68%),
-      radial-gradient(ellipse 65% 420px at 92% -40px, rgba(0, 71, 255, 0.12), transparent 66%),
-      radial-gradient(ellipse 55% 400px at 50% 100%, rgba(124, 58, 237, 0.08), transparent 72%),
-      linear-gradient(180deg, #F8FAFF 0%, #F3F7FF 52%, #F6F4FF 100%);
+      radial-gradient(ellipse 85% 480px at 10% -40px, rgba(56, 189, 248, 0.34), transparent 68%),
+      radial-gradient(ellipse 75% 460px at 92% 40px, rgba(79, 70, 229, 0.24), transparent 66%),
+      radial-gradient(ellipse 65% 440px at 50% 100%, rgba(0, 71, 255, 0.18), transparent 72%),
+      linear-gradient(180deg, #D6E6FF 0%, #E3DFFF 52%, #D0ECFF 100%);
     background-attachment: fixed;
     color: #0F172A;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -64,12 +64,12 @@
 /* Luxury BloxFi Royal Sapphire & Platinum architectural surface */
 .blx-luxury-card {
   position: relative;
-  background: linear-gradient(155deg, #FFFFFF 0%, #F7FAFF 55%, #EFF5FF 100%);
-  border: 1px solid #C9DBFA;
+  background: linear-gradient(145deg, #D0E4FF 0%, #E3EEFF 52%, #C2DBFF 100%);
+  border: 1.5px solid #93C5FD;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.95) inset,
-    0 10px 28px -6px rgba(0, 71, 255, 0.1),
-    0 2px 6px rgba(15, 23, 42, 0.04);
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 14px 32px -10px rgba(0, 71, 255, 0.2),
+    0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 /* GPU-composited satin sheen sweep for primary BloxFi CTAs */
@@ -238,36 +238,36 @@
   animation: ripple 0.4s ease-out;
 }
 
-/* ─── Ultra-Modern Satin Luxury Cards (Full-Color & Diffused Glow) ──────── */
+/* ─── Ultra-Modern Full-Color Satin Luxury Cards (Zero White Base) ──────── */
 .blx-3d-blue {
-  background: linear-gradient(145deg, #FFFFFF 0%, #F0F6FF 48%, #DFECFF 100%);
-  border: 1px solid #B6D0FF;
-  box-shadow: 0 16px 38px -14px rgba(0, 71, 255, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: linear-gradient(145deg, #C5DEFF 0%, #DAE9FF 50%, #B2D1FF 100%);
+  border: 1.5px solid #7DB4FF;
+  box-shadow: 0 16px 38px -12px rgba(0, 71, 255, 0.28), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .blx-3d-cyan {
-  background: linear-gradient(145deg, #FFFFFF 0%, #ECFEFF 48%, #CFFAFE 100%);
-  border: 1px solid #7DD3FC;
-  box-shadow: 0 16px 38px -14px rgba(6, 182, 212, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: linear-gradient(145deg, #BBE9FF 0%, #D6F3FF 50%, #9FE0FF 100%);
+  border: 1.5px solid #38BDF8;
+  box-shadow: 0 16px 38px -12px rgba(6, 182, 212, 0.28), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .blx-3d-indigo {
-  background: linear-gradient(145deg, #FFFFFF 0%, #EEF2FF 48%, #E0E7FF 100%);
-  border: 1px solid #A5B4FC;
-  box-shadow: 0 16px 38px -14px rgba(79, 70, 229, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: linear-gradient(145deg, #DDD4FF 0%, #EAE3FF 50%, #C9BCFF 100%);
+  border: 1.5px solid #A78BFA;
+  box-shadow: 0 16px 38px -12px rgba(79, 70, 229, 0.28), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .blx-3d-emerald {
-  background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 48%, #D1FAE5 100%);
-  border: 1px solid #6EE7B7;
-  box-shadow: 0 16px 38px -14px rgba(16, 185, 129, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: linear-gradient(145deg, #BBF7D0 0%, #D6FBE5 50%, #9CEDBE 100%);
+  border: 1.5px solid #34D399;
+  box-shadow: 0 16px 38px -12px rgba(16, 185, 129, 0.28), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .blx-3d-amber {
-  background: linear-gradient(145deg, #FFFDF5 0%, #FEF3C7 52%, #FDE68A 100%);
-  border: 1px solid #FCD34D;
-  box-shadow: 0 16px 38px -14px rgba(217, 119, 6, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: linear-gradient(145deg, #FDE68A 0%, #FEF0B8 50%, #FCD34D 100%);
+  border: 1.5px solid #F59E0B;
+  box-shadow: 0 16px 38px -12px rgba(217, 119, 6, 0.28), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .blx-3d-violet {
-  background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 48%, #EDE9FE 100%);
-  border: 1px solid #C4B5FD;
-  box-shadow: 0 16px 38px -14px rgba(124, 58, 237, 0.22), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: linear-gradient(145deg, #E2D5FF 0%, #EFE7FF 50%, #CDB8FF 100%);
+  border: 1.5px solid #A78BFA;
+  box-shadow: 0 16px 38px -12px rgba(124, 58, 237, 0.28), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 
