@@ -2,13 +2,20 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Calendar,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Loader2,
   Percent,
   Plus,
   RefreshCw,
   Tag,
   Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
 import { formatIDR } from '@/lib/pricing';
@@ -45,6 +52,45 @@ export default function AdminPromoPanel({
   const [maxUsage, setMaxUsage] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [applicableServices, setApplicableServices] = useState<ServiceType[]>([]);
+  const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [calMonth, setCalMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [expHour, setExpHour] = useState('23');
+  const [expMinute, setExpMinute] = useState('59');
+
+  const MONTH_NAMES = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  ];
+  const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+  function applyDateParts(year: number, monthIdx: number, day: number, hh = expHour, mm = expMinute) {
+    const m = String(monthIdx + 1).padStart(2, '0');
+    const d = String(day).padStart(2, '0');
+    setExpiresAt(`${year}-${m}-${d}T${hh}:${mm}`);
+  }
+
+  function applyQuickDays(days: number) {
+    const target = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    setCalMonth(new Date(target.getFullYear(), target.getMonth(), 1));
+    setExpHour('23');
+    setExpMinute('59');
+    applyDateParts(target.getFullYear(), target.getMonth(), target.getDate(), '23', '59');
+    setDatePickerOpen(false);
+  }
+
+  const formattedExpiresLabel = expiresAt
+    ? new Date(expiresAt).toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Selamanya (Tanpa Batas)';
 
   const fetchPromos = useCallback(async () => {
     setLoading(true);
@@ -387,16 +433,88 @@ export default function AdminPromoPanel({
                     className="h-10 w-full rounded-xl border border-[#93C5FD] bg-white px-3 font-mono text-sm font-bold uppercase text-[#0F172A]"
                   />
                 </div>
-                <div>
+                <div className="relative">
                   <label className="mb-1 block font-bold text-[#0F172A]">Tipe Diskon *</label>
-                  <select
-                    value={discountType}
-                    onChange={(e) => setDiscountType(e.target.value as 'percent' | 'fixed')}
-                    className="h-10 w-full rounded-xl border border-[#93C5FD] bg-white px-3 font-semibold text-[#0F172A]"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypeDropdownOpen((o) => !o);
+                      setDatePickerOpen(false);
+                    }}
+                    className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#93C5FD] bg-white px-3 text-left font-semibold text-[#0F172A] shadow-xs transition-all hover:border-[#0047FF] focus:border-[#0047FF] focus:outline-none cursor-pointer"
                   >
-                    <option value="percent">Persentase (%)</option>
-                    <option value="fixed">Nominal Tetap (Rp)</option>
-                  </select>
+                    <span className="flex items-center gap-2 truncate">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#003BFF] to-[#0070F3] text-white">
+                        {discountType === 'percent' ? (
+                          <Percent className="h-3.5 w-3.5" />
+                        ) : (
+                          <Wallet className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+                      <span>
+                        {discountType === 'percent' ? 'Persentase (%)' : 'Nominal Tetap (Rp)'}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#475569] transition-transform ${
+                        typeDropdownOpen ? 'rotate-180 text-[#0047FF]' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {typeDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-2xl border border-[#93C5FD] bg-white p-1.5 shadow-[0_16px_36px_rgba(0,46,184,0.2)]">
+                      {[
+                        {
+                          id: 'percent' as const,
+                          title: 'Persentase (%)',
+                          sub: 'Potongan persen dari subtotal',
+                          icon: Percent,
+                        },
+                        {
+                          id: 'fixed' as const,
+                          title: 'Nominal Tetap (Rp)',
+                          sub: 'Potongan rupiah langsung',
+                          icon: Wallet,
+                        },
+                      ].map((opt) => {
+                        const Icon = opt.icon;
+                        const active = discountType === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setDiscountType(opt.id);
+                              setTypeDropdownOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all cursor-pointer ${
+                              active
+                                ? 'bg-gradient-to-r from-[#003BFF] to-[#0070F3] text-white shadow-sm'
+                                : 'text-[#0F172A] hover:bg-[#EFF6FF]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                                  active ? 'bg-white/20 text-white' : 'bg-[#DBEAFE] text-[#0047FF]'
+                                }`}
+                              >
+                                <Icon className="h-3.5 w-3.5" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold leading-tight">{opt.title}</p>
+                                <p className={`text-[10px] ${active ? 'text-white/80' : 'text-[#64748B]'}`}>
+                                  {opt.sub}
+                                </p>
+                              </div>
+                            </div>
+                            {active && <Check className="h-4 w-4 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -470,14 +588,181 @@ export default function AdminPromoPanel({
                     className="h-10 w-full rounded-xl border border-[#93C5FD] bg-white px-3 font-mono text-sm text-[#0F172A]"
                   />
                 </div>
-                <div>
+                <div className="relative">
                   <label className="mb-1 block font-bold text-[#0F172A]">Kadaluarsa</label>
-                  <input
-                    type="datetime-local"
-                    value={expiresAt}
-                    onChange={(e) => setExpiresAt(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#93C5FD] bg-white px-2.5 text-xs text-[#0F172A]"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDatePickerOpen((o) => !o);
+                      setTypeDropdownOpen(false);
+                    }}
+                    className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#93C5FD] bg-white px-3 text-left text-xs font-semibold text-[#0F172A] shadow-xs transition-all hover:border-[#0047FF] cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      <Calendar className="h-3.5 w-3.5 shrink-0 text-[#0047FF]" />
+                      <span className="truncate">{formattedExpiresLabel}</span>
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 text-[#475569] transition-transform ${
+                        datePickerOpen ? 'rotate-180 text-[#0047FF]' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {datePickerOpen && (
+                    <div className="mt-2 rounded-2xl border border-[#93C5FD] bg-gradient-to-b from-white via-[#F5F9FF] to-[#EAF3FF] p-3.5 shadow-[0_18px_40px_rgba(0,46,184,0.2)] sm:absolute sm:right-0 sm:top-[calc(100%+4px)] sm:z-30 sm:mt-0 sm:w-[300px]">
+                      {/* Quick Presets */}
+                      <div className="mb-3 flex flex-wrap gap-1.5">
+                        {[
+                          { label: '+1 Hari', days: 1 },
+                          { label: '+3 Hari', days: 3 },
+                          { label: '+7 Hari', days: 7 },
+                          { label: '+30 Hari', days: 30 },
+                        ].map((preset) => (
+                          <button
+                            key={preset.days}
+                            type="button"
+                            onClick={() => applyQuickDays(preset.days)}
+                            className="rounded-lg border border-[#93C5FD] bg-white px-2.5 py-1 text-[11px] font-bold text-[#003EE0] hover:bg-[#0047FF] hover:text-white transition-colors cursor-pointer"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpiresAt('');
+                            setDatePickerOpen(false);
+                          }}
+                          className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
+                        >
+                          Selamanya
+                        </button>
+                      </div>
+
+                      {/* Month Header */}
+                      <div className="mb-2 flex items-center justify-between rounded-xl bg-gradient-to-r from-[#003BFF] to-[#0070F3] px-2.5 py-1.5 text-white">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCalMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
+                          }
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        <span className="font-display text-xs font-bold">
+                          {MONTH_NAMES[calMonth.getMonth()]} {calMonth.getFullYear()}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCalMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
+                          }
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      {/* Days of Week */}
+                      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#64748B] mb-1">
+                        {DAY_NAMES.map((d) => (
+                          <span key={d} className="py-1">{d}</span>
+                        ))}
+                      </div>
+
+                      {/* Calendar Grid */}
+                      {(() => {
+                        const y = calMonth.getFullYear();
+                        const m = calMonth.getMonth();
+                        const firstDay = new Date(y, m, 1).getDay();
+                        const daysInMonth = new Date(y, m + 1, 0).getDate();
+                        const selectedDateObj = expiresAt ? new Date(expiresAt) : null;
+                        const cells: Array<number | null> = [
+                          ...Array(firstDay).fill(null),
+                          ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+                        ];
+                        return (
+                          <div className="grid grid-cols-7 gap-1">
+                            {cells.map((day, idx) => {
+                              if (day === null) return <span key={`empty-${idx}`} />;
+                              const isSelected = Boolean(
+                                selectedDateObj &&
+                                  selectedDateObj.getFullYear() === y &&
+                                  selectedDateObj.getMonth() === m &&
+                                  selectedDateObj.getDate() === day
+                              );
+                              return (
+                                <button
+                                  key={day}
+                                  type="button"
+                                  onClick={() => applyDateParts(y, m, day)}
+                                  className={`flex h-8 w-full items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-gradient-to-br from-[#003BFF] to-[#0088FF] text-white shadow-sm'
+                                      : 'text-[#0F172A] hover:bg-[#DBEAFE]'
+                                  }`}
+                                >
+                                  {day}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Time Row */}
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#BFDBFE] pt-2.5">
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-[#334155]">
+                          <Clock className="h-3.5 w-3.5 text-[#0047FF]" />
+                          <span>Jam (WIB)</span>
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={expHour}
+                            onChange={(e) => {
+                              const hh = e.target.value;
+                              setExpHour(hh);
+                              if (expiresAt) {
+                                const dt = new Date(expiresAt);
+                                applyDateParts(dt.getFullYear(), dt.getMonth(), dt.getDate(), hh, expMinute);
+                              }
+                            }}
+                            className="h-8 rounded-lg border border-[#93C5FD] bg-white px-2 font-mono text-xs font-bold text-[#0F172A]"
+                          >
+                            {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map((h) => (
+                              <option key={h} value={h}>{h}</option>
+                            ))}
+                          </select>
+                          <span className="font-bold text-[#475569]">:</span>
+                          <select
+                            value={expMinute}
+                            onChange={(e) => {
+                              const mm = e.target.value;
+                              setExpMinute(mm);
+                              if (expiresAt) {
+                                const dt = new Date(expiresAt);
+                                applyDateParts(dt.getFullYear(), dt.getMonth(), dt.getDate(), expHour, mm);
+                              }
+                            }}
+                            className="h-8 rounded-lg border border-[#93C5FD] bg-white px-2 font-mono text-xs font-bold text-[#0F172A]"
+                          >
+                            {['00', '15', '30', '45', '59'].map((m) => (
+                              <option key={m} value={m}>{m}</option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => setDatePickerOpen(false)}
+                            className="h-8 rounded-lg bg-[#0047FF] px-3 text-xs font-bold text-white cursor-pointer"
+                          >
+                            OK
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

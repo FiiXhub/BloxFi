@@ -123,6 +123,8 @@ export default function OrderWorkbench({
   // Step 1: Account validation & service-specific state
   const [robloxUsername, setRobloxUsername] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [candidateUser, setCandidateUser] =
+    useState<CheckoutVerifiedUser | null>(null);
   const [verifiedUser, setVerifiedUser] =
     useState<CheckoutVerifiedUser | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -391,6 +393,77 @@ export default function OrderWorkbench({
       void fetchUserGamepasses(verifiedUser.userId);
     }
   }, [activeService, verifiedUser?.userId, gamepassesLoadedForUserId, gamepassesLoading]);
+
+  // Auto-lookup akun Roblox otomatis saat buyer mengetik (debounce 500ms)
+  useEffect(() => {
+    const trimmed = robloxUsername.trim();
+    if (!trimmed || !USERNAME_REGEX.test(trimmed)) {
+      setCandidateUser(null);
+      setLookupLoading(false);
+      return;
+    }
+    if (verifiedUser && verifiedUser.username.toLowerCase() === trimmed.toLowerCase()) {
+      setCandidateUser(null);
+      setLookupLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLookupLoading(true);
+      setLookupError(null);
+      try {
+        const res = await fetch(
+          `/api/roblox/lookup?username=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal }
+        );
+        const json = (await res.json()) as {
+          found?: boolean;
+          userId?: number;
+          username?: string;
+          displayName?: string;
+          avatarUrl?: string;
+          error?: string;
+        };
+        if (controller.signal.aborted) return;
+        if (json.found && json.userId && json.username) {
+          setCandidateUser({
+            userId: json.userId,
+            username: json.username,
+            displayName: json.displayName || json.username,
+            avatarUrl: json.avatarUrl,
+          });
+          setLookupError(null);
+        } else {
+          setCandidateUser(null);
+          setLookupError(json.error || `Akun Roblox "${trimmed}" tidak ditemukan.`);
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          setCandidateUser(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLookupLoading(false);
+        }
+      }
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [robloxUsername, verifiedUser]);
+
+  function handleConfirmCandidateUser() {
+    if (!candidateUser) return;
+    setVerifiedUser(candidateUser);
+    setRobloxUsername(candidateUser.username);
+    setCandidateUser(null);
+    setLookupError(null);
+    setValidationNotice(null);
+    setStageError(null);
+  }
 
   async function handleLookupRoblox() {
     const trimmed = robloxUsername.trim();
@@ -993,9 +1066,10 @@ export default function OrderWorkbench({
                 </div>
 
                 {/* Username input + Cek Akun CTA */}
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <div className="relative flex-1">
-                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                {/* Username input (Auto-Lookup otomatis saat mengetik) */}
+                <div className="mt-3">
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0047FF]" />
                     <input
                       ref={usernameInputRef}
                       type="text"
@@ -1003,6 +1077,7 @@ export default function OrderWorkbench({
                       onChange={(e) => {
                         setRobloxUsername(e.target.value);
                         setVerifiedUser(null);
+                        setCandidateUser(null);
                         setNetworkFallbackAllowed(false);
                         setLookupError(null);
                         setValidationNotice(null);
@@ -1014,30 +1089,83 @@ export default function OrderWorkbench({
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
-                          void handleLookupRoblox();
+                          if (candidateUser) {
+                            handleConfirmCandidateUser();
+                          } else {
+                            void handleLookupRoblox();
+                          }
                         }
                       }}
-                      placeholder="Masukkan username Roblox (contoh: Builderman)"
+                      placeholder="Ketik username Roblox kamu (otomatis terdeteksi)..."
                       autoComplete="off"
-                      className="h-10.5 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] pl-9.5 pr-3 text-[13px] font-medium text-[#0F172A] placeholder:text-[#5B6B82] transition-colors focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/14"
+                      className={`h-11 w-full rounded-xl border bg-white pl-10 pr-10 text-[13.5px] font-semibold text-[#0F172A] placeholder:font-normal placeholder:text-[#5B6B82] transition-all focus:outline-none focus:ring-2 ${
+                        verifiedUser
+                          ? 'border-[#16A34A] ring-1 ring-[#16A34A]/20 focus:ring-[#16A34A]/25'
+                          : candidateUser
+                            ? 'border-[#0047FF] ring-1 ring-[#0047FF]/20 focus:ring-[#0047FF]/25'
+                            : 'border-[#93C5FD] focus:border-[#0041E0] focus:ring-[#0041E0]/18'
+                      }`}
                     />
+                    <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+                      {lookupLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-[#0047FF]" />
+                      ) : verifiedUser ? (
+                        <Check className="h-4.5 w-4.5 stroke-[2.8] text-[#16A34A]" />
+                      ) : candidateUser ? (
+                        <Check className="h-4 w-4 text-[#0047FF]" />
+                      ) : null}
+                    </div>
                   </div>
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.97 }}
-                    transition={IOS_SPRING}
-                    onClick={() => void handleLookupRoblox()}
-                    disabled={lookupLoading}
-                    className="blx-sheen-btn inline-flex h-10.5 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-4 font-display text-[13px] font-semibold text-white shadow-[0_4px_14px_rgba(0,46,184,0.26)] transition-all hover:brightness-105 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {lookupLoading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Search className="h-3.5 w-3.5" />
-                    )}
-                    <span>{lookupLoading ? 'Mengecek...' : 'Cek Akun'}</span>
-                  </motion.button>
                 </div>
+
+                {/* Auto-Detected Account Preview -> Klik "Iya, ini akunku" */}
+                <AnimatePresence>
+                  {candidateUser && !verifiedUser && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2, ease: IOS_EASE }}
+                      className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl border-2 border-[#60A5FA] bg-gradient-to-r from-[#EFF6FF] via-white to-[#DBEAFE] px-3.5 py-2.5 shadow-[0_8px_22px_rgba(0,71,255,0.14)]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-[#0047FF] bg-white shadow-sm">
+                          {candidateUser.avatarUrl ? (
+                            <Image
+                              src={candidateUser.avatarUrl}
+                              alt={`Avatar ${candidateUser.username}`}
+                              fill
+                              sizes="44px"
+                              className="object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[#0047FF]">
+                              <User className="h-5 w-5" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-extrabold text-[#0F172A] truncate">
+                            {candidateUser.displayName}
+                          </p>
+                          <p className="text-xs font-semibold text-[#003EE0] truncate">
+                            @{candidateUser.username}
+                          </p>
+                        </div>
+                      </div>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        transition={IOS_SPRING}
+                        onClick={handleConfirmCandidateUser}
+                        className="blx-sheen-btn shrink-0 rounded-full bg-gradient-to-r from-[#003BFF] via-[#0055FF] to-[#0088FF] px-4 py-2 font-display text-xs font-extrabold text-white shadow-[0_6px_16px_rgba(0,71,255,0.32)] hover:brightness-105 cursor-pointer"
+                      >
+                        Iya, ini akunku
+                      </motion.button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 {/* Verified Roblox Profile Preview */}
                 <AnimatePresence>
@@ -1543,9 +1671,26 @@ export default function OrderWorkbench({
                           <ol className="space-y-1.5 text-[11px] leading-relaxed text-[#78350F] mb-3 ml-1">
                             <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">1.</span><span>Buka Roblox → <strong>Pengaturan → Info Akun</strong></span></li>
                             <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">2.</span><span>Scroll ke bagian <strong>Passkey → Kelola → Hapus</strong></span></li>
-                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">3.</span><span>Jika tidak bisa hapus langsung, lakukan <strong>Reset Password</strong> via Gmail yang terhubung</span></li>
-                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">4.</span><span>Setelah reset password → kembali ke langkah 1 dan hapus passkey</span></li>
+                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">3.</span><span>Jika tombol hapus Passkey tidak muncul, lakukan <strong>Reset Password</strong> lewat web resmi Roblox dulu</span></li>
+                            <li className="flex items-start gap-2"><span className="shrink-0 font-bold text-[#B45309]">4.</span><span>Setelah reset password → kembali ke langkah 1, tombol hapus Passkey akan muncul</span></li>
                           </ol>
+
+                          {/* Link resmi Roblox untuk ganti/reset password agar tombol hapus Passkey muncul */}
+                          <div className="mb-3 rounded-xl border border-[#F59E0B]/60 bg-white/85 p-2.5">
+                            <p className="text-[11px] font-bold text-[#92400E] mb-1.5">
+                              🔑 Buat ganti password baru / lupa password (Web Resmi Roblox):
+                            </p>
+                            <a
+                              href="https://www.roblox.com/id/login/forgot-password-or-username"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#D97706] to-[#B45309] px-3 py-2 font-display text-xs font-bold text-white shadow-xs hover:brightness-105 transition-all"
+                            >
+                              <span>Buka Halaman Reset Password Roblox</span>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            </a>
+                          </div>
+
                           <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-white p-2.5 text-xs text-[#78350F]">
                             <input
                               type="checkbox"
