@@ -298,11 +298,92 @@ export function formatWelcome(groupName: string): string {
   return [
     `🤖 *BloxFi Bot Aktif!*`,
     ``,
-    `Bot notifikasi BloxFi sudah terhubung ke grup *${groupName}*.`,
+    `Grup *${groupName}* berhasil dihubungkan untuk notifikasi order *BloxFi.id*.`,
+  ].join('\n');
+}
+
+export function formatTicketGroupWelcome(order: any): string {
+  const item = order.itemName
+    ? `${order.gameName}: *${order.itemName}*`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `🎮 *GRUP TRANSAKSI ITEM GAME BLOXFI*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `👤 Akun Roblox: ${formatRobloxIdentity(order)}`,
+    `🎁 Item: ${item}`,
+    `💰 Total: *${idr(order.totalAmount)}*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `Admin & Buyer silakan berkoordinasi di grup ini untuk pengiriman item di dalam game.`,
     ``,
-    `📌 *Cara Pakai:*`,
-    `• Order baru otomatis dikirim ke sini`,
-    `• Reply pesan order dengan *done* untuk selesaikan transaksi`,
-    `• Ketik *menu* untuk melihat semua perintah stok, harga & item`,
+    `_Admin cukup ketik *done* di grup ini setelah item diterima buyer — grup akan otomatis ditutup & dibubarkan._`,
+  ].join('\n');
+}
+
+export function formatBuyerTicketInvite(order: any, inviteUrl: string): string {
+  const item = order.itemName
+    ? `${order.gameName}: *${order.itemName}*`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `✅ *Pembayaran Diterima — Grup Transaksi Siap!*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `Halo ${formatRobloxIdentity(order)}! 👋`,
+    ``,
+    `Pembayaran untuk pesanan item game kamu sudah dikonfirmasi:`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `🎁 Item: ${item}`,
+    `💰 Total: *${idr(order.totalAmount)}*`,
+    ``,
+    `👇 *Silakan klik link di bawah ini untuk masuk ke Grup Transaksi bersama Admin:*`,
+    `${inviteUrl}`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `_Grup ini bersifat sementara dan akan otomatis ditutup setelah item berhasil dikirim._`,
+    `_BloxFi.id — Top Up Robux & Item Roblox Terpercaya_`,
+  ].join('\n');
+}
+
+export function formatAdminTicketOrder(order: any, inviteUrl: string): string {
+  const item = order.itemName
+    ? `${order.gameName}: *${order.itemName}*`
+    : `*${order.robuxAmount} Robux*`;
+  return [
+    `🎮 *ORDER ITEM GAME BARU (GRUP TIKET DIBUAT)*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `👤 Akun Roblox: ${formatRobloxIdentity(order)}`,
+    `🎁 Item: ${item}`,
+    `💰 Total: *${idr(order.totalAmount)}*`,
+    `💳 Metode: *${order.paymentChannelName}* (${order.paymentMode})`,
+    `📱 WA Buyer: *${order.customerWhatsapp}*`,
+    ``,
+    `🔗 *Link Masuk Grup Transaksi:*`,
+    `${inviteUrl}`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `⚡ Admin silakan join grup tiket di atas, lalu ketik *done* di grup tiket tersebut setelah selesai!`,
+  ].join('\n');
+}
+
+export function formatShowcaseLog(order: any, stage: 'paid' | 'completed'): string {
+  const svcLabel: Record<string, string> = {
+    robux_username: 'Via Username',
+    robux_5hari: 'Pending 5 Hari',
+    robux_instan: 'Via Login',
+    item_game: 'Item Dalam Game',
+  };
+  const item = order.itemName
+    ? `${order.gameName} — *${order.itemName}*`
+    : `*${robuxFmt(order.robuxAmount || 0)} Robux*`;
+  const badge = stage === 'completed' ? '✅ *TRANSAKSI SELESAI*' : '🛒 *ORDER MASUK (LUNAS)*';
+  return [
+    badge,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📋 Invoice: *${order.invoiceCode}*`,
+    `📦 Layanan: *${svcLabel[order.serviceType] ?? order.serviceType}*`,
+    `👤 Akun: ${formatRobloxIdentity(order)}`,
+    `💎 Pesanan: ${item}`,
+    `💰 Nominal: *${idr(order.totalAmount)}* (${order.paymentChannelName})`,
+    `🕒 Waktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `_BloxFi.id — Showcase Log Real-Time_`,
   ].join('\n');
 }

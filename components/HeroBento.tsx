@@ -398,7 +398,13 @@ export default function HeroBento({
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#003EE0] tabular-nums whitespace-nowrap">
                   <RobuxIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {formatIDR(data.gamepassRatePer100)} / 100 R$
+                    {data.serviceAvailability.robux_5hari
+                      ? `${formatIDR(data.gamepassRatePer100)} / 100 R$`
+                      : data.serviceAvailability.robux_username
+                        ? `${formatIDR(data.usernameRates.rate100)} / 100 R$`
+                        : data.serviceAvailability.robux_instan
+                          ? `${formatIDR(data.instanRates.rate80)} / 80 R$`
+                          : 'Stok Sedang Habis'}
                   </span>
                 </span>
               </div>
@@ -778,8 +784,12 @@ export default function HeroBento({
                   >
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${card.badgeClass}`}>
-                    {isAvailable ? card.badge : 'Tutup'}
+                  <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                    isAvailable
+                      ? card.badgeClass
+                      : 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5]'
+                  }`}>
+                    {isAvailable ? card.badge : 'Sold Out'}
                   </span>
                 </div>
 

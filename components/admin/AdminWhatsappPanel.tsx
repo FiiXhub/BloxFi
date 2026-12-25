@@ -44,9 +44,11 @@ interface WaStatus {
   botPhone: string | null;
   groupJid: string | null;
   expiredGroupJid?: string | null;
+  logGroupJid?: string | null;
   notifyNewOrder: boolean;
   notifyComplete: boolean;
   notifyExpired?: boolean;
+  notifyLog?: boolean;
   isConnected: boolean;
   connectedAt: string | null;
   error?: string | null;
@@ -75,8 +77,10 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState('');
   const [selectedExpiredGroup, setSelectedExpiredGroup] = useState('');
+  const [selectedLogGroup, setSelectedLogGroup] = useState('');
   const [savingGroup, setSavingGroup] = useState(false);
   const [savingExpiredGroup, setSavingExpiredGroup] = useState(false);
+  const [savingLogGroup, setSavingLogGroup] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   // Multi-admin RBAC state
   const [adminPhone, setAdminPhone] = useState('');
@@ -186,10 +190,16 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
     }
   }
 
-  async function handleSaveGroup(groupType: 'order' | 'expired' = 'order') {
-    const targetJid = groupType === 'expired' ? selectedExpiredGroup : selectedGroup;
+  async function handleSaveGroup(groupType: 'order' | 'expired' | 'log' = 'order') {
+    const targetJid =
+      groupType === 'expired'
+        ? selectedExpiredGroup
+        : groupType === 'log'
+          ? selectedLogGroup
+          : selectedGroup;
     if (!targetJid) return;
     if (groupType === 'expired') setSavingExpiredGroup(true);
+    else if (groupType === 'log') setSavingLogGroup(true);
     else setSavingGroup(true);
     try {
       const res = await fetch('/api/admin/whatsapp/groups', {
@@ -209,7 +219,9 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
           type: 'success',
           text: groupType === 'expired'
             ? 'Grup notifikasi kadaluarsa berhasil disimpan.'
-            : (data.message || 'Grup notifikasi order berhasil disimpan.'),
+            : groupType === 'log'
+              ? 'Grup Log Showcase transaksi berhasil disimpan.'
+              : (data.message || 'Grup notifikasi order berhasil disimpan.'),
         });
         await fetchStatus();
       } else {
@@ -219,6 +231,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
       setFeedback({ type: 'error', text: 'Gagal simpan grup.' });
     } finally {
       if (groupType === 'expired') setSavingExpiredGroup(false);
+      else if (groupType === 'log') setSavingLogGroup(false);
       else setSavingGroup(false);
     }
   }
@@ -530,7 +543,7 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
               {loadingGroups ? 'Memuat grup...' : 'Muat Daftar Grup'}
             </button>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {/* Grup Order Baru */}
               <div className="blx-3d-blue space-y-2 rounded-2xl p-3">
                 <p className="text-xs font-bold text-[#0F172A]">1. Grup Order Baru &amp; Perintah Admin</p>
@@ -578,6 +591,31 @@ export default function AdminWhatsappPanel({ token }: AdminWhatsappPanelProps) {
                   className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer">
                   {savingExpiredGroup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                   Simpan Grup Kadaluarsa
+                </button>
+              </div>
+
+              {/* Grup Log Showcase */}
+              <div className="blx-3d-emerald space-y-2 rounded-2xl p-3">
+                <p className="text-xs font-bold text-[#0F172A]">3. Grup Log Showcase Transaksi</p>
+                <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                  {groups.map((g) => (
+                    <button key={`log-${g.jid}`} type="button"
+                      onClick={() => setSelectedLogGroup(g.jid)}
+                      className={`w-full flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer ${
+                        selectedLogGroup === g.jid
+                          ? 'border-[#059669] bg-[#ECFDF5] text-[#059669]'
+                          : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#6EE7B7]'
+                      }`}>
+                      <Users className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate flex-1 font-semibold">{g.name}</span>
+                      {selectedLogGroup === g.jid && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" disabled={!selectedLogGroup || savingLogGroup} onClick={() => void handleSaveGroup('log')}
+                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#059669] to-[#047857] text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer">
+                  {savingLogGroup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  Simpan Grup Log
                 </button>
               </div>
             </div>

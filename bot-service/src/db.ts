@@ -38,6 +38,17 @@ export async function initTables(): Promise<void> {
   await pool.query(`
     ALTER TABLE wa_config ADD COLUMN IF NOT EXISTS expired_group_jid TEXT;
     ALTER TABLE wa_config ADD COLUMN IF NOT EXISTS notify_expired BOOLEAN DEFAULT TRUE;
+    ALTER TABLE wa_config ADD COLUMN IF NOT EXISTS log_group_jid TEXT;
+    ALTER TABLE wa_config ADD COLUMN IF NOT EXISTS notify_log BOOLEAN DEFAULT TRUE;
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_ticket_groups (
+      group_jid TEXT PRIMARY KEY,
+      invoice_code TEXT NOT NULL,
+      buyer_phone TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
   `);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wa_admins (
@@ -235,4 +246,25 @@ export async function upsertWaAdmin(admin: WaAdminRecord): Promise<void> {
 
 export async function deleteWaAdmin(phone: string): Promise<void> {
   await getPool().query('DELETE FROM wa_admins WHERE phone=$1', [phone]);
+}
+
+export async function saveTicketGroup(groupJid: string, invoiceCode: string, buyerPhone: string): Promise<void> {
+  await getPool().query(
+    `INSERT INTO wa_ticket_groups(group_jid, invoice_code, buyer_phone, status, created_at)
+     VALUES($1, $2, $3, 'open', NOW())
+     ON CONFLICT(group_jid) DO UPDATE SET invoice_code=$2, buyer_phone=$3, status='open'`,
+    [groupJid, invoiceCode, buyerPhone]
+  );
+}
+
+export async function getTicketGroupByJid(groupJid: string): Promise<{ group_jid: string; invoice_code: string; buyer_phone: string | null; status: string } | null> {
+  const r = await getPool().query(
+    `SELECT group_jid, invoice_code, buyer_phone, status FROM wa_ticket_groups WHERE group_jid=$1 AND status='open'`,
+    [groupJid]
+  );
+  return r.rows[0] ?? null;
+}
+
+export async function closeTicketGroup(groupJid: string): Promise<void> {
+  await getPool().query(`UPDATE wa_ticket_groups SET status='closed' WHERE group_jid=$1`, [groupJid]);
 }

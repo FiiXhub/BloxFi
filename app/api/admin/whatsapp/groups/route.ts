@@ -17,9 +17,10 @@ export async function POST(req: NextRequest) {
   const { groupJid, groupName, groupType } = (await req.json()) as {
     groupJid?: string;
     groupName?: string;
-    groupType?: 'order' | 'expired';
+    groupType?: 'order' | 'expired' | 'log';
   };
   if (!groupJid) return NextResponse.json({ error: 'groupJid diperlukan.' }, { status: 400 });
-  const data = await selectWaBotGroup(groupJid, groupName, groupType === 'expired' ? 'expired' : 'order');
+  const normalizedType = groupType === 'expired' ? 'expired' : groupType === 'log' ? 'log' : 'order';
+  const data = await selectWaBotGroup(groupJid, groupName, normalizedType);
   return NextResponse.json(data);
 }

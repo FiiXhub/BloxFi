@@ -24,6 +24,9 @@ import {
   getConfig,
   updateConfig,
   listWaAdmins,
+  saveTicketGroup,
+  getTicketGroupByJid,
+  closeTicketGroup,
 } from './db.js';
 import {
   formatNewOrder,
@@ -33,6 +36,10 @@ import {
   formatOrderReminder,
   formatOrderProcessingDelay,
   formatGroupOrderReminder,
+  formatTicketGroupWelcome,
+  formatBuyerTicketInvite,
+  formatAdminTicketOrder,
+  formatShowcaseLog,
   formatPriceList,
   formatStockList,
   formatItemList,
@@ -467,7 +474,34 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
   return false;
 }
 
-async function handleDone(msg: any, groupJid: string) {
+async function closeAndDissolveTicketGroup(groupJid: string, invoiceCode: string) {
+  if (!sock) return;
+  try {
+    await sock.sendMessage(groupJid, {
+      text: `✅ *Transaksi ${invoiceCode} Selesai!*\nTerima kasih sudah berbelanja di *BloxFi.id* 🎮\nGrup transaksi ini akan otomatis ditutup & dibubarkan dalam 4 detik...`,
+    });
+  } catch {}
+  setTimeout(async () => {
+    try {
+      if (!sock) return;
+      const meta = await sock.groupMetadata(groupJid).catch(() => null);
+      const botBase = (sock.user?.id || '').split(':')[0].split('@')[0];
+      const toKick = (meta?.participants || [])
+        .map((p: any) => p.id)
+        .filter((id: string) => id && !id.startsWith(botBase));
+      if (toKick.length > 0) {
+        await sock.groupParticipantsUpdate(groupJid, toKick, 'remove').catch(() => null);
+      }
+      await sock.groupLeave(groupJid).catch(() => null);
+      await closeTicketGroup(groupJid).catch(() => null);
+      console.log(`[Bot] Grup tiket ${groupJid} (${invoiceCode}) berhasil dikick & dibubarkan.`);
+    } catch (e) {
+      console.error('[Bot] Gagal bubarkan grup tiket:', e);
+    }
+  }, 4000);
+}
+
+async function handleDone(msg: any, groupJid: string, ticketInvoiceCode?: string) {
   const rawText = (
     msg.message?.conversation ||
     msg.message?.extendedTextMessage?.text ||
@@ -490,7 +524,7 @@ async function handleDone(msg: any, groupJid: string) {
     ? doneDirect[1].toUpperCase()
     : procDirect
       ? procDirect[1].toUpperCase()
-      : await extractInvoiceFromQuoted(msg);
+      : ticketInvoiceCode || (await extractInvoiceFromQuoted(msg));
   if (!invoiceCode) {
     console.warn(`[Bot] Reply "${lower}" terdeteksi tapi invoice code tidak ditemukan`);
     return;
@@ -514,7 +548,9 @@ async function handleDone(msg: any, groupJid: string) {
     const json: any = await r.json();
 
     if (r.ok && (json.marked || json.updated)) {
-      if (sock) {
+      if (isDone && ticketInvoiceCode) {
+        await closeAndDissolveTicketGroup(groupJid, invoiceCode);
+      } else if (sock) {
         const sent = await sock.sendMessage(groupJid, {
           text: isDone
             ? `✅ *Done!* Invoice *${invoiceCode}* berhasil ditandai selesai & notifikasi telah dikirim ke buyer.`
@@ -690,14 +726,21 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
   newSock.ev.on('messages.upsert', async ({ messages, type }: any) => {
     if (gen !== connectGen || type !== 'notify') return;
     const cfg = await getConfig();
-    if (!cfg.group_jid) return;
     for (const msg of messages) {
       if (!msg.message) continue;
       if (msg.key.fromMe && sentMessages.has(msg.key.id)) continue;
-      if (msg.key.remoteJid !== cfg.group_jid) continue;
-      const handled = await handleGroupCommands(msg, cfg.group_jid);
-      if (!handled) {
-        await handleDone(msg, cfg.group_jid);
+      const remoteJid = msg.key.remoteJid;
+      if (!remoteJid) continue;
+      if (cfg.group_jid && remoteJid === cfg.group_jid) {
+        const handled = await handleGroupCommands(msg, cfg.group_jid);
+        if (!handled) {
+          await handleDone(msg, cfg.group_jid);
+        }
+      } else if (remoteJid.endsWith('@g.us')) {
+        const ticket = await getTicketGroupByJid(remoteJid);
+        if (ticket) {
+          await handleDone(msg, remoteJid, ticket.invoice_code);
+        }
       }
     }
   });
@@ -753,10 +796,60 @@ async function sendWithOptionalAvatar(jid: string, text: string, avatarUrl?: str
   return sent;
 }
 
+async function sendShowcaseLog(order: any, stage: 'paid' | 'completed') {
+  if (status !== 'connected' || !sock) return;
+  try {
+    const cfg = await getConfig();
+    if (!cfg.log_group_jid || cfg.notify_log === false) return;
+    await sock.groupMetadata(cfg.log_group_jid).catch(() => null);
+    await sendWithOptionalAvatar(cfg.log_group_jid, formatShowcaseLog(order, stage), order.robloxAvatarUrl);
+    console.log(`[Bot] Showcase log (${stage}) ${order.invoiceCode} → ${cfg.log_group_jid}`);
+  } catch (e) {
+    console.error('[Bot] Gagal kirim showcase log:', e);
+  }
+}
+
 export async function sendNewOrder(order: any): Promise<void> {
   if (status !== 'connected' || !sock) return;
   const cfg = await getConfig();
+  void sendShowcaseLog(order, 'paid');
   if (!cfg.notify_new_order || !cfg.group_jid) return;
+
+  // Alur khusus Item Dalam Game: Buat grup tiket otomatis + kirim invite ke buyer & admin
+  if (order.serviceType === 'item_game') {
+    try {
+      const admins = await listWaAdmins();
+      const firstAdminPhone = admins.find((a) => a.role === 'super_admin')?.phone || admins[0]?.phone;
+      const initialParticipants = firstAdminPhone ? [`${firstAdminPhone}@s.whatsapp.net`] : [];
+      const subject = `BloxFi #${order.invoiceCode}`.slice(0, 60);
+      const created = await sock.groupCreate(subject, initialParticipants);
+      if (created?.id) {
+        const inviteCode = await sock.groupInviteCode(created.id);
+        const inviteUrl = `https://chat.whatsapp.com/${inviteCode}`;
+        await saveTicketGroup(created.id, order.invoiceCode, String(order.customerWhatsapp || ''));
+        await sendWithOptionalAvatar(created.id, formatTicketGroupWelcome(order), order.robloxAvatarUrl);
+
+        if (order.customerWhatsapp) {
+          const { jid: buyerJid } = await resolveBuyerJid(String(order.customerWhatsapp));
+          if (buyerJid) {
+            await sendWithOptionalAvatar(buyerJid, formatBuyerTicketInvite(order, inviteUrl), order.robloxAvatarUrl);
+          }
+        }
+
+        await sock.groupMetadata(cfg.group_jid).catch(() => null);
+        const sentAdmin = await sendWithOptionalAvatar(cfg.group_jid, formatAdminTicketOrder(order, inviteUrl), order.robloxAvatarUrl);
+        if (sentAdmin?.key?.id) {
+          msgToInvoice.set(sentAdmin.key.id, order.invoiceCode);
+          await saveOrderMessage(sentAdmin.key.id, order.invoiceCode).catch(() => null);
+        }
+        console.log(`[Bot] Grup tiket ${created.id} dibuat untuk ${order.invoiceCode}`);
+        return;
+      }
+    } catch (e) {
+      console.error('[Bot] Gagal buat grup tiket item_game, fallback ke notif grup standar:', e);
+    }
+  }
+
   try {
     await sock.groupMetadata(cfg.group_jid).catch(() => null);
     const sent = await sendWithOptionalAvatar(cfg.group_jid, formatNewOrder(order), order.robloxAvatarUrl);
@@ -797,7 +890,9 @@ export async function sendOrderExpired(order: any): Promise<void> {
 }
 
 export async function sendOrderComplete(order: any): Promise<void> {
-  if (status !== 'connected' || !sock || !order.customerWhatsapp) return;
+  if (status !== 'connected' || !sock) return;
+  void sendShowcaseLog(order, 'completed');
+  if (!order.customerWhatsapp) return;
   const cfg = await getConfig();
   if (!cfg.notify_complete) return;
   try {

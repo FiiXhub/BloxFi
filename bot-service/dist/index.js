@@ -34,9 +34,11 @@ app.get('/status', auth, async (_req, res) => {
             botPhone: cfg.bot_phone,
             groupJid: cfg.group_jid,
             expiredGroupJid: cfg.expired_group_jid || null,
+            logGroupJid: cfg.log_group_jid || null,
             notifyNewOrder: cfg.notify_new_order,
             notifyComplete: cfg.notify_complete,
             notifyExpired: cfg.notify_expired ?? true,
+            notifyLog: cfg.notify_log ?? true,
             isConnected: cfg.is_connected,
             connectedAt: cfg.connected_at,
             admins,
@@ -79,7 +81,7 @@ app.get('/groups/members', auth, async (_req, res) => {
     res.json({ members });
 });
 app.post('/groups/select', auth, async (req, res) => {
-    const { groupJid, groupName, groupType, notifyNewOrder, notifyComplete, notifyExpired } = req.body;
+    const { groupJid, groupName, groupType, notifyNewOrder, notifyComplete, notifyExpired, notifyLog } = req.body;
     if (!groupJid) {
         res.status(400).json({ error: 'groupJid diperlukan' });
         return;
@@ -88,6 +90,12 @@ app.post('/groups/select', auth, async (req, res) => {
         await updateConfig({
             expired_group_jid: groupJid,
             ...(notifyExpired !== undefined && { notify_expired: notifyExpired }),
+        });
+    }
+    else if (groupType === 'log') {
+        await updateConfig({
+            log_group_jid: groupJid,
+            ...(notifyLog !== undefined && { notify_log: notifyLog }),
         });
     }
     else {

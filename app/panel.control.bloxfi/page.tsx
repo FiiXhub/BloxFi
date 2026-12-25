@@ -1191,11 +1191,20 @@ export default function HiddenAdminPage() {
                     gamepassRate={gamepassRate}
                     instanRates={instanRates}
                     packagesState={packagesState}
+                    serviceAvailability={serviceAvail}
                     saving={saving}
                     onUsernameRatesChange={setUsernameRates}
                     onGamepassRateChange={setGamepassRate}
                     onInstanRatesChange={setInstanRates}
                     onPackagesChange={setPackagesState}
+                    onToggleService={async (svc) => {
+                      const next = { ...serviceAvail, [svc]: !serviceAvail[svc] };
+                      setServiceAvail(next);
+                      await patchSettings(
+                        { storeInfo: { serviceAvailability: next } },
+                        `Status layanan berhasil diubah menjadi ${next[svc] ? 'Aktif' : 'Sold Out'}.`
+                      );
+                    }}
                     onPatchSettings={patchSettings}
                   />
                 )}

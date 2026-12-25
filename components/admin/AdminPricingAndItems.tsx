@@ -22,6 +22,7 @@ import type {
   GameItem,
   InstanBaseRates,
   RobuxPackage,
+  ServiceType,
   UsernameBaseRates,
 } from '@/lib/types';
 import { ADMIN_EASE } from './admin-types';
@@ -34,11 +35,13 @@ interface AdminPricingPanelProps {
   gamepassRate: number;
   instanRates: InstanBaseRates;
   packagesState: Record<PackageGroupKey, RobuxPackage[]>;
+  serviceAvailability?: Record<ServiceType, boolean>;
   saving: boolean;
   onUsernameRatesChange: (next: UsernameBaseRates) => void;
   onGamepassRateChange: (next: number) => void;
   onInstanRatesChange: (next: InstanBaseRates) => void;
   onPackagesChange: (next: Record<PackageGroupKey, RobuxPackage[]>) => void;
+  onToggleService?: (service: ServiceType) => Promise<void>;
   onPatchSettings: (
     payload: Record<string, unknown>,
     successMsg: string
@@ -56,11 +59,13 @@ export function AdminPricingPanel({
   gamepassRate,
   instanRates,
   packagesState,
+  serviceAvailability,
   saving,
   onUsernameRatesChange,
   onGamepassRateChange,
   onInstanRatesChange,
   onPackagesChange,
+  onToggleService,
   onPatchSettings,
 }: AdminPricingPanelProps) {
   const [pkgTab, setPkgTab] = useState<PackageGroupKey>('robux_username');
@@ -76,13 +81,29 @@ export function AdminPricingPanel({
           className="flex flex-col justify-between rounded-2xl blx-luxury-card p-4 sm:p-5"
         >
           <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
-                <Zap className="h-4 w-4" />
-              </span>
-              <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
-                Rate Via Username
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                  <Zap className="h-4 w-4" />
+                </span>
+                <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
+                  Rate Via Username
+                </h3>
+              </div>
+              {serviceAvailability && onToggleService && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void onToggleService('robux_username')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    serviceAvailability.robux_username
+                      ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]'
+                      : 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]'
+                  }`}
+                >
+                  {serviceAvailability.robux_username ? 'Aktif' : 'Sold Out'}
+                </button>
+              )}
             </div>
             <p className="mt-1.5 text-xs text-[#526075]">
               Ubah base kelipatan lalu hitung ulang semua paket otomatis.
@@ -140,13 +161,29 @@ export function AdminPricingPanel({
           className="flex flex-col justify-between rounded-2xl blx-luxury-card p-4 sm:p-5"
         >
           <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
-                <Clock className="h-4 w-4" />
-              </span>
-              <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
-                Rate Pending 5 Hari
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                  <Clock className="h-4 w-4" />
+                </span>
+                <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
+                  Rate Pending 5 Hari
+                </h3>
+              </div>
+              {serviceAvailability && onToggleService && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void onToggleService('robux_5hari')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    serviceAvailability.robux_5hari
+                      ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]'
+                      : 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]'
+                  }`}
+                >
+                  {serviceAvailability.robux_5hari ? 'Aktif' : 'Sold Out'}
+                </button>
+              )}
             </div>
             <p className="mt-1.5 text-xs text-[#526075]">
               Harga per 100 Robux bersih (pajak 30% Gamepass dihitung otomatis).
@@ -191,13 +228,29 @@ export function AdminPricingPanel({
           className="flex flex-col justify-between rounded-2xl blx-luxury-card p-4 sm:p-5"
         >
           <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
-                <KeyRound className="h-4 w-4" />
-              </span>
-              <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
-                Rate Via Login
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <h3 className="font-display text-sm sm:text-[15px] font-bold text-[#0F172A]">
+                  Rate Via Login
+                </h3>
+              </div>
+              {serviceAvailability && onToggleService && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void onToggleService('robux_instan')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    serviceAvailability.robux_instan
+                      ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]'
+                      : 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]'
+                  }`}
+                >
+                  {serviceAvailability.robux_instan ? 'Aktif' : 'Sold Out'}
+                </button>
+              )}
             </div>
             <p className="mt-1.5 text-xs text-[#526075]">
               Atur kelipatan 80 dan 500 R$ (otomatis menghitung paket bundling).

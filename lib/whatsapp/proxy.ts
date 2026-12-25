@@ -59,7 +59,7 @@ export async function getWaBotGroupMembers() {
 export async function selectWaBotGroup(
   groupJid: string,
   groupName?: string,
-  groupType: 'order' | 'expired' = 'order'
+  groupType: 'order' | 'expired' | 'log' = 'order'
 ) {
   return botFetch('/groups/select', {
     method: 'POST',
@@ -70,6 +70,7 @@ export async function selectWaBotGroup(
       notifyNewOrder: true,
       notifyComplete: true,
       notifyExpired: true,
+      notifyLog: true,
     }),
   });
 }
