@@ -8,6 +8,7 @@ import {
   ImagePlus,
   KeyRound,
   Loader2,
+  Pencil,
   Plus,
   Save,
   Trash2,
@@ -519,6 +520,7 @@ interface AdminItemsPanelProps {
   onUploadImage: (file: File, target: 'new' | string) => Promise<void>;
   onAddGameItem: () => void;
   onSaveCatalog: () => Promise<void>;
+  onSaveEditedItems?: (nextItems: GameItem[]) => Promise<void>;
 }
 
 export function AdminItemsPanel({
@@ -538,8 +540,10 @@ export function AdminItemsPanel({
   onUploadImage,
   onAddGameItem,
   onSaveCatalog,
+  onSaveEditedItems,
 }: AdminItemsPanelProps) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<GameItem | null>(null);
   const [subTab, setSubTab] = useState<'categories' | 'catalog'>('categories');
   const [filterCategory, setFilterCategory] = useState<string>('Semua');
 
@@ -604,6 +608,187 @@ export function AdminItemsPanel({
           onFeedback={onFeedback}
         />
       )}
+
+      {/* Edit Item Popup Modal */}
+      <AnimatePresence>
+        {editingItem && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setEditingItem(null)}
+              className="absolute inset-0 bg-[#0F172A]/55 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.2, ease: ADMIN_EASE }}
+              className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-5 shadow-2xl border border-[#93C5FD]"
+            >
+              <div className="flex items-center justify-between border-b border-[#EEF2F7] pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#0041E0]">
+                    <Pencil className="h-4 w-4" />
+                  </span>
+                  <h3 className="font-display text-base font-bold text-[#0F172A]">
+                    Edit Item Game
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DCE4F0] text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                    Kategori / Nama Game Roblox
+                  </label>
+                  <LuxurySelect
+                    value={editingItem.game}
+                    onChange={(val) => setEditingItem({ ...editingItem, game: val })}
+                    options={Array.from(new Set([...categoryOptions, editingItem.game]))
+                      .filter(Boolean)
+                      .map((c) => ({ value: c, label: c }))}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Nama Item / Gamepass
+                  </label>
+                  <input
+                    type="text"
+                    value={editingItem.name}
+                    onChange={(e) =>
+                      setEditingItem({ ...editingItem, name: e.target.value })
+                    }
+                    className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm font-semibold text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Deskripsi Singkat
+                  </label>
+                  <input
+                    type="text"
+                    value={editingItem.description}
+                    onChange={(e) =>
+                      setEditingItem({ ...editingItem, description: e.target.value })
+                    }
+                    className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                    Metode Pengiriman
+                  </label>
+                  <LuxurySelect
+                    value={editingItem.deliveryMethod}
+                    onChange={(val) =>
+                      setEditingItem({
+                        ...editingItem,
+                        deliveryMethod: val as GameItem['deliveryMethod'],
+                      })
+                    }
+                    options={[
+                      { value: 'gift_ingame', label: 'Gift In-Game' },
+                      { value: 'trade', label: 'Via Trade' },
+                      { value: 'private_server', label: 'Private Server' },
+                    ]}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155]">
+                      Nilai Robux (× Rp {activeRate})
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={editingItem.robuxValue === 0 ? '' : String(editingItem.robuxValue)}
+                      onChange={(e) => {
+                        const rv = parseCleanInt(e.target.value);
+                        setEditingItem({
+                          ...editingItem,
+                          robuxValue: rv,
+                          ...(rv > 0 && activeRate > 0
+                            ? { price: Math.round(rv * activeRate) }
+                            : {}),
+                        });
+                      }}
+                      className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm font-bold text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155]">
+                      Harga (IDR)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={editingItem.price === 0 ? '' : String(editingItem.price)}
+                      onChange={(e) =>
+                        setEditingItem({
+                          ...editingItem,
+                          price: parseCleanInt(e.target.value),
+                        })
+                      }
+                      className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm font-bold text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingItem(null)}
+                    className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#334155] cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    disabled={saving || !editingItem.name.trim()}
+                    onClick={async () => {
+                      const nextItems = itemsState.map((it) =>
+                        it.id === editingItem.id
+                          ? {
+                              ...editingItem,
+                              name: editingItem.name.trim(),
+                              description: editingItem.description.trim(),
+                              robuxValue: Math.max(1, editingItem.robuxValue),
+                              price: Math.max(500, editingItem.price),
+                            }
+                          : it
+                      );
+                      onItemsChange(nextItems);
+                      setEditingItem(null);
+                      if (onSaveEditedItems) {
+                        await onSaveEditedItems(nextItems);
+                      }
+                    }}
+                    className="blx-sheen-btn inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-5 text-xs font-bold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>Simpan Perubahan</span>
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Add Item Popup Modal */}
       <AnimatePresence>
@@ -1006,6 +1191,14 @@ export function AdminItemsPanel({
                     }`}
                   >
                     {item.inStock ? 'Stok Ada' : 'Habis'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Edit ${item.name}`}
+                    onClick={() => setEditingItem({ ...item })}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#93C5FD] bg-white text-[#0047FF] hover:bg-[#EFF6FF] cursor-pointer"
+                  >
+                    <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     type="button"

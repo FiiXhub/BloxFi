@@ -11,6 +11,21 @@ function invoiceLink(order) {
 }
 const idr = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
 const robuxFmt = (n) => new Intl.NumberFormat('id-ID').format(n);
+function formatOrderItemsBlock(order) {
+    if (Array.isArray(order.cartItems) && order.cartItems.length > 0) {
+        if (order.cartItems.length === 1 && (order.cartItems[0].quantity || 1) === 1) {
+            const c = order.cartItems[0];
+            return `${c.game}: *${c.name}* (${robuxFmt(c.robuxValue)} R$)`;
+        }
+        const list = order.cartItems
+            .map((c, idx) => `\n  ${idx + 1}. *${c.name}* (${c.game}) — ${robuxFmt(c.robuxValue)} R$ ×${c.quantity || 1}`)
+            .join('');
+        return `Keranjang (${order.cartItems.length} jenis item):${list}`;
+    }
+    return order.itemName
+        ? `${order.gameName}: *${order.itemName}*`
+        : `*${order.robuxAmount} Robux*`;
+}
 export function formatNewOrder(order) {
     const svcLabel = {
         robux_username: '👤 Robux Via Username',
@@ -18,9 +33,7 @@ export function formatNewOrder(order) {
         robux_instan: '⚡ Robux Via Login',
         item_game: '🎮 Item Dalam Game',
     };
-    const item = order.itemName
-        ? `${order.gameName}: *${order.itemName}*`
-        : `*${order.robuxAmount} Robux*`;
+    const item = formatOrderItemsBlock(order);
     const lines = [
         `🛍️ *ORDER BARU MASUK*`,
         `━━━━━━━━━━━━━━━━━━━━`,
@@ -318,9 +331,7 @@ export function formatWelcome(groupName) {
     ].join('\n');
 }
 export function formatTicketGroupWelcome(order) {
-    const item = order.itemName
-        ? `${order.gameName}: *${order.itemName}*`
-        : `*${order.robuxAmount} Robux*`;
+    const item = formatOrderItemsBlock(order);
     return [
         `🎮 *GRUP TRANSAKSI ITEM GAME BLOXFI*`,
         `━━━━━━━━━━━━━━━━━━━━`,

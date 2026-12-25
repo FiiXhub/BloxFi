@@ -38,6 +38,15 @@ export interface CheckoutOrderSummary {
   robux: number;
   subtotal: number;
   gamepassRequired?: number;
+  cartItems?: Array<{
+    itemId: string;
+    game: string;
+    name: string;
+    robuxValue: number;
+    unitPrice: number;
+    quantity: number;
+    imageUrl?: string | null;
+  }>;
   valid: boolean;
 }
 
@@ -226,7 +235,11 @@ export default function CheckoutStage({
             <div className="p-3.5 sm:p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-base sm:text-[17px] font-bold text-[#0F172A]">
-                Pesanan (1 item)
+                Pesanan (
+                {selectedSummary.cartItems && selectedSummary.cartItems.length > 0
+                  ? `${selectedSummary.cartItems.reduce((a, c) => a + c.quantity, 0)} item`
+                  : '1 item'}
+                )
               </h2>
               <button
                 type="button"
@@ -238,6 +251,49 @@ export default function CheckoutStage({
               </button>
             </div>
 
+            {selectedSummary.cartItems && selectedSummary.cartItems.length > 0 ? (
+              <div className="mt-2.5 space-y-2">
+                {selectedSummary.cartItems.map((ci) => (
+                  <div
+                    key={ci.itemId}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[#EEF2F7] bg-[#FAFBFD] p-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white border border-[#DCE4F0] text-[#0047FF]">
+                        {ci.imageUrl ? (
+                          <Image
+                            src={ci.imageUrl}
+                            alt={ci.name}
+                            fill
+                            sizes="40px"
+                            className="object-cover"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <Gift className="h-4.5 w-4.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-[#003EE0] truncate">
+                          {ci.game} · {formatRobux(ci.robuxValue * ci.quantity)} R$
+                        </p>
+                        <p className="font-display text-sm font-bold text-[#0F172A] truncate">
+                          {ci.name}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <span className="text-xs font-semibold text-[#64748B] mr-2">
+                        x{ci.quantity}
+                      </span>
+                      <span className="font-card text-sm font-bold text-[#0F172A]">
+                        {formatIDR(ci.unitPrice * ci.quantity)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-[#EEF2F7] bg-[#FAFBFD] p-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white border border-[#DCE4F0] text-[#0047FF] shadow-[0_2px_6px_rgba(0,71,255,0.08)]">
@@ -293,6 +349,7 @@ export default function CheckoutStage({
                 </span>
               </div>
             </div>
+            )}
             </div>
           </motion.div>
 

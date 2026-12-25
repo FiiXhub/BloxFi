@@ -187,6 +187,15 @@ export interface DispatchLogEntry {
   providerResponse?: string;
 }
 
+export interface OrderCartItem {
+  itemId: string;
+  game: string;
+  name: string;
+  robuxValue: number;
+  unitPrice: number;
+  quantity: number;
+}
+
 export interface OrderRecord {
   id: string;
   invoiceCode: string;
@@ -204,6 +213,7 @@ export interface OrderRecord {
   itemId?: string;
   itemName?: string;
   gameName?: string;
+  cartItems?: OrderCartItem[];
   encryptedLoginPassword?: string | null;
   backupCodeNote?: string;
   ageConfirmation?: '18_plus' | 'under_18_parents_email';

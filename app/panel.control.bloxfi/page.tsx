@@ -1283,6 +1283,12 @@ export default function HiddenAdminPage() {
                         'Perubahan katalog item game tersimpan.'
                       )
                     }
+                    onSaveEditedItems={(nextItems) =>
+                      patchSettings(
+                        { gameItems: nextItems },
+                        'Item game berhasil diperbarui & tersinkron ke toko.'
+                      )
+                    }
                   />
                 )}
 

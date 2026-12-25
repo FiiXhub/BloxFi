@@ -171,9 +171,38 @@ export default function OrderWorkbench({
   const [selectedInstanPkgId, setSelectedInstanPkgId] = useState<string>('');
 
   const [selectedGameFilter, setSelectedGameFilter] = useState<string>('__CATEGORIES__');
+  const [itemSearchQuery, setItemSearchQuery] = useState<string>('');
+  const [itemCart, setItemCart] = useState<Array<{ itemId: string; quantity: number }>>([]);
   const [selectedItemId, setSelectedItemId] = useState<string>(
     data.gameItems.find((i) => i.inStock)?.id || ''
   );
+
+  function addItemToCart(itemId: string) {
+    setSelectedItemId(itemId);
+    setItemCart((prev) => {
+      const existing = prev.find((c) => c.itemId === itemId);
+      if (existing) {
+        return prev.map((c) =>
+          c.itemId === itemId ? { ...c, quantity: Math.min(20, c.quantity + 1) } : c
+        );
+      }
+      return [...prev, { itemId, quantity: 1 }];
+    });
+  }
+
+  function updateCartQty(itemId: string, delta: number) {
+    setItemCart((prev) =>
+      prev
+        .map((c) =>
+          c.itemId === itemId ? { ...c, quantity: Math.min(20, c.quantity + delta) } : c
+        )
+        .filter((c) => c.quantity > 0)
+    );
+  }
+
+  function removeItemFromCart(itemId: string) {
+    setItemCart((prev) => prev.filter((c) => c.itemId !== itemId));
+  }
 
   // Sync quick-pick selection from Beranda using render-time nonce guard
   if (quickPick && quickPick.nonce !== appliedQuickNonce) {
@@ -198,6 +227,7 @@ export default function OrderWorkbench({
       const targetItem = data.gameItems.find((i) => i.id === quickPick.itemId);
       setSelectedGameFilter(targetItem ? targetItem.game : '__CATEGORIES__');
       setSelectedItemId(quickPick.itemId);
+      setItemCart([{ itemId: quickPick.itemId, quantity: 1 }]);
     }
   }
 
@@ -252,13 +282,45 @@ export default function OrderWorkbench({
   }, [data.gameCategories, data.gameItems]);
 
   const filteredGameItems = useMemo(() => {
+    const q = itemSearchQuery.trim().toLowerCase();
+    if (q) {
+      return data.gameItems.filter(
+        (i) =>
+          i.name.toLowerCase().includes(q) ||
+          i.game.toLowerCase().includes(q) ||
+          (i.description || '').toLowerCase().includes(q)
+      );
+    }
     if (selectedGameFilter === '__CATEGORIES__' || selectedGameFilter === 'Semua') {
       return data.gameItems;
     }
     return data.gameItems.filter(
       (i) => i.game.trim().toLowerCase() === selectedGameFilter.trim().toLowerCase()
     );
-  }, [data.gameItems, selectedGameFilter]);
+  }, [data.gameItems, selectedGameFilter, itemSearchQuery]);
+
+  const resolvedCartItems = useMemo(() => {
+    return itemCart
+      .map((entry) => {
+        const found = data.gameItems.find((i) => i.id === entry.itemId && i.inStock);
+        if (!found) return null;
+        return {
+          itemId: found.id,
+          game: found.game,
+          name: found.name,
+          robuxValue: found.robuxValue,
+          unitPrice: found.price,
+          quantity: entry.quantity,
+          imageUrl: found.imageUrl || null,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [itemCart, data.gameItems]);
+
+  const totalCartQty = useMemo(
+    () => resolvedCartItems.reduce((acc, c) => acc + c.quantity, 0),
+    [resolvedCartItems]
+  );
 
   const customCalculation = useMemo(() => {
     const parsed = parseInt(customUsernameRobux, 10);
@@ -328,15 +390,34 @@ export default function OrderWorkbench({
     }
 
     if (activeService === 'item_game') {
-      const item = data.gameItems.find((i) => i.id === selectedItemId);
-      if (item && item.inStock) {
+      if (resolvedCartItems.length > 0) {
+        const totalRobux = resolvedCartItems.reduce(
+          (acc, c) => acc + c.robuxValue * c.quantity,
+          0
+        );
+        const totalPrice = resolvedCartItems.reduce(
+          (acc, c) => acc + c.unitPrice * c.quantity,
+          0
+        );
+        const title =
+          resolvedCartItems.length === 1 && resolvedCartItems[0].quantity === 1
+            ? `${resolvedCartItems[0].game}: ${resolvedCartItems[0].name}`
+            : `Keranjang (${totalCartQty} item)`;
         return {
-          title: `${item.game}: ${item.name}`,
-          robux: item.robuxValue,
-          subtotal: item.price,
+          title,
+          robux: totalRobux,
+          subtotal: totalPrice,
+          cartItems: resolvedCartItems,
           valid: true,
         };
       }
+      return {
+        title: 'Keranjang masih kosong',
+        robux: 0,
+        subtotal: 0,
+        cartItems: [],
+        valid: false,
+      };
     }
 
     return {
@@ -353,7 +434,8 @@ export default function OrderWorkbench({
     selectedUsernamePkgId,
     selected5HariPkgId,
     selectedInstanPkgId,
-    selectedItemId,
+    resolvedCartItems,
+    totalCartQty,
     data,
   ]);
 
@@ -701,7 +783,17 @@ export default function OrderWorkbench({
             : undefined,
         gamepassUrl:
           activeService === 'robux_5hari' ? gamepassUrl.trim() : undefined,
-        itemId: activeService === 'item_game' ? selectedItemId : undefined,
+        itemId:
+          activeService === 'item_game'
+            ? resolvedCartItems[0]?.itemId || selectedItemId
+            : undefined,
+        cartItems:
+          activeService === 'item_game' && resolvedCartItems.length > 0
+            ? resolvedCartItems.map((c) => ({
+                itemId: c.itemId,
+                quantity: c.quantity,
+              }))
+            : undefined,
         loginPassword:
           activeService === 'robux_instan' ? loginPassword : undefined,
         backupCodeNote:
@@ -2009,10 +2101,32 @@ export default function OrderWorkbench({
                       </div>
                     )}
 
-                    {/* ITEM DALAM GAME (Tahap 1: Pilih Kategori Game Bergambar -> Tahap 2: Daftar Item) */}
+                    {/* ITEM DALAM GAME (Search Instan + Kategori Bergambar + Keranjang Multi-Item) */}
                     {activeService === 'item_game' && (
                       <div className="mt-3 space-y-3">
-                        {selectedGameFilter === '__CATEGORIES__' ? (
+                        {/* Search Bar Instan Item Game */}
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0047FF]" />
+                          <input
+                            type="text"
+                            value={itemSearchQuery}
+                            onChange={(e) => setItemSearchQuery(e.target.value)}
+                            placeholder="Cari item atau gamepass (contoh: Police, 2x, Luxury)..."
+                            className="h-10.5 w-full rounded-xl border border-[#93C5FD] bg-white pl-10 pr-9 text-xs sm:text-[13px] font-medium text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0047FF] focus:outline-none focus:ring-2 focus:ring-[#0047FF]/15"
+                          />
+                          {itemSearchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setItemSearchQuery('')}
+                              aria-label="Hapus pencarian"
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full bg-[#EFF6FF] text-[#0047FF] hover:bg-[#DBEAFE] cursor-pointer text-xs font-bold"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+
+                        {selectedGameFilter === '__CATEGORIES__' && !itemSearchQuery.trim() ? (
                           <div>
                             <div className="mb-2.5 flex items-center justify-between gap-2">
                               <p className="text-xs font-bold text-[#1E3A8A]">
@@ -2101,29 +2215,36 @@ export default function OrderWorkbench({
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#93C5FD] bg-white/80 px-3 py-2">
                               <button
                                 type="button"
-                                onClick={() => setSelectedGameFilter('__CATEGORIES__')}
+                                onClick={() => {
+                                  setItemSearchQuery('');
+                                  setSelectedGameFilter('__CATEGORIES__');
+                                }}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#EFF6FF] px-2.5 py-1.5 font-display text-xs font-bold text-[#003EE0] hover:bg-[#DBEAFE] cursor-pointer"
                               >
                                 <ArrowLeft className="h-3.5 w-3.5" />
                                 <span>Semua Kategori</span>
                               </button>
                               <span className="font-display text-xs font-extrabold text-[#0F172A]">
-                                {selectedGameFilter === 'Semua'
-                                  ? `Semua Item (${filteredGameItems.length})`
-                                  : `${selectedGameFilter} (${filteredGameItems.length} Item)`}
+                                {itemSearchQuery.trim()
+                                  ? `Hasil "${itemSearchQuery.trim()}" (${filteredGameItems.length})`
+                                  : selectedGameFilter === 'Semua'
+                                    ? `Semua Item (${filteredGameItems.length})`
+                                    : `${selectedGameFilter} (${filteredGameItems.length} Item)`}
                               </span>
                             </div>
 
                             {filteredGameItems.length === 0 ? (
                               <div className="rounded-xl border border-[#93C5FD] bg-white/80 p-6 text-center text-xs text-[#475569]">
-                                Belum ada item tersedia untuk kategori <strong>{selectedGameFilter}</strong>.
+                                {itemSearchQuery.trim()
+                                  ? <>Tidak ditemukan item dengan kata kunci <strong>&ldquo;{itemSearchQuery.trim()}&rdquo;</strong>.</>
+                                  : <>Belum ada item tersedia untuk kategori <strong>{selectedGameFilter}</strong>.</>}
                               </div>
                             ) : (
                               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                                 {filteredGameItems.map((item) => {
-                              const selected =
-                                isAccountValidated &&
-                                selectedItemId === item.id;
+                              const cartEntry = itemCart.find((c) => c.itemId === item.id);
+                              const cartQty = cartEntry?.quantity || 0;
+                              const selected = cartQty > 0;
                               const deliveryLabel =
                                 item.deliveryMethod === 'private_server'
                                   ? 'Private Server'
@@ -2131,32 +2252,29 @@ export default function OrderWorkbench({
                                     ? 'Via Trade'
                                     : 'Gift In-Game';
                               return (
-                                <motion.button
+                                <motion.div
                                   key={item.id}
-                                  type="button"
-                                  disabled={!item.inStock}
-                                  whileHover={
-                                    item.inStock && isAccountValidated
-                                      ? { y: -2 }
-                                      : undefined
-                                  }
-                                  whileTap={
-                                    item.inStock ? { scale: 0.98 } : undefined
-                                  }
+                                  role="button"
+                                  tabIndex={item.inStock ? 0 : -1}
+                                  whileHover={item.inStock ? { y: -2 } : undefined}
                                   transition={IOS_SPRING}
-                                  onClick={() =>
-                                    handleGuardedSelect(() =>
-                                      setSelectedItemId(item.id)
-                                    )
-                                  }
+                                  onClick={() => {
+                                    if (!item.inStock) return;
+                                    addItemToCart(item.id);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (!item.inStock) return;
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      addItemToCart(item.id);
+                                    }
+                                  }}
                                   className={`group relative flex flex-col overflow-hidden rounded-2xl border-[1.5px] text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-200 ${
                                     !item.inStock
                                       ? 'opacity-65 border-[#94A3B8] bg-gradient-to-b from-[#CBD5E1] to-[#E2E8F0] cursor-not-allowed'
-                                      : !isAccountValidated
-                                        ? 'border-[#7DB4FF] bg-gradient-to-b from-[#CFE4FF] via-[#E2EEFF] to-[#BBD8FF] opacity-95 shadow-[0_10px_22px_-6px_rgba(0,71,255,0.18)] hover:border-[#0047FF] hover:opacity-100 cursor-pointer'
-                                        : selected
-                                          ? 'border-[#003BFF] bg-gradient-to-b from-[#B8D7FF] via-[#D6E8FF] to-[#A4CBFF] ring-2 ring-[#0041E0]/30 shadow-[0_16px_32px_-8px_rgba(0,65,224,0.34)] -translate-y-0.5 cursor-pointer'
-                                          : 'border-[#7DB4FF] bg-gradient-to-b from-[#CFE4FF] via-[#E2EEFF] to-[#BBD8FF] shadow-[0_10px_22px_-6px_rgba(0,71,255,0.2)] hover:border-[#0047FF] hover:shadow-[0_14px_28px_-6px_rgba(0,71,255,0.28)] hover:-translate-y-0.5 cursor-pointer'
+                                      : selected
+                                        ? 'border-[#003BFF] bg-gradient-to-b from-[#B8D7FF] via-[#D6E8FF] to-[#A4CBFF] ring-2 ring-[#0041E0]/30 shadow-[0_16px_32px_-8px_rgba(0,65,224,0.34)] -translate-y-0.5 cursor-pointer'
+                                        : 'border-[#7DB4FF] bg-gradient-to-b from-[#CFE4FF] via-[#E2EEFF] to-[#BBD8FF] shadow-[0_10px_22px_-6px_rgba(0,71,255,0.2)] hover:border-[#0047FF] hover:shadow-[0_14px_28px_-6px_rgba(0,71,255,0.28)] hover:-translate-y-0.5 cursor-pointer'
                                   }`}
                                 >
                                   {/* 16:10 Rounded Top Banner Image */}
@@ -2187,15 +2305,15 @@ export default function OrderWorkbench({
                                       className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0F172A]/45 to-transparent"
                                     />
 
-                                    {/* Selected check badge */}
+                                    {/* Selected cart qty badge */}
                                     {selected && (
                                       <motion.span
                                         initial={{ scale: 0.4, opacity: 0 }}
                                         animate={{ scale: 1, opacity: 1 }}
                                         transition={IOS_SPRING}
-                                        className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#0041E0] text-white shadow-[0_2px_8px_rgba(0,46,184,0.45)] ring-2 ring-white"
+                                        className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#0041E0] px-1.5 font-mono text-[11px] font-extrabold text-white shadow-[0_2px_8px_rgba(0,46,184,0.45)] ring-2 ring-white"
                                       >
-                                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                                        x{cartQty}
                                       </motion.span>
                                     )}
 
@@ -2240,9 +2358,47 @@ export default function OrderWorkbench({
                                           </span>
                                         </span>
                                       </div>
+
+                                      {/* Inline Cart +/- Controls */}
+                                      {item.inStock && (
+                                        <div
+                                          className="mt-2"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          {cartQty > 0 ? (
+                                            <div className="flex items-center justify-between rounded-lg bg-[#0047FF] p-0.5 text-white">
+                                              <button
+                                                type="button"
+                                                onClick={() => updateCartQty(item.id, -1)}
+                                                className="flex h-6 w-7 items-center justify-center rounded-md bg-white/15 font-bold hover:bg-white/25 cursor-pointer"
+                                              >
+                                                −
+                                              </button>
+                                              <span className="font-mono text-xs font-extrabold">
+                                                {cartQty}
+                                              </span>
+                                              <button
+                                                type="button"
+                                                onClick={() => updateCartQty(item.id, 1)}
+                                                className="flex h-6 w-7 items-center justify-center rounded-md bg-white/15 font-bold hover:bg-white/25 cursor-pointer"
+                                              >
+                                                +
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              onClick={() => addItemToCart(item.id)}
+                                              className="w-full rounded-lg border border-[#0047FF]/30 bg-white/85 py-1 font-display text-[11px] font-bold text-[#003EE0] hover:bg-[#0047FF] hover:text-white transition-colors cursor-pointer"
+                                            >
+                                              + Keranjang
+                                            </button>
+                                          )}
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
-                                </motion.button>
+                                </motion.div>
                               );
                             })}
                           </div>
@@ -2296,6 +2452,53 @@ export default function OrderWorkbench({
                         {selectedSummary.title}
                       </span>
                     </div>
+
+                    {activeService === 'item_game' && resolvedCartItems.length > 0 && (
+                      <div className="space-y-1.5 pt-1 max-h-44 overflow-y-auto pr-0.5">
+                        {resolvedCartItems.map((ci) => (
+                          <div
+                            key={ci.itemId}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-[#93C5FD]/60 bg-white/80 px-2.5 py-1.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="font-display text-[11px] font-bold text-[#0F172A] truncate">
+                                {ci.name}
+                              </p>
+                              <p className="font-mono text-[10px] font-semibold text-[#003EE0]">
+                                {formatIDR(ci.unitPrice * ci.quantity)}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => updateCartQty(ci.itemId, -1)}
+                                className="flex h-5 w-5 items-center justify-center rounded bg-[#EFF6FF] text-xs font-bold text-[#003EE0] hover:bg-[#DBEAFE] cursor-pointer"
+                              >
+                                −
+                              </button>
+                              <span className="w-4 text-center font-mono text-[11px] font-bold text-[#0F172A]">
+                                {ci.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => updateCartQty(ci.itemId, 1)}
+                                className="flex h-5 w-5 items-center justify-center rounded bg-[#EFF6FF] text-xs font-bold text-[#003EE0] hover:bg-[#DBEAFE] cursor-pointer"
+                              >
+                                +
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeItemFromCart(ci.itemId)}
+                                aria-label={`Hapus ${ci.name}`}
+                                className="ml-0.5 flex h-5 w-5 items-center justify-center rounded bg-[#FEE2E2] text-[11px] font-bold text-[#DC2626] cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     {activeService === 'robux_5hari' &&
                       selectedSummary.gamepassRequired && (
@@ -2388,6 +2591,42 @@ export default function OrderWorkbench({
               </div>
             </div>
           </div>
+
+          {/* Mobile Floating Cart Bar khusus Item Dalam Game */}
+          {activeService === 'item_game' && totalCartQty > 0 && (
+            <div className="fixed bottom-16 left-3 right-3 z-30 lg:hidden">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#60A5FA] bg-gradient-to-r from-[#0A1638] via-[#0033B8] to-[#0057E7] px-3.5 py-2.5 text-white shadow-[0_14px_34px_rgba(0,46,184,0.42)]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 border border-white/20">
+                    <ShoppingBag className="h-4.5 w-4.5 text-white" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-[#BAE6FD]">
+                      Keranjang ({totalCartQty} item)
+                    </p>
+                    <p className="font-display text-sm font-extrabold text-white tabular-nums truncate">
+                      {formatIDR(selectedSummary.subtotal)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isAccountValidated) {
+                      handleProceedToCheckout();
+                    } else {
+                      triggerStep1Focus(
+                        'Ketik username Roblox lalu klik "Iya, ini akunku" terlebih dahulu.'
+                      );
+                    }
+                  }}
+                  className="shrink-0 rounded-xl bg-white px-3.5 py-2 font-display text-xs font-extrabold text-[#003BFF] shadow-sm cursor-pointer"
+                >
+                  {isAccountValidated ? 'Checkout →' : 'Validasi Akun'}
+                </button>
+              </div>
+            </div>
+          )}
         </motion.section>
       )}
     </AnimatePresence>

@@ -19,7 +19,7 @@ import {
 import { readDatabase, sanitizeOrderForPublic, writeDatabase } from '@/lib/store';
 import { fetchTripayLiveChannels } from '@/lib/tripay-channels';
 import { isValidWhatsappNumber, normalizeWhatsappNumber } from '@/lib/whatsapp-phone';
-import type { OrderRecord, PaymentChannel, ServiceType } from '@/lib/types';
+import type { OrderCartItem, OrderRecord, PaymentChannel, ServiceType } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
       customRobux?: number;
       gamepassUrl?: string;
       itemId?: string;
+      cartItems?: Array<{ itemId?: string; quantity?: number }>;
       loginPassword?: string;
       backupCodeNote?: string;
       ageConfirmation?: '18_plus' | 'under_18_parents_email';
@@ -188,6 +189,7 @@ export async function POST(req: NextRequest) {
     let itemId: string | undefined;
     let itemName: string | undefined;
     let gameName: string | undefined;
+    let cartItems: OrderCartItem[] | undefined;
     let encryptedLoginPassword: string | null = null;
 
     if (serviceType === 'robux_username') {
@@ -264,20 +266,72 @@ export async function POST(req: NextRequest) {
       subtotal = pkg.price;
       encryptedLoginPassword = encryptSecret(loginPassword);
     } else if (serviceType === 'item_game') {
-      const item = settings.gameItems.find(
-        (i) => i.id === body.itemId && i.inStock
-      );
-      if (!item) {
+      const requestedList: Array<{ itemId: string; quantity: number }> =
+        Array.isArray(body.cartItems) && body.cartItems.length > 0
+          ? body.cartItems
+              .filter((c) => typeof c?.itemId === 'string' && c.itemId.trim())
+              .map((c) => ({
+                itemId: String(c.itemId).trim(),
+                quantity: Math.min(20, Math.max(1, Math.round(Number(c.quantity) || 1))),
+              }))
+          : body.itemId
+            ? [{ itemId: body.itemId, quantity: 1 }]
+            : [];
+
+      if (requestedList.length === 0) {
         return NextResponse.json(
-          { error: 'Item game tidak ditemukan atau sedang habis stok.' },
+          { error: 'Pilih minimal 1 item game di keranjang terlebih dahulu.' },
           { status: 400 }
         );
       }
-      robuxAmount = item.robuxValue;
-      subtotal = item.price;
-      itemId = item.id;
-      itemName = item.name;
-      gameName = item.game;
+
+      // Gabungkan itemId yang duplikat dan validasi harga/stok asli dari DB
+      const mergedMap = new Map<string, number>();
+      for (const reqItem of requestedList) {
+        mergedMap.set(
+          reqItem.itemId,
+          Math.min(20, (mergedMap.get(reqItem.itemId) || 0) + reqItem.quantity)
+        );
+      }
+
+      const resolvedCart: OrderCartItem[] = [];
+      for (const [id, qty] of mergedMap.entries()) {
+        const found = settings.gameItems.find((i) => i.id === id && i.inStock);
+        if (!found) {
+          return NextResponse.json(
+            { error: 'Salah satu item di keranjang tidak ditemukan atau sedang habis stok.' },
+            { status: 400 }
+          );
+        }
+        resolvedCart.push({
+          itemId: found.id,
+          game: found.game,
+          name: found.name,
+          robuxValue: found.robuxValue,
+          unitPrice: found.price,
+          quantity: qty,
+        });
+      }
+
+      robuxAmount = resolvedCart.reduce((acc, c) => acc + c.robuxValue * c.quantity, 0);
+      subtotal = resolvedCart.reduce((acc, c) => acc + c.unitPrice * c.quantity, 0);
+      cartItems = resolvedCart;
+      itemId = resolvedCart[0].itemId;
+      const totalQty = resolvedCart.reduce((acc, c) => acc + c.quantity, 0);
+      if (resolvedCart.length === 1 && resolvedCart[0].quantity === 1) {
+        itemName = resolvedCart[0].name;
+        gameName = resolvedCart[0].game;
+      } else {
+        const uniqueGameNames = Array.from(new Set(resolvedCart.map((c) => c.game)));
+        gameName = uniqueGameNames.length === 1 ? uniqueGameNames[0] : `${uniqueGameNames.length} Game`;
+        itemName = resolvedCart
+          .map((c) => (c.quantity > 1 ? `${c.name} (x${c.quantity})` : c.name))
+          .join(', ')
+          .slice(0, 140);
+        if (totalQty > 1 && !itemName.includes('x')) {
+          itemName = `${itemName} (${totalQty} item)`;
+        }
+      }
     }
 
     // Validasi & terapkan kode promo jika dimasukkan buyer
@@ -341,6 +395,7 @@ export async function POST(req: NextRequest) {
       itemId,
       itemName,
       gameName,
+      cartItems,
       encryptedLoginPassword,
       backupCodeNote: sanitizePlainText(body.backupCodeNote, 120) || undefined,
       ageConfirmation:
