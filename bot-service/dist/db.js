@@ -95,6 +95,14 @@ export async function initTables() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
+    await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_sent_notifications (
+      invoice_code TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      sent_at TIMESTAMPTZ DEFAULT NOW(),
+      PRIMARY KEY (invoice_code, event_type)
+    )
+  `);
     await pool.query(`INSERT INTO wa_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
 }
 export async function getSessionKey(key) {
@@ -181,6 +189,24 @@ export async function getPaidUnfinishedReminderOrders() {
 export async function markOrderReminderSent(invoiceCode, reminderType = 'unpaid_10m') {
     await getPool().query(`INSERT INTO wa_order_reminders(invoice_code, reminder_type) VALUES($1, $2)
      ON CONFLICT(invoice_code, reminder_type) DO NOTHING`, [invoiceCode, reminderType]);
+}
+/**
+ * Atomic PostgreSQL deduplication lock: mengembalikan true HANYA untuk pemanggilan
+ * pertama kali bagi pasangan (invoiceCode, eventType). Mencegah notifikasi terkirim 2x.
+ */
+export async function claimNotificationSlot(invoiceCode, eventType) {
+    if (!invoiceCode || !eventType)
+        return true;
+    try {
+        const r = await getPool().query(`INSERT INTO wa_sent_notifications(invoice_code, event_type)
+       VALUES($1, $2)
+       ON CONFLICT(invoice_code, event_type) DO NOTHING
+       RETURNING invoice_code`, [invoiceCode.toUpperCase(), eventType]);
+        return (r.rowCount ?? 0) > 0;
+    }
+    catch {
+        return true;
+    }
 }
 export async function getConfig() {
     const r = await getPool().query('SELECT * FROM wa_config WHERE id=1');

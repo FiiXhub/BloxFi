@@ -21,6 +21,7 @@ import {
   getPendingReminderOrders,
   getPaidUnfinishedReminderOrders,
   markOrderReminderSent,
+  claimNotificationSlot,
   getConfig,
   updateConfig,
   listWaAdmins,
@@ -43,6 +44,7 @@ import {
   formatPriceList,
   formatStockList,
   formatItemList,
+  formatPromoList,
   formatBotMenu,
   formatWelcome,
 } from './format.js';
@@ -55,8 +57,10 @@ let currentPairingCode: string | null = null;
 let lastError: string | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let connectGen = 0;
+let isRunningReminders = false;
 const msgToInvoice = new Map<string, string>();
 const sentMessages = new Map<string, any>();
+const processedInboundMsgIds = new Set<string>();
 const groupMetaCache = new Map<string, { meta: any; exp: number }>();
 const pendingStockConfirm = new Map<
   string,
@@ -471,6 +475,107 @@ async function handleGroupCommands(msg: any, groupJid: string): Promise<boolean>
     return true;
   }
 
+  // 8. Kelola Kode Promo
+  if (lower === 'promo' || lower === 'cekpromo' || lower === 'promos') {
+    if (!(await hasPermission(msg, 'price'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+      return true;
+    }
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
+    await sendWithOptionalAvatar(groupJid, ok ? formatPromoList(json) : `❌ Gagal mengambil promo: ${json.error || 'Error'}`);
+    return true;
+  }
+
+  const addPromoMatch = rawText.match(/^addpromo\s+([a-zA-Z0-9_-]{3,24})\s+(persen|percent|nominal|fixed)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?$/i);
+  if (addPromoMatch) {
+    if (!(await hasPermission(msg, 'price'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+      return true;
+    }
+    const code = addPromoMatch[1].toUpperCase();
+    const rawType = addPromoMatch[2].toLowerCase();
+    const discountType = rawType === 'persen' || rawType === 'percent' ? 'percent' : 'fixed';
+    const discountValue = parseInt(addPromoMatch[3], 10);
+    const minOrderAmount = addPromoMatch[4] ? parseInt(addPromoMatch[4], 10) : 0;
+    const maxUsage = addPromoMatch[5] ? parseInt(addPromoMatch[5], 10) : 0;
+    const validDays = addPromoMatch[6] ? parseInt(addPromoMatch[6], 10) : 0;
+
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'add_promo',
+      code,
+      discountType,
+      discountValue,
+      minOrderAmount,
+      maxUsage: maxUsage > 0 ? maxUsage : null,
+      validDays: validDays > 0 ? validDays : null,
+    });
+    if (ok && json.saved) {
+      const discText = discountType === 'percent'
+        ? `${discountValue}%`
+        : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(discountValue);
+      await sendWithOptionalAvatar(
+        groupJid,
+        [
+          `🎟️ *Kode Promo ${json.updatedExisting ? 'Diperbarui' : 'Dibuat'}!*`,
+          `━━━━━━━━━━━━━━━━━━━━`,
+          `🏷️ Kode: *${code}*`,
+          `💸 Diskon: *${discText}*`,
+          `🛒 Min. Belanja: *${minOrderAmount > 0 ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(minOrderAmount) : 'Tanpa Min.'}*`,
+          `👥 Kuota: *${maxUsage > 0 ? `${maxUsage}x` : 'Unlimited'}*`,
+          `⏳ Masa Berlaku: *${validDays > 0 ? `${validDays} hari` : 'Selamanya'}*`,
+          `━━━━━━━━━━━━━━━━━━━━`,
+          `_Sudah aktif & bisa langsung dipakai buyer di halaman Checkout._`,
+        ].join('\n')
+      );
+    } else {
+      await sendWithOptionalAvatar(groupJid, `❌ Gagal buat promo: ${json.error || 'Unknown error'}`);
+    }
+    return true;
+  }
+
+  const togglePromoMatch = rawText.match(/^promo\s+(on|off)\s+([a-zA-Z0-9_-]{3,24})$/i);
+  if (togglePromoMatch) {
+    if (!(await hasPermission(msg, 'price'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+      return true;
+    }
+    const active = togglePromoMatch[1].toLowerCase() === 'on';
+    const code = togglePromoMatch[2].toUpperCase();
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'toggle_promo',
+      code,
+      active,
+    });
+    if (ok && json.saved) {
+      await sendWithOptionalAvatar(
+        groupJid,
+        `✅ Kode promo *${code}* berhasil *${active ? 'DIAKTIFKAN' : 'DINONAKTIFKAN'}*.`
+      );
+    } else {
+      await sendWithOptionalAvatar(groupJid, `❌ ${json.error || 'Gagal ubah status promo.'}`);
+    }
+    return true;
+  }
+
+  const delPromoMatch = rawText.match(/^delpromo\s+([a-zA-Z0-9_-]{3,24})$/i);
+  if (delPromoMatch) {
+    if (!(await hasPermission(msg, 'price'))) {
+      await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+      return true;
+    }
+    const code = delPromoMatch[1].toUpperCase();
+    const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+      action: 'delete_promo',
+      code,
+    });
+    if (ok && json.saved) {
+      await sendWithOptionalAvatar(groupJid, `🗑️ Kode promo *${code}* berhasil dihapus permanen.`);
+    } else {
+      await sendWithOptionalAvatar(groupJid, `❌ ${json.error || 'Gagal menghapus promo.'}`);
+    }
+    return true;
+  }
+
   return false;
 }
 
@@ -728,6 +833,15 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     const cfg = await getConfig();
     for (const msg of messages) {
       if (!msg.message) continue;
+      const msgId = msg.key?.id;
+      if (msgId) {
+        if (processedInboundMsgIds.has(msgId)) continue;
+        processedInboundMsgIds.add(msgId);
+        if (processedInboundMsgIds.size > 500) {
+          const oldest = processedInboundMsgIds.values().next().value;
+          if (oldest) processedInboundMsgIds.delete(oldest);
+        }
+      }
       if (msg.key.fromMe && sentMessages.has(msg.key.id)) continue;
       const remoteJid = msg.key.remoteJid;
       if (!remoteJid) continue;
@@ -801,6 +915,10 @@ async function sendShowcaseLog(order: any, stage: 'paid' | 'completed') {
   try {
     const cfg = await getConfig();
     if (!cfg.log_group_jid || cfg.notify_log === false) return;
+    // Cegah double-post jika Grup Log Showcase diset sama dengan Grup Order utama
+    if (cfg.log_group_jid === cfg.group_jid) return;
+    const allowed = await claimNotificationSlot(order.invoiceCode, `log_${stage}`);
+    if (!allowed) return;
     await sock.groupMetadata(cfg.log_group_jid).catch(() => null);
     await sendWithOptionalAvatar(cfg.log_group_jid, formatShowcaseLog(order, stage), order.robloxAvatarUrl);
     console.log(`[Bot] Showcase log (${stage}) ${order.invoiceCode} → ${cfg.log_group_jid}`);
@@ -811,6 +929,11 @@ async function sendShowcaseLog(order: any, stage: 'paid' | 'completed') {
 
 export async function sendNewOrder(order: any): Promise<void> {
   if (status !== 'connected' || !sock) return;
+  const claimed = await claimNotificationSlot(order.invoiceCode, 'new_order');
+  if (!claimed) {
+    console.log(`[Bot] Skip duplikat notif new_order untuk ${order.invoiceCode}`);
+    return;
+  }
   const cfg = await getConfig();
   void sendShowcaseLog(order, 'paid');
   if (!cfg.notify_new_order || !cfg.group_jid) return;
@@ -865,6 +988,8 @@ export async function sendNewOrder(order: any): Promise<void> {
 
 export async function sendOrderProcessing(order: any): Promise<void> {
   if (status !== 'connected' || !sock || !order.customerWhatsapp) return;
+  const claimed = await claimNotificationSlot(order.invoiceCode, 'processing');
+  if (!claimed) return;
   try {
     const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
     if (!jid) return;
@@ -877,6 +1002,8 @@ export async function sendOrderProcessing(order: any): Promise<void> {
 
 export async function sendOrderExpired(order: any): Promise<void> {
   if (status !== 'connected' || !sock) return;
+  const claimed = await claimNotificationSlot(order.invoiceCode, 'expired');
+  if (!claimed) return;
   const cfg = await getConfig();
   const targetGroup = cfg.expired_group_jid || cfg.group_jid;
   if (!cfg.notify_expired || !targetGroup) return;
@@ -891,6 +1018,11 @@ export async function sendOrderExpired(order: any): Promise<void> {
 
 export async function sendOrderComplete(order: any): Promise<void> {
   if (status !== 'connected' || !sock) return;
+  const claimed = await claimNotificationSlot(order.invoiceCode, 'complete');
+  if (!claimed) {
+    console.log(`[Bot] Skip duplikat notif complete untuk ${order.invoiceCode}`);
+    return;
+  }
   void sendShowcaseLog(order, 'completed');
   if (!order.customerWhatsapp) return;
   const cfg = await getConfig();
@@ -916,7 +1048,9 @@ export async function sendWelcome(groupJid: string, groupName: string): Promise<
 }
 
 export async function sendPendingReminders(): Promise<void> {
-  if (status !== 'connected' || !sock) return;
+  if (status !== 'connected' || !sock || isRunningReminders) return;
+  isRunningReminders = true;
+  try {
   const cfg = await getConfig();
 
   // 1. Order belum dibayar >= 10 menit → pengingat pembayaran ke WA buyer
@@ -972,6 +1106,9 @@ export async function sendPendingReminders(): Promise<void> {
         await markOrderReminderSent(order.invoiceCode, 'processing_10m').catch(() => null);
       }
     }
+  }
+  } finally {
+    isRunningReminders = false;
   }
 }
 

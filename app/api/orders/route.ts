@@ -7,6 +7,7 @@ import {
   calculateRequiredGamepassPrice,
   calculateUsernameRobuxPrice,
 } from '@/lib/pricing';
+import { validateAndCalculatePromo } from '@/lib/promo';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { lookupRobloxUser } from '@/lib/roblox-fulfillment';
 import {
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest) {
       customerWhatsapp?: string;
       customerEmail?: string;
       paymentChannelCode?: string;
+      promoCode?: string;
     };
 
     const serviceType = body.serviceType;
@@ -278,8 +280,32 @@ export async function POST(req: NextRequest) {
       gameName = item.game;
     }
 
-    const paymentFee = calculatePaymentFee(subtotal, channel);
-    const totalAmount = subtotal + paymentFee;
+    // Validasi & terapkan kode promo jika dimasukkan buyer
+    let appliedPromoCode: string | undefined;
+    let discountAmount = 0;
+    let discountedSubtotal = subtotal;
+    if (typeof body.promoCode === 'string' && body.promoCode.trim()) {
+      const promoCheck = validateAndCalculatePromo(
+        settings.promoCodes,
+        body.promoCode,
+        serviceType,
+        subtotal
+      );
+      if (!promoCheck.valid || !promoCheck.promo) {
+        return NextResponse.json(
+          { error: promoCheck.error || 'Kode promo tidak valid.' },
+          { status: 400 }
+        );
+      }
+      appliedPromoCode = promoCheck.promo.code;
+      discountAmount = promoCheck.discountAmount;
+      discountedSubtotal = promoCheck.finalSubtotal;
+      // Naikkan counter pemakaian promo
+      promoCheck.promo.usedCount = (promoCheck.promo.usedCount || 0) + 1;
+    }
+
+    const paymentFee = calculatePaymentFee(discountedSubtotal, channel);
+    const totalAmount = discountedSubtotal + paymentFee;
 
     // Validasi minimum amount channel (mis. VA Tripay minimum Rp 10.000)
     const channelMinAmount = typeof channel.minAmount === 'number' ? channel.minAmount : 0;
@@ -326,7 +352,9 @@ export async function POST(req: NextRequest) {
       twoFactorConfirmed: Boolean(body.twoFactorConfirmed),
       customerWhatsapp: whatsapp,
       customerEmail: cleanEmail || undefined,
-      subtotal,
+      subtotal: discountedSubtotal,
+      promoCode: appliedPromoCode,
+      discountAmount: discountAmount > 0 ? discountAmount : undefined,
       paymentFee,
       totalAmount,
       paymentGateway: channel.gateway,

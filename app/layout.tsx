@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Sora } from 'next/font/google';
 import '@fontsource/outfit/500.css';
 import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
@@ -13,6 +14,13 @@ import '@fontsource/jetbrains-mono/600.css';
 import './globals.css';
 import IOSExperienceProvider from '@/components/IOSExperienceProvider';
 import AnnouncementPopup from '@/components/AnnouncementPopup';
+
+const sora = Sora({
+  subsets: ['latin'],
+  weight: ['600', '700', '800'],
+  variable: '--font-sora',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://bloxfi.id'),
@@ -74,7 +82,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id">
+    <html lang="id" className={sora.variable}>
       <body
         suppressHydrationWarning
         className="font-sans antialiased text-[#0F172A] selection:bg-[#0047FF]/12 selection:text-[#0036CC] overflow-x-hidden"

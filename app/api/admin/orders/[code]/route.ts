@@ -89,6 +89,14 @@ export async function PATCH(
 
     // ── Tandai Selesai (Via Username & Via Login) ─────────────────────────────
     if (body.action === 'mark_sent') {
+      if (order.status === 'completed') {
+        return NextResponse.json({
+          marked: true,
+          alreadyCompleted: true,
+          status: order.status,
+          log: order.dispatchLogs[order.dispatchLogs.length - 1],
+        });
+      }
       const now = new Date().toISOString();
       order.status = 'completed';
       order.completedAt = now;

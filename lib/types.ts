@@ -113,6 +113,22 @@ export type RateDisplayMode =
   | 'robux_instan_500'
   | 'custom';
 
+export interface PromoCode {
+  id: string;
+  code: string;
+  description?: string;
+  discountType: 'percent' | 'fixed';
+  discountValue: number;
+  maxDiscount?: number | null;
+  minOrderAmount: number;
+  maxUsage?: number | null;
+  usedCount: number;
+  applicableServices: ServiceType[];
+  expiresAt?: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
 export interface StoreSettings {
   storeName: string;
   domain: string;
@@ -137,6 +153,7 @@ export interface StoreSettings {
   robloxAccount: RobloxAccountConfig;
   robloxPool: RobloxPoolAccount[];
   robuxStockAccounts: RobloxStockAccount[];
+  promoCodes?: PromoCode[];
   gateways: GatewaySettings;
   adminPasswordHash: string | null;
   adminPasswordSalt: string | null;
@@ -174,6 +191,8 @@ export interface OrderRecord {
   customerWhatsapp: string;
   customerEmail?: string;
   subtotal: number;
+  promoCode?: string;
+  discountAmount?: number;
   paymentFee: number;
   totalAmount: number;
   paymentGateway: PaymentGateway;

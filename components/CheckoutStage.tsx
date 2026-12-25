@@ -19,8 +19,10 @@ import {
   QrCode,
   ShieldCheck,
   Store,
+  Tag,
   User,
   Wallet,
+  X,
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -58,6 +60,13 @@ interface CheckoutStageProps {
   onChangeWhatsapp: (val: string) => void;
   customerEmail: string;
   onChangeEmail: (val: string) => void;
+  promoCode: string;
+  onChangePromoCode: (val: string) => void;
+  appliedPromo: { code: string; discountAmount: number; finalSubtotal: number; description?: string } | null;
+  promoLoading: boolean;
+  promoError: string | null;
+  onApplyPromo: () => void;
+  onRemovePromo: () => void;
   submitting: boolean;
   formError: string | null;
   onBackToEdit: () => void;
@@ -89,6 +98,13 @@ export default function CheckoutStage({
   onChangeWhatsapp,
   customerEmail,
   onChangeEmail,
+  promoCode,
+  onChangePromoCode,
+  appliedPromo,
+  promoLoading,
+  promoError,
+  onApplyPromo,
+  onRemovePromo,
   submitting,
   formError,
   onBackToEdit,
@@ -103,12 +119,16 @@ export default function CheckoutStage({
     [paymentChannels, selectedChannelCode]
   );
 
+  const effectiveSubtotal = appliedPromo
+    ? appliedPromo.finalSubtotal
+    : selectedSummary.subtotal;
+
   const paymentFee = useMemo(() => {
     if (!selectedSummary.valid || !activeChannel) return 0;
-    return calculatePaymentFee(selectedSummary.subtotal, activeChannel);
-  }, [selectedSummary, activeChannel]);
+    return calculatePaymentFee(effectiveSubtotal, activeChannel);
+  }, [selectedSummary.valid, effectiveSubtotal, activeChannel]);
 
-  const grandTotal = selectedSummary.subtotal + paymentFee;
+  const grandTotal = effectiveSubtotal + paymentFee;
 
   // Group into Foto 2 clean sections: QR Code, E-Wallet, Virtual Account Bank, Gerai Retail
   const paymentSections = useMemo(() => {
@@ -430,7 +450,7 @@ export default function CheckoutStage({
             </div>
 
             {/* Optional Email Receipt Field */}
-            <div className="mt-3.5 border-b border-[#EEF2F7] pb-4">
+            <div className="mt-3.5 border-b border-[#93C5FD]/40 pb-4">
               <label
                 htmlFor="checkout-email"
                 className="flex items-center gap-1.5 font-display text-[13px] font-bold text-[#0F172A] mb-1.5"
@@ -448,6 +468,81 @@ export default function CheckoutStage({
               />
             </div>
 
+            {/* Kode Promo Input */}
+            <div className="mt-3.5 border-b border-[#93C5FD]/40 pb-4">
+              <label
+                htmlFor="checkout-promo"
+                className="flex items-center gap-1.5 font-display text-[13px] font-bold text-[#0F172A] mb-1.5"
+              >
+                <Tag className="h-3.5 w-3.5 text-[#003EE0]" />
+                <span>Kode Promo (Opsional)</span>
+              </label>
+
+              {appliedPromo ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#86EFAC] bg-gradient-to-r from-[#DCFCE7] via-[#ECFDF5] to-[#D1FAE5] px-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#15803D]" />
+                      <span className="font-mono text-xs font-extrabold uppercase tracking-wide text-[#14532D]">
+                        {appliedPromo.code}
+                      </span>
+                      <span className="rounded-full bg-[#16A34A] px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                        Hemat {formatIDR(appliedPromo.discountAmount)}
+                      </span>
+                    </div>
+                    {appliedPromo.description && (
+                      <p className="mt-0.5 text-[11px] text-[#166534] truncate">
+                        {appliedPromo.description}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onRemovePromo}
+                    aria-label="Hapus kode promo"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#86EFAC] bg-white/80 text-[#15803D] hover:bg-white cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    id="checkout-promo"
+                    type="text"
+                    value={promoCode}
+                    onChange={(e) => onChangePromoCode(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        onApplyPromo();
+                      }
+                    }}
+                    placeholder="Contoh: BLOXFI10"
+                    className="h-10.5 flex-1 rounded-lg border border-[#93C5FD] bg-white/90 px-3 font-mono text-xs font-bold uppercase tracking-wider text-[#0F172A] placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0041E0]/15"
+                  />
+                  <button
+                    type="button"
+                    disabled={promoLoading || !promoCode.trim()}
+                    onClick={onApplyPromo}
+                    className="inline-flex h-10.5 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#003BFF] to-[#0070F3] px-4 font-display text-xs font-bold text-white shadow-[0_4px_12px_rgba(0,71,255,0.22)] hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                  >
+                    {promoLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <span>Pakai</span>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {promoError && (
+                <p className="mt-1.5 text-[11px] font-medium text-[#DC2626]">
+                  {promoError}
+                </p>
+              )}
+            </div>
+
             {/* Ringkasan Belanja */}
             <div className="mt-4">
               <h3 className="font-display text-[15px] font-bold text-[#0F172A]">
@@ -460,6 +555,16 @@ export default function CheckoutStage({
                     {formatIDR(selectedSummary.subtotal)}
                   </span>
                 </div>
+                {appliedPromo && appliedPromo.discountAmount > 0 && (
+                  <div className="flex items-center justify-between gap-2 text-[#15803D]">
+                    <span className="font-semibold">
+                      Diskon Promo ({appliedPromo.code})
+                    </span>
+                    <span className="font-bold tabular-nums">
+                      -{formatIDR(appliedPromo.discountAmount)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 text-[#64748B]">
                   <span className="truncate">
                     Biaya Layanan (

@@ -269,12 +269,39 @@ export function formatItemList(info: any): string {
   return lines.join('\n');
 }
 
+export function formatPromoList(info: any): string {
+  const promos = info.promoCodes || [];
+  const lines = [
+    `🎟️ *DAFTAR KODE PROMO BLOXFI*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+  ];
+  if (!promos.length) {
+    lines.push(`_Belum ada kode promo terdaftar._`);
+  } else {
+    promos.forEach((p: any, idx: number) => {
+      const expired = p.expiresAt && Date.now() > new Date(p.expiresAt).getTime();
+      const badge = !p.active || expired ? '🔴' : '🟢';
+      const disc = p.discountType === 'percent' ? `${p.discountValue}%` : idr(p.discountValue);
+      const quota = p.maxUsage ? `${p.usedCount || 0}/${p.maxUsage}` : `${p.usedCount || 0}/∞`;
+      const min = p.minOrderAmount > 0 ? ` · Min ${idr(p.minOrderAmount)}` : '';
+      lines.push(`${idx + 1}. ${badge} *${p.code}* — Diskon *${disc}*${min} (Pakai: ${quota})`);
+    });
+  }
+  lines.push(`━━━━━━━━━━━━━━━━━━━━`);
+  lines.push(`_Kelola promo cepat:_`);
+  lines.push(`• \`addpromo BLOXFI10 persen 10 20000 50 7\``);
+  lines.push(`• \`addpromo HEMAT5K nominal 5000 30000 20\``);
+  lines.push(`• \`promo on <KODE>\` / \`promo off <KODE>\``);
+  lines.push(`• \`delpromo <KODE>\``);
+  return lines.join('\n');
+}
+
 export function formatBotMenu(): string {
   return [
     `🤖 *MENU PERINTAH BOT BLOXFI*`,
     `━━━━━━━━━━━━━━━━━━━━`,
     `✅ *Selesaikan Order:*`,
-    `• Reply pesan order dengan \`done\``,
+    `• Reply pesan order dengan \`done\` atau \`diproses\``,
     `• Atau ketik \`done BF261224-XXXXXX\``,
     ``,
     `📦 *Kelola Stok Robux:*`,
@@ -291,6 +318,12 @@ export function formatBotMenu(): string {
     `• \`item\` — Lihat daftar item game`,
     `• \`setitem <nomor/nama> <harga>\``,
     `• \`stokitem <nomor/nama> ada|habis\``,
+    ``,
+    `🎟️ *Kelola Kode Promo:*`,
+    `• \`promo\` — Lihat semua kode promo`,
+    `• \`addpromo <KODE> <persen|nominal> <nilai> [min] [kuota] [hari]\``,
+    `• \`promo on <KODE>\` / \`promo off <KODE>\``,
+    `• \`delpromo <KODE>\``,
   ].join('\n');
 }
 

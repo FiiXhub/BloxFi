@@ -209,6 +209,15 @@ export default function OrderWorkbench({
   const [stageError, setStageError] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountAmount: number;
+    finalSubtotal: number;
+    description?: string;
+  } | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
 
   const trimmedUsername = robloxUsername.trim();
   const isAccountValidated =
@@ -611,6 +620,7 @@ export default function OrderWorkbench({
         customerWhatsapp: customerWhatsapp.trim(),
         customerEmail: customerEmail.trim() || undefined,
         paymentChannelCode: activeChannel.code,
+        promoCode: appliedPromo?.code || undefined,
       };
 
       const res = await fetch('/api/orders', {
@@ -641,6 +651,53 @@ export default function OrderWorkbench({
 
   const readyItemsCount = data.gameItems.filter((i) => i.inStock).length;
 
+  useEffect(() => {
+    setAppliedPromo(null);
+    setPromoError(null);
+  }, [activeService, selectedSummary.subtotal]);
+
+  async function handleApplyPromo() {
+    const clean = promoCodeInput.trim().toUpperCase();
+    if (!clean) return;
+    setPromoLoading(true);
+    setPromoError(null);
+    try {
+      const res = await fetch('/api/promo/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: clean,
+          serviceType: activeService,
+          subtotal: selectedSummary.subtotal,
+        }),
+      });
+      const json = (await res.json()) as {
+        valid?: boolean;
+        code?: string;
+        discountAmount?: number;
+        finalSubtotal?: number;
+        description?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.valid || !json.code) {
+        setAppliedPromo(null);
+        setPromoError(json.error || 'Kode promo tidak valid.');
+      } else {
+        setAppliedPromo({
+          code: json.code,
+          discountAmount: json.discountAmount || 0,
+          finalSubtotal: json.finalSubtotal ?? selectedSummary.subtotal,
+          description: json.description,
+        });
+        setPromoCodeInput(json.code);
+      }
+    } catch {
+      setPromoError('Gagal memeriksa kode promo. Coba lagi.');
+    } finally {
+      setPromoLoading(false);
+    }
+  }
+
   return (
     <AnimatePresence mode="wait">
       {stage === 'checkout' ? (
@@ -663,6 +720,20 @@ export default function OrderWorkbench({
             onChangeWhatsapp={setCustomerWhatsapp}
             customerEmail={customerEmail}
             onChangeEmail={setCustomerEmail}
+            promoCode={promoCodeInput}
+            onChangePromoCode={(val) => {
+              setPromoCodeInput(val);
+              if (promoError) setPromoError(null);
+            }}
+            appliedPromo={appliedPromo}
+            promoLoading={promoLoading}
+            promoError={promoError}
+            onApplyPromo={handleApplyPromo}
+            onRemovePromo={() => {
+              setAppliedPromo(null);
+              setPromoCodeInput('');
+              setPromoError(null);
+            }}
             submitting={submitting}
             formError={checkoutError}
             onBackToEdit={() => {

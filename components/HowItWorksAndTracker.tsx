@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -226,26 +227,36 @@ export function GuidePageView({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, ease: IOS_EASE }}
-        className="relative overflow-hidden rounded-2xl border border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 p-4 sm:p-5 shadow-[0_10px_28px_rgba(0,71,255,0.1)]"
+        className="relative overflow-hidden rounded-2xl border border-[#60A5FA] bg-gradient-to-r from-[#0A1638] via-[#0033B8] to-[#0057E7] p-4 sm:p-5 text-white shadow-[0_14px_34px_rgba(0,71,255,0.24)]"
       >
-        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full bg-[#38BDF8]/25 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-2 right-2 hidden sm:block h-28 w-24">
+          <Image
+            src="/assets/mascots/mascot-chibi-winter.png"
+            alt="BloxFi Panduan"
+            fill
+            sizes="96px"
+            className="object-contain object-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.35)]"
+          />
+        </div>
+        <div className="relative z-10 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between sm:pr-24">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0047FF] to-[#002EB8] text-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 border border-white/25 text-white backdrop-blur-xs shadow-sm">
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
               <button
                 type="button"
                 onClick={onBackHome}
-                className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#003EE0] hover:underline cursor-pointer"
+                className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#BAE6FD] hover:text-white hover:underline cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Kembali ke Beranda</span>
               </button>
-              <h1 className="font-display text-[22px] sm:text-2xl font-bold tracking-tight text-[#0F172A]">
+              <h1 className="font-display text-[22px] sm:text-2xl font-extrabold tracking-tight text-white">
                 Cara Beli di BloxFi
               </h1>
-              <p className="mt-0.5 text-xs sm:text-[13px] text-[#526075]">
+              <p className="mt-0.5 text-xs sm:text-[13px] text-white/85">
                 Panduan singkat tiap metode pembelian agar transaksi berjalan
                 cepat dan aman.
               </p>

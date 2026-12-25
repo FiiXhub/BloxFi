@@ -113,6 +113,7 @@ function buildDefaultSettings(): StoreSettings {
     },
     robloxPool: [],
     robuxStockAccounts: [],
+    promoCodes: [],
     gateways: {
       tripayEnabled: true,
       tripayProduction: process.env.TRIPAY_IS_PRODUCTION === 'true',
@@ -165,6 +166,7 @@ function mapSettingsToConfigRows(s: StoreSettings): Array<[string, unknown]> {
     ['roblox_account', s.robloxAccount],
     ['roblox_pool', s.robloxPool],
     ['robux_stock_accounts', s.robuxStockAccounts],
+    ['promo_codes', s.promoCodes ?? []],
     ['gateways', s.gateways],
     ['admin_credentials', adminCredentials],
   ];
@@ -248,6 +250,9 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
     gameItems: Array.isArray(cfg.game_items)
       ? (cfg.game_items as StoreSettings['gameItems'])
       : d.gameItems,
+    promoCodes: Array.isArray(cfg.promo_codes)
+      ? (cfg.promo_codes as StoreSettings['promoCodes'])
+      : [],
     paymentChannels: Array.isArray(cfg.payment_channels) && (cfg.payment_channels as unknown[]).length > 0
       ? (cfg.payment_channels as StoreSettings['paymentChannels']).map((ch) => ({
           ...ch,

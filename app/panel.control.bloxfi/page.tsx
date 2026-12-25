@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Sliders,
   Star,
+  Tag,
   TrendingUp,
   User,
   X,
@@ -38,6 +39,7 @@ import {
 } from '@/components/admin/AdminSystemPanels';
 import AdminStockAccounts from '@/components/admin/AdminStockAccounts';
 import AdminRobuxStockPanel from '@/components/admin/AdminRobuxStockPanel';
+import AdminPromoPanel from '@/components/admin/AdminPromoPanel';
 import AdminWhatsappPanel from '@/components/admin/AdminWhatsappPanel';
 import {
   ADMIN_EASE,
@@ -71,6 +73,10 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
   items: {
     title: 'Katalog Item Game',
     subtitle: 'Tambah item baru, ubah harga, dan kontrol stok',
+  },
+  promos: {
+    title: 'Kode Promo',
+    subtitle: 'Buat kode diskon & pantau kuota pemakaian buyer',
   },
   robux_stock: {
     title: 'Stok Robux',
@@ -774,6 +780,11 @@ export default function HiddenAdminPage() {
       count: itemsState.length || undefined,
     },
     {
+      id: 'promos',
+      label: 'Kode Promo',
+      icon: Tag,
+    },
+    {
       id: 'robux_stock',
       label: 'Stok Robux',
       icon: ShieldCheck,
@@ -784,6 +795,7 @@ export default function HiddenAdminPage() {
   ];
 
   const isSystemTabActive =
+    activeTab === 'promos' ||
     activeTab === 'robux_stock' ||
     activeTab === 'gateways' ||
     activeTab === 'whatsapp';
@@ -1190,6 +1202,10 @@ export default function HiddenAdminPage() {
                   />
                 )}
 
+                {activeTab === 'promos' && token && (
+                  <AdminPromoPanel token={token} onFeedback={setFeedback} />
+                )}
+
                 {activeTab === 'pricing' && packagesState && (
                   <AdminPricingPanel
                     usernameRates={usernameRates}
@@ -1426,6 +1442,31 @@ export default function HiddenAdminPage() {
                 </div>
 
                 <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => selectTab('promos')}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
+                      activeTab === 'promos'
+                        ? 'border-[#0041E0] bg-[#EFF6FF]'
+                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#0041E0]">
+                        <Tag className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-[#0F172A]">
+                          Kode Promo
+                        </p>
+                        <p className="text-xs text-[#526075] truncate">
+                          Buat diskon persen / nominal &amp; sinkron bot WA
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#526075]" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => selectTab('robux_stock')}

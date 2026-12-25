@@ -16,6 +16,7 @@ export type AdminTab =
   | 'reviews'
   | 'pricing'
   | 'items'
+  | 'promos'
   | 'robux_stock'
   | 'gateways'
   | 'whatsapp';

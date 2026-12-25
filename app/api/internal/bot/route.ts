@@ -5,8 +5,9 @@ import {
   rebuildInstanPackages,
   rebuildUsernamePackages,
 } from '@/lib/pricing';
+import { normalizePromoCode } from '@/lib/promo';
 import { readDatabase, writeDatabase } from '@/lib/store';
-import type { RobloxStockAccount } from '@/lib/types';
+import type { PromoCode, RobloxStockAccount } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,6 +80,7 @@ export async function GET(req: NextRequest) {
     packages: s.packages,
     gameItems: s.gameItems,
     robuxStockAccounts: stockAccounts,
+    promoCodes: s.promoCodes ?? [],
     totalStock,
   });
 }
@@ -220,6 +222,71 @@ export async function POST(req: NextRequest) {
       }
       await writeDatabase(db);
       return NextResponse.json({ saved: true, item: target });
+    }
+
+    if (action === 'add_promo') {
+      const code = normalizePromoCode(String(body.code || ''));
+      if (code.length < 3 || code.length > 24) {
+        return NextResponse.json({ error: 'Kode promo harus 3-24 karakter.' }, { status: 400 });
+      }
+      const discountType = body.discountType === 'percent' ? 'percent' : 'fixed';
+      const discountValue = Math.round(Number(body.discountValue) || 0);
+      if (discountValue <= 0) {
+        return NextResponse.json({ error: 'Nilai diskon harus lebih dari 0.' }, { status: 400 });
+      }
+      if (discountType === 'percent' && discountValue > 90) {
+        return NextResponse.json({ error: 'Diskon persen maksimal 90%.' }, { status: 400 });
+      }
+      if (!Array.isArray(s.promoCodes)) s.promoCodes = [];
+      const existingIdx = s.promoCodes.findIndex((p) => p.code.toUpperCase() === code);
+      const days = Number(body.validDays) > 0 ? Number(body.validDays) : 0;
+      const expiresAt = days > 0 ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString() : null;
+      const promo: PromoCode = {
+        id: existingIdx >= 0 ? s.promoCodes[existingIdx].id : crypto.randomUUID(),
+        code,
+        description: String(body.description || '').trim() || undefined,
+        discountType,
+        discountValue,
+        maxDiscount: discountType === 'percent' && Number(body.maxDiscount) > 0 ? Math.round(Number(body.maxDiscount)) : null,
+        minOrderAmount: Math.max(0, Math.round(Number(body.minOrderAmount) || 0)),
+        maxUsage: Number(body.maxUsage) > 0 ? Math.round(Number(body.maxUsage)) : null,
+        usedCount: existingIdx >= 0 ? s.promoCodes[existingIdx].usedCount : 0,
+        applicableServices: [],
+        expiresAt,
+        active: true,
+        createdAt: existingIdx >= 0 ? s.promoCodes[existingIdx].createdAt : new Date().toISOString(),
+      };
+      if (existingIdx >= 0) {
+        s.promoCodes[existingIdx] = promo;
+      } else {
+        s.promoCodes.unshift(promo);
+      }
+      await writeDatabase(db);
+      return NextResponse.json({ saved: true, promo, updatedExisting: existingIdx >= 0 });
+    }
+
+    if (action === 'toggle_promo') {
+      const code = normalizePromoCode(String(body.code || ''));
+      if (!Array.isArray(s.promoCodes)) s.promoCodes = [];
+      const target = s.promoCodes.find((p) => p.code.toUpperCase() === code);
+      if (!target) {
+        return NextResponse.json({ error: `Kode promo "${code}" tidak ditemukan.` }, { status: 404 });
+      }
+      target.active = Boolean(body.active);
+      await writeDatabase(db);
+      return NextResponse.json({ saved: true, promo: target });
+    }
+
+    if (action === 'delete_promo') {
+      const code = normalizePromoCode(String(body.code || ''));
+      if (!Array.isArray(s.promoCodes)) s.promoCodes = [];
+      const before = s.promoCodes.length;
+      s.promoCodes = s.promoCodes.filter((p) => p.code.toUpperCase() !== code);
+      if (s.promoCodes.length === before) {
+        return NextResponse.json({ error: `Kode promo "${code}" tidak ditemukan.` }, { status: 404 });
+      }
+      await writeDatabase(db);
+      return NextResponse.json({ saved: true, deletedCode: code });
     }
 
     return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });

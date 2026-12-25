@@ -1,6 +1,6 @@
 import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, initAuthCreds, makeCacheableSignalKeyStore, proto, } from '@whiskeysockets/baileys';
-import { getSessionKey, setSessionKey, deleteSessionKey, clearAllSessions, saveOrderMessage, getInvoiceByMessageId, saveSentMessage, getSentMessage, getPendingReminderOrders, getPaidUnfinishedReminderOrders, markOrderReminderSent, getConfig, updateConfig, listWaAdmins, saveTicketGroup, getTicketGroupByJid, closeTicketGroup, } from './db.js';
-import { formatNewOrder, formatOrderProcessing, formatOrderExpired, formatOrderComplete, formatOrderReminder, formatOrderProcessingDelay, formatGroupOrderReminder, formatTicketGroupWelcome, formatBuyerTicketInvite, formatAdminTicketOrder, formatShowcaseLog, formatPriceList, formatStockList, formatItemList, formatBotMenu, formatWelcome, } from './format.js';
+import { getSessionKey, setSessionKey, deleteSessionKey, clearAllSessions, saveOrderMessage, getInvoiceByMessageId, saveSentMessage, getSentMessage, getPendingReminderOrders, getPaidUnfinishedReminderOrders, markOrderReminderSent, claimNotificationSlot, getConfig, updateConfig, listWaAdmins, saveTicketGroup, getTicketGroupByJid, closeTicketGroup, } from './db.js';
+import { formatNewOrder, formatOrderProcessing, formatOrderExpired, formatOrderComplete, formatOrderReminder, formatOrderProcessingDelay, formatGroupOrderReminder, formatTicketGroupWelcome, formatBuyerTicketInvite, formatAdminTicketOrder, formatShowcaseLog, formatPriceList, formatStockList, formatItemList, formatPromoList, formatBotMenu, formatWelcome, } from './format.js';
 // ─── State ────────────────────────────────────────────────────────────────────
 let sock = null;
 let status = 'disconnected';
@@ -9,8 +9,10 @@ let currentPairingCode = null;
 let lastError = null;
 let reconnectTimer = null;
 let connectGen = 0;
+let isRunningReminders = false;
 const msgToInvoice = new Map();
 const sentMessages = new Map();
+const processedInboundMsgIds = new Set();
 const groupMetaCache = new Map();
 const pendingStockConfirm = new Map();
 const retryStore = new Map();
@@ -393,6 +395,99 @@ async function handleGroupCommands(msg, groupJid) {
         }
         return true;
     }
+    // 8. Kelola Kode Promo
+    if (lower === 'promo' || lower === 'cekpromo' || lower === 'promos') {
+        if (!(await hasPermission(msg, 'price'))) {
+            await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+            return true;
+        }
+        const { ok, json } = await callInternalBotApi('/api/internal/bot', 'GET');
+        await sendWithOptionalAvatar(groupJid, ok ? formatPromoList(json) : `❌ Gagal mengambil promo: ${json.error || 'Error'}`);
+        return true;
+    }
+    const addPromoMatch = rawText.match(/^addpromo\s+([a-zA-Z0-9_-]{3,24})\s+(persen|percent|nominal|fixed)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?$/i);
+    if (addPromoMatch) {
+        if (!(await hasPermission(msg, 'price'))) {
+            await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+            return true;
+        }
+        const code = addPromoMatch[1].toUpperCase();
+        const rawType = addPromoMatch[2].toLowerCase();
+        const discountType = rawType === 'persen' || rawType === 'percent' ? 'percent' : 'fixed';
+        const discountValue = parseInt(addPromoMatch[3], 10);
+        const minOrderAmount = addPromoMatch[4] ? parseInt(addPromoMatch[4], 10) : 0;
+        const maxUsage = addPromoMatch[5] ? parseInt(addPromoMatch[5], 10) : 0;
+        const validDays = addPromoMatch[6] ? parseInt(addPromoMatch[6], 10) : 0;
+        const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+            action: 'add_promo',
+            code,
+            discountType,
+            discountValue,
+            minOrderAmount,
+            maxUsage: maxUsage > 0 ? maxUsage : null,
+            validDays: validDays > 0 ? validDays : null,
+        });
+        if (ok && json.saved) {
+            const discText = discountType === 'percent'
+                ? `${discountValue}%`
+                : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(discountValue);
+            await sendWithOptionalAvatar(groupJid, [
+                `🎟️ *Kode Promo ${json.updatedExisting ? 'Diperbarui' : 'Dibuat'}!*`,
+                `━━━━━━━━━━━━━━━━━━━━`,
+                `🏷️ Kode: *${code}*`,
+                `💸 Diskon: *${discText}*`,
+                `🛒 Min. Belanja: *${minOrderAmount > 0 ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(minOrderAmount) : 'Tanpa Min.'}*`,
+                `👥 Kuota: *${maxUsage > 0 ? `${maxUsage}x` : 'Unlimited'}*`,
+                `⏳ Masa Berlaku: *${validDays > 0 ? `${validDays} hari` : 'Selamanya'}*`,
+                `━━━━━━━━━━━━━━━━━━━━`,
+                `_Sudah aktif & bisa langsung dipakai buyer di halaman Checkout._`,
+            ].join('\n'));
+        }
+        else {
+            await sendWithOptionalAvatar(groupJid, `❌ Gagal buat promo: ${json.error || 'Unknown error'}`);
+        }
+        return true;
+    }
+    const togglePromoMatch = rawText.match(/^promo\s+(on|off)\s+([a-zA-Z0-9_-]{3,24})$/i);
+    if (togglePromoMatch) {
+        if (!(await hasPermission(msg, 'price'))) {
+            await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+            return true;
+        }
+        const active = togglePromoMatch[1].toLowerCase() === 'on';
+        const code = togglePromoMatch[2].toUpperCase();
+        const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+            action: 'toggle_promo',
+            code,
+            active,
+        });
+        if (ok && json.saved) {
+            await sendWithOptionalAvatar(groupJid, `✅ Kode promo *${code}* berhasil *${active ? 'DIAKTIFKAN' : 'DINONAKTIFKAN'}*.`);
+        }
+        else {
+            await sendWithOptionalAvatar(groupJid, `❌ ${json.error || 'Gagal ubah status promo.'}`);
+        }
+        return true;
+    }
+    const delPromoMatch = rawText.match(/^delpromo\s+([a-zA-Z0-9_-]{3,24})$/i);
+    if (delPromoMatch) {
+        if (!(await hasPermission(msg, 'price'))) {
+            await sendWithOptionalAvatar(groupJid, '⛔ Anda tidak memiliki izin *Kelola Harga/Promo*.');
+            return true;
+        }
+        const code = delPromoMatch[1].toUpperCase();
+        const { ok, json } = await callInternalBotApi('/api/internal/bot', 'POST', {
+            action: 'delete_promo',
+            code,
+        });
+        if (ok && json.saved) {
+            await sendWithOptionalAvatar(groupJid, `🗑️ Kode promo *${code}* berhasil dihapus permanen.`);
+        }
+        else {
+            await sendWithOptionalAvatar(groupJid, `❌ ${json.error || 'Gagal menghapus promo.'}`);
+        }
+        return true;
+    }
     return false;
 }
 async function closeAndDissolveTicketGroup(groupJid, invoiceCode) {
@@ -641,6 +736,17 @@ export async function connect(opts) {
         for (const msg of messages) {
             if (!msg.message)
                 continue;
+            const msgId = msg.key?.id;
+            if (msgId) {
+                if (processedInboundMsgIds.has(msgId))
+                    continue;
+                processedInboundMsgIds.add(msgId);
+                if (processedInboundMsgIds.size > 500) {
+                    const oldest = processedInboundMsgIds.values().next().value;
+                    if (oldest)
+                        processedInboundMsgIds.delete(oldest);
+                }
+            }
             if (msg.key.fromMe && sentMessages.has(msg.key.id))
                 continue;
             const remoteJid = msg.key.remoteJid;
@@ -718,6 +824,12 @@ async function sendShowcaseLog(order, stage) {
         const cfg = await getConfig();
         if (!cfg.log_group_jid || cfg.notify_log === false)
             return;
+        // Cegah double-post jika Grup Log Showcase diset sama dengan Grup Order utama
+        if (cfg.log_group_jid === cfg.group_jid)
+            return;
+        const allowed = await claimNotificationSlot(order.invoiceCode, `log_${stage}`);
+        if (!allowed)
+            return;
         await sock.groupMetadata(cfg.log_group_jid).catch(() => null);
         await sendWithOptionalAvatar(cfg.log_group_jid, formatShowcaseLog(order, stage), order.robloxAvatarUrl);
         console.log(`[Bot] Showcase log (${stage}) ${order.invoiceCode} → ${cfg.log_group_jid}`);
@@ -729,6 +841,11 @@ async function sendShowcaseLog(order, stage) {
 export async function sendNewOrder(order) {
     if (status !== 'connected' || !sock)
         return;
+    const claimed = await claimNotificationSlot(order.invoiceCode, 'new_order');
+    if (!claimed) {
+        console.log(`[Bot] Skip duplikat notif new_order untuk ${order.invoiceCode}`);
+        return;
+    }
     const cfg = await getConfig();
     void sendShowcaseLog(order, 'paid');
     if (!cfg.notify_new_order || !cfg.group_jid)
@@ -782,6 +899,9 @@ export async function sendNewOrder(order) {
 export async function sendOrderProcessing(order) {
     if (status !== 'connected' || !sock || !order.customerWhatsapp)
         return;
+    const claimed = await claimNotificationSlot(order.invoiceCode, 'processing');
+    if (!claimed)
+        return;
     try {
         const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
         if (!jid)
@@ -795,6 +915,9 @@ export async function sendOrderProcessing(order) {
 }
 export async function sendOrderExpired(order) {
     if (status !== 'connected' || !sock)
+        return;
+    const claimed = await claimNotificationSlot(order.invoiceCode, 'expired');
+    if (!claimed)
         return;
     const cfg = await getConfig();
     const targetGroup = cfg.expired_group_jid || cfg.group_jid;
@@ -812,6 +935,11 @@ export async function sendOrderExpired(order) {
 export async function sendOrderComplete(order) {
     if (status !== 'connected' || !sock)
         return;
+    const claimed = await claimNotificationSlot(order.invoiceCode, 'complete');
+    if (!claimed) {
+        console.log(`[Bot] Skip duplikat notif complete untuk ${order.invoiceCode}`);
+        return;
+    }
     void sendShowcaseLog(order, 'completed');
     if (!order.customerWhatsapp)
         return;
@@ -839,66 +967,72 @@ export async function sendWelcome(groupJid, groupName) {
     rememberSentMessage(sent);
 }
 export async function sendPendingReminders() {
-    if (status !== 'connected' || !sock)
+    if (status !== 'connected' || !sock || isRunningReminders)
         return;
-    const cfg = await getConfig();
-    // 1. Order belum dibayar >= 10 menit → pengingat pembayaran ke WA buyer
-    const unpaidOrders = await getPendingReminderOrders();
-    for (const order of unpaidOrders) {
-        if (!order?.customerWhatsapp || !order?.invoiceCode)
-            continue;
-        try {
-            const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
-            if (!jid) {
-                console.warn(`[Bot] Skip reminder unpaid ${order.invoiceCode}: nomor ${order.customerWhatsapp} tidak terdaftar WA`);
-                await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
+    isRunningReminders = true;
+    try {
+        const cfg = await getConfig();
+        // 1. Order belum dibayar >= 10 menit → pengingat pembayaran ke WA buyer
+        const unpaidOrders = await getPendingReminderOrders();
+        for (const order of unpaidOrders) {
+            if (!order?.customerWhatsapp || !order?.invoiceCode)
                 continue;
+            try {
+                const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
+                if (!jid) {
+                    console.warn(`[Bot] Skip reminder unpaid ${order.invoiceCode}: nomor ${order.customerWhatsapp} tidak terdaftar WA`);
+                    await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
+                    continue;
+                }
+                const sent = await sendWithOptionalAvatar(jid, formatOrderReminder(order), order.robloxAvatarUrl);
+                await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
+                console.log(`[Bot] ⏰ Reminder unpaid 10 menit terkirim → ${order.invoiceCode} (${jid})`);
             }
-            const sent = await sendWithOptionalAvatar(jid, formatOrderReminder(order), order.robloxAvatarUrl);
-            await markOrderReminderSent(order.invoiceCode, 'unpaid_10m');
-            console.log(`[Bot] ⏰ Reminder unpaid 10 menit terkirim → ${order.invoiceCode} (${jid})`);
+            catch (e) {
+                console.error(`[Bot] Gagal kirim reminder unpaid ${order.invoiceCode}:`, e?.message || e);
+                if (e?.data === 400) {
+                    await markOrderReminderSent(order.invoiceCode, 'unpaid_10m').catch(() => null);
+                }
+            }
         }
-        catch (e) {
-            console.error(`[Bot] Gagal kirim reminder unpaid ${order.invoiceCode}:`, e?.message || e);
-            if (e?.data === 400) {
-                await markOrderReminderSent(order.invoiceCode, 'unpaid_10m').catch(() => null);
+        // 2. Order sudah dibayar (paid/processing) >= 10 menit tapi belum completed → notif ke buyer + grup admin
+        const processingOrders = await getPaidUnfinishedReminderOrders();
+        for (const order of processingOrders) {
+            if (!order?.invoiceCode)
+                continue;
+            try {
+                if (order.customerWhatsapp) {
+                    const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
+                    if (jid) {
+                        const sentBuyer = await sock.sendMessage(jid, { text: formatOrderProcessingDelay(order) });
+                        rememberSentMessage(sentBuyer);
+                    }
+                    else {
+                        console.warn(`[Bot] Skip WA buyer proses ${order.invoiceCode}: nomor ${order.customerWhatsapp} tidak terdaftar WA`);
+                    }
+                }
+                if (cfg.group_jid) {
+                    await sock.groupMetadata(cfg.group_jid).catch(() => null);
+                    const sentGroup = await sock.sendMessage(cfg.group_jid, { text: formatGroupOrderReminder(order) });
+                    rememberSentMessage(sentGroup);
+                    if (sentGroup?.key?.id) {
+                        msgToInvoice.set(sentGroup.key.id, order.invoiceCode);
+                        await saveOrderMessage(sentGroup.key.id, order.invoiceCode).catch(() => null);
+                    }
+                }
+                await markOrderReminderSent(order.invoiceCode, 'processing_10m');
+                console.log(`[Bot] ⏰ Reminder proses >10 menit terkirim → ${order.invoiceCode}`);
+            }
+            catch (e) {
+                console.error(`[Bot] Gagal kirim reminder proses ${order.invoiceCode}:`, e?.message || e);
+                if (e?.data === 400) {
+                    await markOrderReminderSent(order.invoiceCode, 'processing_10m').catch(() => null);
+                }
             }
         }
     }
-    // 2. Order sudah dibayar (paid/processing) >= 10 menit tapi belum completed → notif ke buyer + grup admin
-    const processingOrders = await getPaidUnfinishedReminderOrders();
-    for (const order of processingOrders) {
-        if (!order?.invoiceCode)
-            continue;
-        try {
-            if (order.customerWhatsapp) {
-                const { jid } = await resolveBuyerJid(String(order.customerWhatsapp));
-                if (jid) {
-                    const sentBuyer = await sock.sendMessage(jid, { text: formatOrderProcessingDelay(order) });
-                    rememberSentMessage(sentBuyer);
-                }
-                else {
-                    console.warn(`[Bot] Skip WA buyer proses ${order.invoiceCode}: nomor ${order.customerWhatsapp} tidak terdaftar WA`);
-                }
-            }
-            if (cfg.group_jid) {
-                await sock.groupMetadata(cfg.group_jid).catch(() => null);
-                const sentGroup = await sock.sendMessage(cfg.group_jid, { text: formatGroupOrderReminder(order) });
-                rememberSentMessage(sentGroup);
-                if (sentGroup?.key?.id) {
-                    msgToInvoice.set(sentGroup.key.id, order.invoiceCode);
-                    await saveOrderMessage(sentGroup.key.id, order.invoiceCode).catch(() => null);
-                }
-            }
-            await markOrderReminderSent(order.invoiceCode, 'processing_10m');
-            console.log(`[Bot] ⏰ Reminder proses >10 menit terkirim → ${order.invoiceCode}`);
-        }
-        catch (e) {
-            console.error(`[Bot] Gagal kirim reminder proses ${order.invoiceCode}:`, e?.message || e);
-            if (e?.data === 400) {
-                await markOrderReminderSent(order.invoiceCode, 'processing_10m').catch(() => null);
-            }
-        }
+    finally {
+        isRunningReminders = false;
     }
 }
 export async function getGroups() {
