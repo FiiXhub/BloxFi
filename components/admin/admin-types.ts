@@ -3,6 +3,7 @@ import type {
   InstanBaseRates,
   OrderStatus,
   PaymentChannel,
+  RateDisplayMode,
   ReviewRecord,
   RobloxStockAccount,
   RobuxPackage,
@@ -76,6 +77,8 @@ export interface AdminDashboardData {
       robux_5hari: RobuxPackage[];
       robux_instan: RobuxPackage[];
     };
+    rateDisplayMode?: RateDisplayMode;
+    rateDisplayCustomText?: string;
     gameItems: GameItem[];
     paymentChannels: PaymentChannel[];
     robuxStockAccounts: RobloxStockAccount[];

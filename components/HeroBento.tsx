@@ -398,13 +398,22 @@ export default function HeroBento({
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#003EE0] tabular-nums whitespace-nowrap">
                   <RobuxIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {data.serviceAvailability.robux_5hari
-                      ? `${formatIDR(data.gamepassRatePer100)} / 100 R$`
-                      : data.serviceAvailability.robux_username
-                        ? `${formatIDR(data.usernameRates.rate100)} / 100 R$`
-                        : data.serviceAvailability.robux_instan
-                          ? `${formatIDR(data.instanRates.rate80)} / 80 R$`
-                          : 'Stok Sedang Habis'}
+                    {(() => {
+                      const mode = data.rateDisplayMode || 'auto';
+                      if (mode === 'custom' && data.rateDisplayCustomText?.trim()) {
+                        return data.rateDisplayCustomText.trim();
+                      }
+                      if (mode === 'robux_username_25') return `${formatIDR(data.usernameRates.rate25)} / 25 R$`;
+                      if (mode === 'robux_username_100') return `${formatIDR(data.usernameRates.rate100)} / 100 R$`;
+                      if (mode === 'robux_5hari') return `${formatIDR(data.gamepassRatePer100)} / 100 R$`;
+                      if (mode === 'robux_instan_80') return `${formatIDR(data.instanRates.rate80)} / 80 R$`;
+                      if (mode === 'robux_instan_500') return `${formatIDR(data.instanRates.rate500)} / 500 R$`;
+                      // Mode 'auto': tampilkan layanan Robux yang sedang aktif (prioritas termurah)
+                      if (data.serviceAvailability.robux_5hari) return `${formatIDR(data.gamepassRatePer100)} / 100 R$`;
+                      if (data.serviceAvailability.robux_username) return `${formatIDR(data.usernameRates.rate100)} / 100 R$`;
+                      if (data.serviceAvailability.robux_instan) return `${formatIDR(data.instanRates.rate80)} / 80 R$`;
+                      return 'Stok Sedang Habis';
+                    })()}
                   </span>
                 </span>
               </div>

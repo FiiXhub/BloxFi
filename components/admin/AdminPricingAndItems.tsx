@@ -21,6 +21,7 @@ import { formatRobux } from '@/lib/pricing';
 import type {
   GameItem,
   InstanBaseRates,
+  RateDisplayMode,
   RobuxPackage,
   ServiceType,
   UsernameBaseRates,
@@ -34,12 +35,16 @@ interface AdminPricingPanelProps {
   usernameRates: UsernameBaseRates;
   gamepassRate: number;
   instanRates: InstanBaseRates;
+  rateDisplayMode: RateDisplayMode;
+  rateDisplayCustomText: string;
   packagesState: Record<PackageGroupKey, RobuxPackage[]>;
   serviceAvailability?: Record<ServiceType, boolean>;
   saving: boolean;
   onUsernameRatesChange: (next: UsernameBaseRates) => void;
   onGamepassRateChange: (next: number) => void;
   onInstanRatesChange: (next: InstanBaseRates) => void;
+  onRateDisplayModeChange: (next: RateDisplayMode) => void;
+  onRateDisplayCustomTextChange: (next: string) => void;
   onPackagesChange: (next: Record<PackageGroupKey, RobuxPackage[]>) => void;
   onToggleService?: (service: ServiceType) => Promise<void>;
   onPatchSettings: (
@@ -54,16 +59,25 @@ const PACKAGE_TABS: Array<{ id: PackageGroupKey; label: string }> = [
   { id: 'robux_instan', label: 'Via Login' },
 ];
 
+function parseCleanInt(raw: string): number {
+  const digits = raw.replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
+}
+
 export function AdminPricingPanel({
   usernameRates,
   gamepassRate,
   instanRates,
+  rateDisplayMode,
+  rateDisplayCustomText,
   packagesState,
   serviceAvailability,
   saving,
   onUsernameRatesChange,
   onGamepassRateChange,
   onInstanRatesChange,
+  onRateDisplayModeChange,
+  onRateDisplayCustomTextChange,
   onPackagesChange,
   onToggleService,
   onPatchSettings,
@@ -122,12 +136,14 @@ export function AdminPricingPanel({
                     {label}
                   </label>
                   <input
-                    type="number"
-                    value={usernameRates[field]}
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    value={usernameRates[field] === 0 ? '' : String(usernameRates[field])}
                     onChange={(e) =>
                       onUsernameRatesChange({
                         ...usernameRates,
-                        [field]: Number(e.target.value),
+                        [field]: parseCleanInt(e.target.value),
                       })
                     }
                     className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
@@ -193,9 +209,11 @@ export function AdminPricingPanel({
                 Harga per 100 R$ (IDR)
               </label>
               <input
-                type="number"
-                value={gamepassRate}
-                onChange={(e) => onGamepassRateChange(Number(e.target.value))}
+                type="text"
+                inputMode="numeric"
+                placeholder="16000"
+                value={gamepassRate === 0 ? '' : String(gamepassRate)}
+                onChange={(e) => onGamepassRateChange(parseCleanInt(e.target.value))}
                 className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
               />
             </div>
@@ -261,12 +279,14 @@ export function AdminPricingPanel({
                   80 R$
                 </label>
                 <input
-                  type="number"
-                  value={instanRates.rate80}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="16000"
+                  value={instanRates.rate80 === 0 ? '' : String(instanRates.rate80)}
                   onChange={(e) =>
                     onInstanRatesChange({
                       ...instanRates,
-                      rate80: Number(e.target.value),
+                      rate80: parseCleanInt(e.target.value),
                     })
                   }
                   className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
@@ -277,12 +297,14 @@ export function AdminPricingPanel({
                   500 R$
                 </label>
                 <input
-                  type="number"
-                  value={instanRates.rate500}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="76000"
+                  value={instanRates.rate500 === 0 ? '' : String(instanRates.rate500)}
                   onChange={(e) =>
                     onInstanRatesChange({
                       ...instanRates,
-                      rate500: Number(e.target.value),
+                      rate500: parseCleanInt(e.target.value),
                     })
                   }
                   className="mt-1 h-10 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
@@ -307,6 +329,61 @@ export function AdminPricingPanel({
             <span>Terapkan & Hitung Ulang</span>
           </motion.button>
         </motion.div>
+      </div>
+
+      {/* Pengaturan Tampilan Rate Mulai di Beranda */}
+      <div className="blx-3d-blue rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex-1 space-y-2">
+            <div>
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#0F172A]">
+                Tampilan &ldquo;Rate Mulai&rdquo; di Halaman Beranda
+              </h3>
+              <p className="text-xs text-[#526075]">
+                Pilih sumber harga yang ingin ditampilkan pada kotak Rate Mulai di Beranda agar selalu akurat dengan stok aktif.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <LuxurySelect
+                value={rateDisplayMode}
+                onChange={(val) => onRateDisplayModeChange(val as RateDisplayMode)}
+                options={[
+                  { value: 'auto', label: 'Otomatis (Layanan Aktif)' },
+                  { value: 'robux_username_25', label: 'Via Username (per 25 R$)' },
+                  { value: 'robux_username_100', label: 'Via Username (per 100 R$)' },
+                  { value: 'robux_5hari', label: 'Pending 5 Hari (per 100 R$)' },
+                  { value: 'robux_instan_80', label: 'Via Login (per 80 R$)' },
+                  { value: 'robux_instan_500', label: 'Via Login (per 500 R$)' },
+                  { value: 'custom', label: 'Teks Custom Sendiri' },
+                ]}
+              />
+              {rateDisplayMode === 'custom' && (
+                <input
+                  type="text"
+                  value={rateDisplayCustomText}
+                  onChange={(e) => onRateDisplayCustomTextChange(e.target.value)}
+                  placeholder="Cth: Mulai Rp 4.500 · Promo!"
+                  className="h-10 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F172A] focus:border-[#0041E0] focus:outline-none"
+                />
+              )}
+            </div>
+          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            disabled={saving}
+            onClick={() =>
+              onPatchSettings(
+                { rateDisplayMode, rateDisplayCustomText },
+                'Pengaturan tampilan Rate Mulai di Beranda berhasil disimpan.'
+              )
+            }
+            className="blx-sheen-btn inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-4 text-xs font-semibold text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Simpan Rate Mulai</span>
+          </motion.button>
+        </div>
       </div>
 
       {/* Fine-tune Individual Packages with Clean Animated Sub-Tabs */}
@@ -391,14 +468,15 @@ export function AdminPricingPanel({
                 <span className="tabular-nums">{formatRobux(pkg.robux)}</span>
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 aria-label={`Harga ${pkg.robux} Robux`}
-                value={pkg.price}
+                value={pkg.price === 0 ? '' : String(pkg.price)}
                 onChange={(e) => {
                   const next = { ...packagesState };
                   next[pkgTab] = next[pkgTab].map((item, i) =>
                     i === idx
-                      ? { ...item, price: Number(e.target.value) }
+                      ? { ...item, price: parseCleanInt(e.target.value) }
                       : item
                   );
                   onPackagesChange(next);

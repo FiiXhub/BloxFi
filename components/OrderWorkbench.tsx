@@ -776,6 +776,7 @@ export default function OrderWorkbench({
                   >
                     {ROBUX_TYPE_TABS.map((tab) => {
                       const active = activeService === tab.id;
+                      const tabAvailable = data.serviceAvailability[tab.id];
                       return (
                         <motion.button
                           key={tab.id}
@@ -805,6 +806,11 @@ export default function OrderWorkbench({
                             >
                               {tab.label}
                             </span>
+                            {!tabAvailable && (
+                              <span className="rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[9px] font-bold text-[#B91C1C]">
+                                Sold Out
+                              </span>
+                            )}
                           </div>
                           <span className="hidden sm:block text-xs text-[#526075] truncate max-w-full">
                             {tab.shortDesc}
@@ -847,6 +853,26 @@ export default function OrderWorkbench({
                       <span>{readyItemsCount} Item Ready</span>
                     </span>
                   </div>
+                </div>
+              )}
+
+              {/* Banner Sold Out jika layanan sedang ditutup admin */}
+              {!data.serviceAvailability[activeService] && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#FCA5A5] bg-gradient-to-r from-[#FEF2F2] via-[#FEE2E2] to-[#FEF2F2] px-4 py-3 text-xs shadow-sm">
+                  <div className="flex items-center gap-2.5 text-[#991B1B]">
+                    <AlertCircle className="h-4.5 w-4.5 shrink-0 text-[#DC2626]" />
+                    <div>
+                      <p className="font-display text-sm font-bold text-[#991B1B]">
+                        Layanan Ini Sedang Sold Out / Stok Habis
+                      </p>
+                      <p className="text-[11px] text-[#B91C1C]">
+                        Admin sedang menutup sementara layanan ini. Silakan pilih metode Robux atau Item lain yang tersedia.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#DC2626] px-3 py-1 text-[11px] font-bold text-white">
+                    Sold Out
+                  </span>
                 </div>
               )}
 
@@ -1475,7 +1501,9 @@ export default function OrderWorkbench({
               </div>
 
               {/* STEP 02 (BELOW ACCOUNT VALIDATION): Select Nominal / Package / Item */}
-              <div className="blx-3d-indigo rounded-2xl p-3.5 sm:p-4">
+              <div className={`blx-3d-indigo rounded-2xl p-3.5 sm:p-4 transition-opacity ${
+                !data.serviceAvailability[activeService] ? 'opacity-60 pointer-events-none select-none' : ''
+              }`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
@@ -1985,7 +2013,16 @@ export default function OrderWorkbench({
                     )}
                   </AnimatePresence>
 
-                  {isAccountValidated ? (
+                  {!data.serviceAvailability[activeService] ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#FCA5A5] bg-[#FEE2E2] px-4 font-display text-sm font-bold text-[#B91C1C] cursor-not-allowed"
+                    >
+                      <AlertCircle className="h-4 w-4" />
+                      <span>Layanan Sedang Sold Out</span>
+                    </button>
+                  ) : isAccountValidated ? (
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.97 }}

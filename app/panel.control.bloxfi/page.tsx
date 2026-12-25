@@ -50,6 +50,7 @@ import type {
   GameItem,
   InstanBaseRates,
   PaymentChannel,
+  RateDisplayMode,
   ServiceType,
   UsernameBaseRates,
 } from '@/lib/types';
@@ -131,6 +132,8 @@ export default function HiddenAdminPage() {
     rate80: 16000,
     rate500: 76000,
   });
+  const [rateDisplayMode, setRateDisplayMode] = useState<RateDisplayMode>('auto');
+  const [rateDisplayCustomText, setRateDisplayCustomText] = useState('');
   const [packagesState, setPackagesState] = useState<
     AdminDashboardData['settings']['packages'] | null
   >(null);
@@ -228,6 +231,8 @@ export default function HiddenAdminPage() {
       setUsernameRates(json.settings.usernameRates);
       setGamepassRate(json.settings.gamepassRatePer100);
       setInstanRates(json.settings.instanRates);
+      setRateDisplayMode(json.settings.rateDisplayMode || 'auto');
+      setRateDisplayCustomText(json.settings.rateDisplayCustomText || '');
       setPackagesState(json.settings.packages);
       setItemsState(json.settings.gameItems);
       setRobloxGroupId(json.settings.robloxAccount.groupId || '');
@@ -1190,12 +1195,16 @@ export default function HiddenAdminPage() {
                     usernameRates={usernameRates}
                     gamepassRate={gamepassRate}
                     instanRates={instanRates}
+                    rateDisplayMode={rateDisplayMode}
+                    rateDisplayCustomText={rateDisplayCustomText}
                     packagesState={packagesState}
                     serviceAvailability={serviceAvail}
                     saving={saving}
                     onUsernameRatesChange={setUsernameRates}
                     onGamepassRateChange={setGamepassRate}
                     onInstanRatesChange={setInstanRates}
+                    onRateDisplayModeChange={setRateDisplayMode}
+                    onRateDisplayCustomTextChange={setRateDisplayCustomText}
                     onPackagesChange={setPackagesState}
                     onToggleService={async (svc) => {
                       const next = { ...serviceAvail, [svc]: !serviceAvail[svc] };

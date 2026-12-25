@@ -104,6 +104,15 @@ export interface GatewaySettings {
   tripayMerchantCode: string | null;
 }
 
+export type RateDisplayMode =
+  | 'auto'
+  | 'robux_username_25'
+  | 'robux_username_100'
+  | 'robux_5hari'
+  | 'robux_instan_80'
+  | 'robux_instan_500'
+  | 'custom';
+
 export interface StoreSettings {
   storeName: string;
   domain: string;
@@ -116,6 +125,8 @@ export interface StoreSettings {
   usernameRates: UsernameBaseRates;
   gamepassRatePer100: number;
   instanRates: InstanBaseRates;
+  rateDisplayMode?: RateDisplayMode;
+  rateDisplayCustomText?: string;
   packages: {
     robux_username: RobuxPackage[];
     robux_5hari: RobuxPackage[];
@@ -239,6 +250,8 @@ export interface PublicStorefrontData {
   usernameRates: UsernameBaseRates;
   gamepassRatePer100: number;
   instanRates: InstanBaseRates;
+  rateDisplayMode?: RateDisplayMode;
+  rateDisplayCustomText?: string;
   packages: {
     robux_username: RobuxPackage[];
     robux_5hari: RobuxPackage[];

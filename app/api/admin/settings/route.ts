@@ -20,6 +20,7 @@ import type {
   GameItem,
   InstanBaseRates,
   PaymentChannel,
+  RateDisplayMode,
   RobuxPackage,
   ServiceType,
   UsernameBaseRates,
@@ -55,6 +56,8 @@ export async function PATCH(req: NextRequest) {
       recalcGamepassPackages?: boolean;
       instanRates?: InstanBaseRates;
       recalcInstanPackages?: boolean;
+      rateDisplayMode?: RateDisplayMode;
+      rateDisplayCustomText?: string;
       packages?: {
         robux_username?: RobuxPackage[];
         robux_5hari?: RobuxPackage[];
@@ -180,6 +183,22 @@ export async function PATCH(req: NextRequest) {
           s.instanRates
         );
       }
+    }
+
+    const VALID_RATE_DISPLAY_MODES = new Set<RateDisplayMode>([
+      'auto',
+      'robux_username_25',
+      'robux_username_100',
+      'robux_5hari',
+      'robux_instan_80',
+      'robux_instan_500',
+      'custom',
+    ]);
+    if (body.rateDisplayMode && VALID_RATE_DISPLAY_MODES.has(body.rateDisplayMode)) {
+      s.rateDisplayMode = body.rateDisplayMode;
+    }
+    if (typeof body.rateDisplayCustomText === 'string') {
+      s.rateDisplayCustomText = sanitizePlainText(body.rateDisplayCustomText, 60);
     }
 
     if (body.packages) {

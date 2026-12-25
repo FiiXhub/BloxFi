@@ -46,6 +46,8 @@ export async function GET(req: NextRequest) {
       usernameRates: s.usernameRates,
       gamepassRatePer100: s.gamepassRatePer100,
       instanRates: s.instanRates,
+      rateDisplayMode: s.rateDisplayMode || 'auto',
+      rateDisplayCustomText: s.rateDisplayCustomText || '',
       packages: s.packages,
       gameItems: s.gameItems,
       paymentChannels: s.paymentChannels,

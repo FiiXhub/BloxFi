@@ -91,6 +91,8 @@ function buildDefaultSettings(): StoreSettings {
     usernameRates: { ...DEFAULT_USERNAME_RATES },
     gamepassRatePer100: DEFAULT_GAMEPASS_RATE_PER_100,
     instanRates: { ...DEFAULT_INSTAN_RATES },
+    rateDisplayMode: 'auto',
+    rateDisplayCustomText: '',
     packages: {
       robux_username: DEFAULT_USERNAME_PACKAGES.map((p) => ({ ...p })),
       robux_5hari: DEFAULT_GAMEPASS_PACKAGES.map((p) => ({ ...p })),
@@ -141,6 +143,8 @@ function mapSettingsToConfigRows(s: StoreSettings): Array<[string, unknown]> {
     usernameRates: s.usernameRates,
     gamepassRatePer100: s.gamepassRatePer100,
     instanRates: s.instanRates,
+    rateDisplayMode: s.rateDisplayMode || 'auto',
+    rateDisplayCustomText: s.rateDisplayCustomText || '',
   };
   const packages = {
     robux_username: s.packages.robux_username,
@@ -223,6 +227,13 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
       ...d.instanRates,
       ...(ratesInstan || {}),
     } as StoreSettings['instanRates'],
+    rateDisplayMode: (typeof rates?.rateDisplayMode === 'string'
+      ? rates.rateDisplayMode
+      : d.rateDisplayMode) as StoreSettings['rateDisplayMode'],
+    rateDisplayCustomText:
+      typeof rates?.rateDisplayCustomText === 'string'
+        ? rates.rateDisplayCustomText
+        : d.rateDisplayCustomText,
     packages: {
       robux_username: (Array.isArray(packages?.robux_username)
         ? (packages!.robux_username as StoreSettings['packages']['robux_username'])
@@ -511,6 +522,8 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
     usernameRates: s.usernameRates,
     gamepassRatePer100: s.gamepassRatePer100,
     instanRates: s.instanRates,
+    rateDisplayMode: s.rateDisplayMode || 'auto',
+    rateDisplayCustomText: s.rateDisplayCustomText || '',
     packages: {
       robux_username: s.packages.robux_username.filter((p) => p.enabled),
       robux_5hari: s.packages.robux_5hari.filter((p) => p.enabled),
