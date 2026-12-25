@@ -22,6 +22,24 @@ export interface RobuxPackage {
   enabled: boolean;
 }
 
+export interface GameCategory {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl?: string | null;
+  subtitle?: string;
+  badge?: string;
+  sortOrder: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface ItemGameRateConfig {
+  ratePerRobux: number;
+  regionalRatePerRobux: number;
+  pricingMode: 'global' | 'regional';
+}
+
 export interface GameItem {
   id: string;
   game: string;
@@ -149,6 +167,8 @@ export interface StoreSettings {
     robux_instan: RobuxPackage[];
   };
   gameItems: GameItem[];
+  gameCategories?: GameCategory[];
+  itemGameRate?: ItemGameRateConfig;
   paymentChannels: PaymentChannel[];
   robloxAccount: RobloxAccountConfig;
   robloxPool: RobloxPoolAccount[];
@@ -277,6 +297,8 @@ export interface PublicStorefrontData {
     robux_instan: RobuxPackage[];
   };
   gameItems: GameItem[];
+  gameCategories?: GameCategory[];
+  itemGameRate?: ItemGameRateConfig;
   paymentChannels: PaymentChannel[];
   robloxLiveStock: number | null;
   orderSummary: {

@@ -19,14 +19,17 @@ import { useState } from 'react';
 import { RobuxIcon } from '@/components/BrandIcons';
 import { formatRobux } from '@/lib/pricing';
 import type {
+  GameCategory,
   GameItem,
   InstanBaseRates,
+  ItemGameRateConfig,
   RateDisplayMode,
   RobuxPackage,
   ServiceType,
   UsernameBaseRates,
 } from '@/lib/types';
 import { ADMIN_EASE } from './admin-types';
+import AdminCategoryManager from './AdminCategoryManager';
 import LuxurySelect from './LuxurySelect';
 
 type PackageGroupKey = 'robux_username' | 'robux_5hari' | 'robux_instan';
@@ -492,6 +495,9 @@ export function AdminPricingPanel({
 }
 
 interface AdminItemsPanelProps {
+  token: string;
+  categories: GameCategory[];
+  itemGameRate: ItemGameRateConfig;
   itemsState: GameItem[];
   newItem: {
     game: string;
@@ -504,6 +510,10 @@ interface AdminItemsPanelProps {
   };
   saving: boolean;
   uploadingTarget: string | null;
+  onCategoriesChange: (next: GameCategory[], syncedItems?: GameItem[]) => void;
+  onItemGameRateChange: (next: ItemGameRateConfig) => void;
+  onSaveItemRate: (recalcAll: boolean) => Promise<void>;
+  onFeedback: (fb: { type: 'success' | 'error'; text: string }) => void;
   onNewItemChange: (next: AdminItemsPanelProps['newItem']) => void;
   onItemsChange: (next: GameItem[]) => void;
   onUploadImage: (file: File, target: 'new' | string) => Promise<void>;
@@ -512,10 +522,17 @@ interface AdminItemsPanelProps {
 }
 
 export function AdminItemsPanel({
+  token,
+  categories,
+  itemGameRate,
   itemsState,
   newItem,
   saving,
   uploadingTarget,
+  onCategoriesChange,
+  onItemGameRateChange,
+  onSaveItemRate,
+  onFeedback,
   onNewItemChange,
   onItemsChange,
   onUploadImage,
@@ -523,9 +540,71 @@ export function AdminItemsPanel({
   onSaveCatalog,
 }: AdminItemsPanelProps) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [subTab, setSubTab] = useState<'categories' | 'catalog'>('categories');
+  const [filterCategory, setFilterCategory] = useState<string>('Semua');
+
+  const activeRate =
+    itemGameRate.pricingMode === 'regional'
+      ? itemGameRate.regionalRatePerRobux
+      : itemGameRate.ratePerRobux;
+
+  const categoryOptions = Array.from(
+    new Set([
+      ...categories.map((c) => c.name),
+      ...itemsState.map((i) => i.game),
+      ...(newItem.game ? [newItem.game] : []),
+    ])
+  ).filter(Boolean);
+
+  const visibleItems =
+    filterCategory === 'Semua'
+      ? itemsState
+      : itemsState.filter(
+          (i) => i.game.trim().toLowerCase() === filterCategory.toLowerCase()
+        );
 
   return (
     <div className="space-y-4">
+      {/* Sub-Tabs: Kategori & Rate vs Katalog Item */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#93C5FD] bg-white/80 p-1.5 backdrop-blur-xs">
+        <button
+          type="button"
+          onClick={() => setSubTab('categories')}
+          className={`flex-1 sm:flex-none rounded-xl px-4 py-2.5 font-display text-xs font-extrabold transition-all cursor-pointer ${
+            subTab === 'categories'
+              ? 'bg-gradient-to-r from-[#003BFF] to-[#0070F3] text-white shadow-sm'
+              : 'text-[#475569] hover:text-[#0F172A]'
+          }`}
+        >
+          Kategori Game &amp; Rate ({categories.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('catalog')}
+          className={`flex-1 sm:flex-none rounded-xl px-4 py-2.5 font-display text-xs font-extrabold transition-all cursor-pointer ${
+            subTab === 'catalog'
+              ? 'bg-gradient-to-r from-[#003BFF] to-[#0070F3] text-white shadow-sm'
+              : 'text-[#475569] hover:text-[#0F172A]'
+          }`}
+        >
+          Katalog Item ({itemsState.length})
+        </button>
+      </div>
+
+      {subTab === 'categories' && (
+        <AdminCategoryManager
+          token={token}
+          categories={categories}
+          itemsState={itemsState}
+          itemGameRate={itemGameRate}
+          saving={saving}
+          onCategoriesChange={onCategoriesChange}
+          onItemGameRateChange={onItemGameRateChange}
+          onSaveItemRate={onSaveItemRate}
+          onFeedback={onFeedback}
+        />
+      )}
+
       {/* Add Item Popup Modal */}
       <AnimatePresence>
         {modalOpen && (
@@ -629,18 +708,26 @@ export function AdminItemsPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#334155]">
-              Nama Game Roblox
+            <label className="mb-1 block text-xs font-semibold text-[#334155]">
+              Kategori / Nama Game Roblox
             </label>
-            <input
-              type="text"
-              value={newItem.game}
-              onChange={(e) =>
-                onNewItemChange({ ...newItem, game: e.target.value })
-              }
-              placeholder="Contoh: Blox Fruits"
-              className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
-            />
+            {categoryOptions.length > 0 ? (
+              <LuxurySelect
+                value={newItem.game || categoryOptions[0]}
+                onChange={(val) => onNewItemChange({ ...newItem, game: val })}
+                options={categoryOptions.map((c) => ({ value: c, label: c }))}
+              />
+            ) : (
+              <input
+                type="text"
+                value={newItem.game}
+                onChange={(e) =>
+                  onNewItemChange({ ...newItem, game: e.target.value })
+                }
+                placeholder="Contoh: Blox Fruits"
+                className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3.5 text-sm text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
+              />
+            )}
           </div>
 
           <div>
@@ -696,14 +783,22 @@ export function AdminItemsPanel({
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="block text-xs font-semibold text-[#334155]">
-                Nilai Robux
+                Nilai Robux (otomatis × Rp {activeRate})
               </label>
               <input
                 type="number"
                 value={newItem.robuxValue}
-                onChange={(e) =>
-                  onNewItemChange({ ...newItem, robuxValue: e.target.value })
-                }
+                onChange={(e) => {
+                  const rv = e.target.value;
+                  const num = Number(rv);
+                  onNewItemChange({
+                    ...newItem,
+                    robuxValue: rv,
+                    ...(num > 0 && activeRate > 0
+                      ? { price: String(Math.round(num * activeRate)) }
+                      : {}),
+                  });
+                }}
                 className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
               />
             </div>
@@ -742,14 +837,15 @@ export function AdminItemsPanel({
       </AnimatePresence>
 
       {/* Active Catalog List (Full Width) */}
+      {subTab === 'catalog' && (
       <div className="rounded-2xl blx-luxury-card p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#EEF2F7] pb-3.5">
           <div>
             <h3 className="font-display text-base font-bold text-[#0F172A]">
-              Katalog Item Aktif ({itemsState.length})
+              Katalog Item Aktif ({visibleItems.length})
             </h3>
             <p className="text-xs text-[#526075]">
-              Unggah gambar banner item, atur harga IDR, kontrol stok, lalu klik Simpan Katalog.
+              Unggah gambar banner item, atur harga IDR (Rate aktif: Rp {activeRate}/R$), kontrol stok, lalu klik Simpan.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
@@ -775,8 +871,27 @@ export function AdminItemsPanel({
           </div>
         </div>
 
+        {/* Category Filter Chips */}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {['Semua', ...categoryOptions].map((catName) => (
+            <button
+              key={catName}
+              type="button"
+              onClick={() => setFilterCategory(catName)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                filterCategory === catName
+                  ? 'bg-[#0047FF] text-white shadow-xs'
+                  : 'border border-[#93C5FD] bg-white/80 text-[#334155] hover:bg-white'
+              }`}
+            >
+              {catName}
+            </button>
+          ))}
+        </div>
+
         <div className="mt-3.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {itemsState.map((item, idx) => {
+          {visibleItems.map((item) => {
+            const idx = itemsState.findIndex((x) => x.id === item.id);
             const isUploadingThis = uploadingTarget === item.id;
             return (
               <div
@@ -908,6 +1023,7 @@ export function AdminItemsPanel({
           })}
         </div>
       </div>
+      )}
     </div>
   );
 }

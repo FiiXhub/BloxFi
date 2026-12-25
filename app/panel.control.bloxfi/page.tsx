@@ -49,8 +49,10 @@ import {
 import { formatIDR, formatRobux } from '@/lib/pricing';
 import { smoothScrollToTop } from '@/lib/smooth-scroll';
 import type {
+  GameCategory,
   GameItem,
   InstanBaseRates,
+  ItemGameRateConfig,
   PaymentChannel,
   RateDisplayMode,
   ServiceType,
@@ -144,6 +146,12 @@ export default function HiddenAdminPage() {
     AdminDashboardData['settings']['packages'] | null
   >(null);
   const [itemsState, setItemsState] = useState<GameItem[]>([]);
+  const [categoriesState, setCategoriesState] = useState<GameCategory[]>([]);
+  const [itemGameRate, setItemGameRate] = useState<ItemGameRateConfig>({
+    ratePerRobux: 110,
+    regionalRatePerRobux: 110,
+    pricingMode: 'global',
+  });
   const [uploadingItemTarget, setUploadingItemTarget] = useState<string | null>(
     null
   );
@@ -213,7 +221,7 @@ export default function HiddenAdminPage() {
           setEnvConfigured(Boolean(json.envConfigured));
         }
       )
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (active) setAuthChecking(false);
       });
@@ -241,6 +249,14 @@ export default function HiddenAdminPage() {
       setRateDisplayCustomText(json.settings.rateDisplayCustomText || '');
       setPackagesState(json.settings.packages);
       setItemsState(json.settings.gameItems);
+      setCategoriesState(json.settings.gameCategories ?? []);
+      setItemGameRate(
+        json.settings.itemGameRate ?? {
+          ratePerRobux: 110,
+          regionalRatePerRobux: 110,
+          pricingMode: 'global',
+        }
+      );
       setRobloxGroupId(json.settings.robloxAccount.groupId || '');
       setAutoDispatchOnPaid(json.settings.robloxAccount.autoDispatchOnPaid);
       setMaxAutoDispatchRobux(
@@ -759,40 +775,40 @@ export default function HiddenAdminPage() {
     icon: typeof Package;
     count?: number;
   }> = [
-    {
-      id: 'orders',
-      label: 'Pesanan',
-      icon: Package,
-      count:
-        dashboard?.summary.processingOrders || undefined,
-    },
-    {
-      id: 'reviews',
-      label: 'Ulasan Pembeli',
-      icon: Star,
-      count: dashboard?.reviews?.length || undefined,
-    },
-    { id: 'pricing', label: 'Harga Robux', icon: Sliders },
-    {
-      id: 'items',
-      label: 'Item Game',
-      icon: Gamepad2,
-      count: itemsState.length || undefined,
-    },
-    {
-      id: 'promos',
-      label: 'Kode Promo',
-      icon: Tag,
-    },
-    {
-      id: 'robux_stock',
-      label: 'Stok Robux',
-      icon: ShieldCheck,
-      count: robuxStockAccounts.filter(a => a.enabled).length || undefined,
-    },
-    { id: 'gateways', label: 'Gateway & Toko', icon: CreditCard },
-    { id: 'whatsapp' as AdminTab, label: 'WhatsApp Bot', icon: MessageCircle },
-  ];
+      {
+        id: 'orders',
+        label: 'Pesanan',
+        icon: Package,
+        count:
+          dashboard?.summary.processingOrders || undefined,
+      },
+      {
+        id: 'reviews',
+        label: 'Ulasan Pembeli',
+        icon: Star,
+        count: dashboard?.reviews?.length || undefined,
+      },
+      { id: 'pricing', label: 'Harga Robux', icon: Sliders },
+      {
+        id: 'items',
+        label: 'Item Game',
+        icon: Gamepad2,
+        count: itemsState.length || undefined,
+      },
+      {
+        id: 'promos',
+        label: 'Kode Promo',
+        icon: Tag,
+      },
+      {
+        id: 'robux_stock',
+        label: 'Stok Robux',
+        icon: ShieldCheck,
+        count: robuxStockAccounts.filter(a => a.enabled).length || undefined,
+      },
+      { id: 'gateways', label: 'Gateway & Toko', icon: CreditCard },
+      { id: 'whatsapp' as AdminTab, label: 'WhatsApp Bot', icon: MessageCircle },
+    ];
 
   const isSystemTabActive =
     activeTab === 'promos' ||
@@ -840,11 +856,10 @@ export default function HiddenAdminPage() {
                   key={item.id}
                   type="button"
                   onClick={() => selectTab(item.id)}
-                  className={`relative flex h-11 w-full items-center justify-between gap-2 rounded-xl px-3.5 text-[13.5px] font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'text-white'
-                      : 'text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0F172A]'
-                  }`}
+                  className={`relative flex h-11 w-full items-center justify-between gap-2 rounded-xl px-3.5 text-[13.5px] font-semibold transition-colors cursor-pointer ${active
+                    ? 'text-white'
+                    : 'text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0F172A]'
+                    }`}
                 >
                   {active && (
                     <motion.span
@@ -863,11 +878,10 @@ export default function HiddenAdminPage() {
                   </span>
                   {item.count !== undefined && item.count > 0 && (
                     <span
-                      className={`relative z-10 rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-[#EEF2F7] text-[#334155]'
-                      }`}
+                      className={`relative z-10 rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#EEF2F7] text-[#334155]'
+                        }`}
                     >
                       {item.count}
                     </span>
@@ -988,11 +1002,10 @@ export default function HiddenAdminPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.2, ease: ADMIN_EASE }}
-                  className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium ${
-                    feedback.type === 'success'
-                      ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
-                      : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
-                  }`}
+                  className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium ${feedback.type === 'success'
+                    ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
+                    : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                    }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {feedback.type === 'success' ? (
@@ -1234,12 +1247,32 @@ export default function HiddenAdminPage() {
                   />
                 )}
 
-                {activeTab === 'items' && (
+                {activeTab === 'items' && token && (
                   <AdminItemsPanel
+                    token={token}
+                    categories={categoriesState}
+                    itemGameRate={itemGameRate}
                     itemsState={itemsState}
                     newItem={newItem}
                     saving={saving}
                     uploadingTarget={uploadingItemTarget}
+                    onCategoriesChange={(nextCats, syncedItems) => {
+                      setCategoriesState(nextCats);
+                      if (syncedItems) setItemsState(syncedItems);
+                    }}
+                    onItemGameRateChange={setItemGameRate}
+                    onSaveItemRate={async (recalcAll) => {
+                      await patchSettings(
+                        {
+                          itemGameRate,
+                          recalcGameItems: recalcAll,
+                        },
+                        recalcAll
+                          ? 'Rate Item Game berhasil disimpan & seluruh harga item dihitung ulang.'
+                          : 'Rate Item Game berhasil disimpan.'
+                      );
+                    }}
+                    onFeedback={setFeedback}
                     onNewItemChange={setNewItem}
                     onItemsChange={setItemsState}
                     onUploadImage={handleUploadItemImage}
@@ -1376,9 +1409,8 @@ export default function HiddenAdminPage() {
                       selectTab(item.id);
                     }
                   }}
-                  className={`relative flex h-full flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                    active ? 'text-[#003EE0]' : 'text-[#526075]'
-                  }`}
+                  className={`relative flex h-full flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${active ? 'text-[#003EE0]' : 'text-[#526075]'
+                    }`}
                 >
                   {active && (
                     <motion.span
@@ -1445,11 +1477,10 @@ export default function HiddenAdminPage() {
                   <button
                     type="button"
                     onClick={() => selectTab('promos')}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
-                      activeTab === 'promos'
-                        ? 'border-[#0041E0] bg-[#EFF6FF]'
-                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
-                    }`}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${activeTab === 'promos'
+                      ? 'border-[#0041E0] bg-[#EFF6FF]'
+                      : 'border-[#DCE5F2] bg-[#FAFBFD]'
+                      }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#0041E0]">
@@ -1470,11 +1501,10 @@ export default function HiddenAdminPage() {
                   <button
                     type="button"
                     onClick={() => selectTab('robux_stock')}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
-                      activeTab === 'robux_stock'
-                        ? 'border-[#0041E0] bg-[#EFF6FF]'
-                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
-                    }`}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${activeTab === 'robux_stock'
+                      ? 'border-[#0041E0] bg-[#EFF6FF]'
+                      : 'border-[#DCE5F2] bg-[#FAFBFD]'
+                      }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#0041E0]">
@@ -1497,11 +1527,10 @@ export default function HiddenAdminPage() {
                   <button
                     type="button"
                     onClick={() => selectTab('gateways')}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
-                      activeTab === 'gateways'
-                        ? 'border-[#0041E0] bg-[#EFF6FF]'
-                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
-                    }`}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${activeTab === 'gateways'
+                      ? 'border-[#0041E0] bg-[#EFF6FF]'
+                      : 'border-[#DCE5F2] bg-[#FAFBFD]'
+                      }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#0041E0]">
@@ -1522,11 +1551,10 @@ export default function HiddenAdminPage() {
                   <button
                     type="button"
                     onClick={() => selectTab('whatsapp')}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${
-                      activeTab === 'whatsapp'
-                        ? 'border-[#0041E0] bg-[#EFF6FF]'
-                        : 'border-[#DCE5F2] bg-[#FAFBFD]'
-                    }`}
+                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer ${activeTab === 'whatsapp'
+                      ? 'border-[#0041E0] bg-[#EFF6FF]'
+                      : 'border-[#DCE5F2] bg-[#FAFBFD]'
+                      }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#DCE5F2] text-[#15803D]">

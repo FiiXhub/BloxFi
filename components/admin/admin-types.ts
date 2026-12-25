@@ -1,6 +1,8 @@
 import type {
+  GameCategory,
   GameItem,
   InstanBaseRates,
+  ItemGameRateConfig,
   OrderStatus,
   PaymentChannel,
   RateDisplayMode,
@@ -81,6 +83,8 @@ export interface AdminDashboardData {
     rateDisplayMode?: RateDisplayMode;
     rateDisplayCustomText?: string;
     gameItems: GameItem[];
+    gameCategories?: GameCategory[];
+    itemGameRate?: ItemGameRateConfig;
     paymentChannels: PaymentChannel[];
     robuxStockAccounts: RobloxStockAccount[];
     // Cookie .ROBLOSECURITY khusus untuk auto-dispatch Gamepass (robux_5hari)

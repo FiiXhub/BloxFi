@@ -50,12 +50,18 @@ export async function GET(req: NextRequest) {
       rateDisplayCustomText: s.rateDisplayCustomText || '',
       packages: s.packages,
       gameItems: s.gameItems,
+      gameCategories: s.gameCategories ?? [],
+      itemGameRate: s.itemGameRate ?? {
+        ratePerRobux: 110,
+        regionalRatePerRobux: 110,
+        pricingMode: 'global',
+      },
       paymentChannels: s.paymentChannels,
       robuxStockAccounts: s.robuxStockAccounts ?? [],
       robloxAccount: {
         hasCookie: Boolean(
           s.robloxAccount.encryptedCookie ||
-            process.env.ROBLOX_SECURITY_COOKIE?.trim()
+          process.env.ROBLOX_SECURITY_COOKIE?.trim()
         ),
         cookieSource: s.robloxAccount.encryptedCookie
           ? 'panel'

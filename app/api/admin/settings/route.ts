@@ -19,6 +19,7 @@ import { invalidateTripayChannelCache } from '@/lib/tripay-channels';
 import type {
   GameItem,
   InstanBaseRates,
+  ItemGameRateConfig,
   PaymentChannel,
   RateDisplayMode,
   RobuxPackage,
@@ -64,6 +65,8 @@ export async function PATCH(req: NextRequest) {
         robux_instan?: RobuxPackage[];
       };
       gameItems?: GameItem[];
+      itemGameRate?: Partial<ItemGameRateConfig>;
+      recalcGameItems?: boolean;
       paymentChannels?: PaymentChannel[];
       robloxAccount?: {
         cookie?: string;
@@ -129,19 +132,19 @@ export async function PATCH(req: NextRequest) {
         s.serviceAvailability = {
           robux_username: Boolean(
             body.storeInfo.serviceAvailability.robux_username ??
-              s.serviceAvailability.robux_username
+            s.serviceAvailability.robux_username
           ),
           robux_5hari: Boolean(
             body.storeInfo.serviceAvailability.robux_5hari ??
-              s.serviceAvailability.robux_5hari
+            s.serviceAvailability.robux_5hari
           ),
           robux_instan: Boolean(
             body.storeInfo.serviceAvailability.robux_instan ??
-              s.serviceAvailability.robux_instan
+            s.serviceAvailability.robux_instan
           ),
           item_game: Boolean(
             body.storeInfo.serviceAvailability.item_game ??
-              s.serviceAvailability.item_game
+            s.serviceAvailability.item_game
           ),
         };
       }
@@ -169,6 +172,42 @@ export async function PATCH(req: NextRequest) {
           s.packages.robux_5hari,
           s.gamepassRatePer100
         );
+      }
+    }
+
+    if (body.itemGameRate) {
+      const prev = s.itemGameRate ?? {
+        ratePerRobux: 110,
+        regionalRatePerRobux: 110,
+        pricingMode: 'global' as const,
+      };
+      const nextGlobal =
+        typeof body.itemGameRate.ratePerRobux === 'number' &&
+        body.itemGameRate.ratePerRobux > 0
+          ? Math.round(body.itemGameRate.ratePerRobux)
+          : prev.ratePerRobux;
+      const nextRegional =
+        typeof body.itemGameRate.regionalRatePerRobux === 'number' &&
+        body.itemGameRate.regionalRatePerRobux > 0
+          ? Math.round(body.itemGameRate.regionalRatePerRobux)
+          : prev.regionalRatePerRobux;
+      const nextMode =
+        body.itemGameRate.pricingMode === 'regional'
+          ? 'regional'
+          : body.itemGameRate.pricingMode === 'global'
+            ? 'global'
+            : prev.pricingMode;
+      s.itemGameRate = {
+        ratePerRobux: nextGlobal,
+        regionalRatePerRobux: nextRegional,
+        pricingMode: nextMode,
+      };
+      if (body.recalcGameItems) {
+        const activeRate = nextMode === 'regional' ? nextRegional : nextGlobal;
+        s.gameItems = s.gameItems.map((it) => ({
+          ...it,
+          price: Math.max(500, Math.round(it.robuxValue * activeRate)),
+        }));
       }
     }
 

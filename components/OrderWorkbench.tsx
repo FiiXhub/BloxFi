@@ -170,7 +170,7 @@ export default function OrderWorkbench({
   );
   const [selectedInstanPkgId, setSelectedInstanPkgId] = useState<string>('');
 
-  const [selectedGameFilter, setSelectedGameFilter] = useState<string>('Semua');
+  const [selectedGameFilter, setSelectedGameFilter] = useState<string>('__CATEGORIES__');
   const [selectedItemId, setSelectedItemId] = useState<string>(
     data.gameItems.find((i) => i.inStock)?.id || ''
   );
@@ -195,7 +195,8 @@ export default function OrderWorkbench({
       }
       setSelectedInstanPkgId(quickPick.packageId);
     } else if (quickPick.service === 'item_game' && quickPick.itemId) {
-      setSelectedGameFilter('Semua');
+      const targetItem = data.gameItems.find((i) => i.id === quickPick.itemId);
+      setSelectedGameFilter(targetItem ? targetItem.game : '__CATEGORIES__');
       setSelectedItemId(quickPick.itemId);
     }
   }
@@ -226,14 +227,37 @@ export default function OrderWorkbench({
     Boolean(verifiedUser) ||
     (networkFallbackAllowed && USERNAME_REGEX.test(trimmedUsername));
 
-  const uniqueGames = useMemo(() => {
-    const set = new Set(data.gameItems.map((i) => i.game));
-    return ['Semua', ...Array.from(set)];
-  }, [data.gameItems]);
+  const storefrontCategories = useMemo(() => {
+    const base = Array.isArray(data.gameCategories) && data.gameCategories.length > 0
+      ? data.gameCategories.filter((c) => c.active !== false)
+      : [];
+    const seen = new Set(base.map((c) => c.name.trim().toLowerCase()));
+    const merged = [...base];
+    for (const item of data.gameItems) {
+      const key = item.game.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push({
+        id: `auto-${key}`,
+        name: item.game.trim(),
+        slug: key.replace(/[^a-z0-9]+/g, '-'),
+        imageUrl: item.imageUrl || null,
+        subtitle: 'Gift In-Game & Gamepass',
+        sortOrder: merged.length,
+        active: true,
+        createdAt: '',
+      });
+    }
+    return merged.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  }, [data.gameCategories, data.gameItems]);
 
   const filteredGameItems = useMemo(() => {
-    if (selectedGameFilter === 'Semua') return data.gameItems;
-    return data.gameItems.filter((i) => i.game === selectedGameFilter);
+    if (selectedGameFilter === '__CATEGORIES__' || selectedGameFilter === 'Semua') {
+      return data.gameItems;
+    }
+    return data.gameItems.filter(
+      (i) => i.game.trim().toLowerCase() === selectedGameFilter.trim().toLowerCase()
+    );
   }, [data.gameItems, selectedGameFilter]);
 
   const customCalculation = useMemo(() => {
@@ -1985,35 +2009,118 @@ export default function OrderWorkbench({
                       </div>
                     )}
 
-                    {/* ITEM DALAM GAME */}
+                    {/* ITEM DALAM GAME (Tahap 1: Pilih Kategori Game Bergambar -> Tahap 2: Daftar Item) */}
                     {activeService === 'item_game' && (
-                      <div className="mt-3 space-y-2.5">
-                        <div className="flex flex-wrap gap-1.5">
-                          {uniqueGames.map((game) => (
-                            <motion.button
-                              key={game}
-                              type="button"
-                              whileTap={{ scale: 0.96 }}
-                              transition={IOS_SPRING}
-                              onClick={() => setSelectedGameFilter(game)}
-                              className={`h-8 rounded-lg border px-3 font-display text-xs font-semibold transition-colors cursor-pointer ${
-                                selectedGameFilter === game
-                                  ? 'border-[#0041E0] bg-[#0041E0] text-white'
-                                  : 'border-[#DCE4F0] bg-[#F8FAFD] text-[#475569] hover:border-[#94B5FF]'
-                              }`}
-                            >
-                              {game}
-                            </motion.button>
-                          ))}
-                        </div>
+                      <div className="mt-3 space-y-3">
+                        {selectedGameFilter === '__CATEGORIES__' ? (
+                          <div>
+                            <div className="mb-2.5 flex items-center justify-between gap-2">
+                              <p className="text-xs font-bold text-[#1E3A8A]">
+                                Pilih Kategori Game Roblox ({storefrontCategories.length} Game)
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedGameFilter('Semua')}
+                                className="text-xs font-bold text-[#0047FF] hover:underline cursor-pointer"
+                              >
+                                Lihat Semua Item →
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                              {storefrontCategories.map((cat) => {
+                                const catItems = data.gameItems.filter(
+                                  (i) => i.game.trim().toLowerCase() === cat.name.trim().toLowerCase()
+                                );
+                                const readyCount = catItems.filter((i) => i.inStock).length;
+                                return (
+                                  <motion.button
+                                    key={cat.id}
+                                    type="button"
+                                    whileHover={{ y: -3 }}
+                                    whileTap={{ scale: 0.97 }}
+                                    transition={IOS_SPRING}
+                                    onClick={() => setSelectedGameFilter(cat.name)}
+                                    className="group relative flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-[#7DB4FF] bg-gradient-to-b from-[#CFE4FF] via-[#E2EEFF] to-[#BBD8FF] text-left shadow-[0_10px_24px_-6px_rgba(0,71,255,0.22)] transition-all hover:border-[#0047FF] hover:shadow-[0_16px_32px_-6px_rgba(0,71,255,0.32)] cursor-pointer"
+                                  >
+                                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br from-[#0A1638] via-[#0033B8] to-[#0057E7]">
+                                      {cat.imageUrl ? (
+                                        <Image
+                                          src={cat.imageUrl}
+                                          alt={cat.name}
+                                          fill
+                                          sizes="(max-width: 640px) 46vw, 240px"
+                                          className="object-cover transition-transform duration-300 group-hover:scale-105"
+                                          referrerPolicy="no-referrer"
+                                        />
+                                      ) : (
+                                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-white">
+                                          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 border border-white/25 backdrop-blur-xs">
+                                            <Gamepad2 className="h-5 w-5 text-white" />
+                                          </span>
+                                          <span className="font-display text-xs font-extrabold tracking-wide text-white/95 line-clamp-1">
+                                            {cat.name}
+                                          </span>
+                                        </div>
+                                      )}
+                                      <div
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#0A1638]/60 to-transparent"
+                                      />
+                                      {cat.badge && (
+                                        <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
+                                          {cat.badge}
+                                        </span>
+                                      )}
+                                      <span
+                                        className={`absolute right-2 bottom-2 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-xs ${
+                                          readyCount > 0
+                                            ? 'bg-[#16A34A] text-white'
+                                            : 'bg-[#0F172A]/85 text-white/90'
+                                        }`}
+                                      >
+                                        {readyCount > 0 ? `${readyCount} Ready` : `${catItems.length} Item`}
+                                      </span>
+                                    </div>
 
-                        {filteredGameItems.length === 0 ? (
-                          <div className="rounded-lg border border-[#E2E8F0] bg-[#FAFBFD] p-5 text-center text-xs text-[#526075]">
-                            Belum ada item tersedia untuk kategori game ini.
+                                    <div className="p-2.5 sm:p-3">
+                                      <h3 className="font-display text-[13.5px] sm:text-sm font-extrabold text-[#0F172A] leading-snug truncate">
+                                        {cat.name}
+                                      </h3>
+                                      <p className="mt-0.5 text-[11px] font-medium text-[#334155] truncate">
+                                        {cat.subtitle || 'Klik untuk lihat daftar item'}
+                                      </p>
+                                    </div>
+                                  </motion.button>
+                                );
+                              })}
+                            </div>
                           </div>
                         ) : (
-                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                            {filteredGameItems.map((item) => {
+                          <>
+                            {/* Header Kategori Terpilih + Tombol Kembali ke Daftar Kategori */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#93C5FD] bg-white/80 px-3 py-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedGameFilter('__CATEGORIES__')}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#EFF6FF] px-2.5 py-1.5 font-display text-xs font-bold text-[#003EE0] hover:bg-[#DBEAFE] cursor-pointer"
+                              >
+                                <ArrowLeft className="h-3.5 w-3.5" />
+                                <span>Semua Kategori</span>
+                              </button>
+                              <span className="font-display text-xs font-extrabold text-[#0F172A]">
+                                {selectedGameFilter === 'Semua'
+                                  ? `Semua Item (${filteredGameItems.length})`
+                                  : `${selectedGameFilter} (${filteredGameItems.length} Item)`}
+                              </span>
+                            </div>
+
+                            {filteredGameItems.length === 0 ? (
+                              <div className="rounded-xl border border-[#93C5FD] bg-white/80 p-6 text-center text-xs text-[#475569]">
+                                Belum ada item tersedia untuk kategori <strong>{selectedGameFilter}</strong>.
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                                {filteredGameItems.map((item) => {
                               const selected =
                                 isAccountValidated &&
                                 selectedItemId === item.id;
@@ -2139,6 +2246,8 @@ export default function OrderWorkbench({
                               );
                             })}
                           </div>
+                        )}
+                          </>
                         )}
                       </div>
                     )}

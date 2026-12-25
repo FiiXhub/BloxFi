@@ -99,6 +99,12 @@ function buildDefaultSettings(): StoreSettings {
       robux_instan: DEFAULT_INSTAN_PACKAGES.map((p) => ({ ...p })),
     },
     gameItems: DEFAULT_GAME_ITEMS.map((item) => ({ ...item })),
+    gameCategories: [],
+    itemGameRate: {
+      ratePerRobux: 110,
+      regionalRatePerRobux: 110,
+      pricingMode: 'global',
+    },
     paymentChannels: DEFAULT_PAYMENT_CHANNELS.map((c) => ({ ...c })),
     robloxAccount: {
       encryptedCookie: null,
@@ -162,6 +168,8 @@ function mapSettingsToConfigRows(s: StoreSettings): Array<[string, unknown]> {
     ['rates', rates],
     ['packages', packages],
     ['game_items', s.gameItems],
+    ['game_categories', s.gameCategories ?? []],
+    ['item_game_rate', s.itemGameRate ?? { ratePerRobux: 110, regionalRatePerRobux: 110, pricingMode: 'global' }],
     ['payment_channels', s.paymentChannels],
     ['roblox_account', s.robloxAccount],
     ['roblox_pool', s.robloxPool],
@@ -250,17 +258,53 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
     gameItems: Array.isArray(cfg.game_items)
       ? (cfg.game_items as StoreSettings['gameItems'])
       : d.gameItems,
+    gameCategories: (() => {
+      if (Array.isArray(cfg.game_categories) && (cfg.game_categories as unknown[]).length > 0) {
+        return cfg.game_categories as NonNullable<StoreSettings['gameCategories']>;
+      }
+      // Auto-seed kategori dari daftar game yang sudah ada di katalog agar kompatibel 100%
+      const items = Array.isArray(cfg.game_items)
+        ? (cfg.game_items as StoreSettings['gameItems'])
+        : d.gameItems;
+      const seen = new Set<string>();
+      const seeded: NonNullable<StoreSettings['gameCategories']> = [];
+      for (const it of items) {
+        const key = it.game.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        seeded.push({
+          id: `cat-${key.replace(/[^a-z0-9]+/g, '-')}`,
+          name: it.game.trim(),
+          slug: key.replace(/[^a-z0-9]+/g, '-'),
+          imageUrl: it.imageUrl || null,
+          subtitle: 'Gift Gamepass & Item In-Game',
+          badge: seeded.length === 0 ? 'Populer' : undefined,
+          sortOrder: seeded.length,
+          active: true,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      return seeded;
+    })(),
+    itemGameRate: (() => {
+      const r = (cfg.item_game_rate ?? null) as Record<string, unknown> | null;
+      return {
+        ratePerRobux: typeof r?.ratePerRobux === 'number' && r.ratePerRobux > 0 ? r.ratePerRobux : 110,
+        regionalRatePerRobux: typeof r?.regionalRatePerRobux === 'number' && r.regionalRatePerRobux > 0 ? r.regionalRatePerRobux : 110,
+        pricingMode: r?.pricingMode === 'regional' ? 'regional' : 'global',
+      };
+    })(),
     promoCodes: Array.isArray(cfg.promo_codes)
       ? (cfg.promo_codes as StoreSettings['promoCodes'])
       : [],
     paymentChannels: Array.isArray(cfg.payment_channels) && (cfg.payment_channels as unknown[]).length > 0
       ? (cfg.payment_channels as StoreSettings['paymentChannels']).map((ch) => ({
-          ...ch,
-          feeMin: typeof ch.feeMin === 'number' ? ch.feeMin : 0,
-          minAmount: typeof ch.minAmount === 'number'
-            ? ch.minAmount
-            : ch.group === 'Virtual Account' ? 10000 : 0,
-        }))
+        ...ch,
+        feeMin: typeof ch.feeMin === 'number' ? ch.feeMin : 0,
+        minAmount: typeof ch.minAmount === 'number'
+          ? ch.minAmount
+          : ch.group === 'Virtual Account' ? 10000 : 0,
+      }))
       : d.paymentChannels,
     robloxAccount: {
       ...d.robloxAccount,
@@ -503,15 +547,15 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
     // Prioritas: robuxStockAccounts (sistem baru)
     s.robuxStockAccounts && s.robuxStockAccounts.length > 0
       ? s.robuxStockAccounts
-          .filter((a) => a.enabled)
-          .reduce((sum, a) => sum + (a.balance ?? 0), 0)
+        .filter((a) => a.enabled)
+        .reduce((sum, a) => sum + (a.balance ?? 0), 0)
       // Fallback ke robloxPool (kompatibilitas lama)
       : s.robloxPool.length > 0
         ? enabledPoolWithBalance.length > 0
           ? enabledPoolWithBalance.reduce(
-              (sum, acc) => sum + (acc.accountBalance ?? 0),
-              0
-            )
+            (sum, acc) => sum + (acc.accountBalance ?? 0),
+            0
+          )
           : null
         : s.robloxAccount.accountBalance;
 
@@ -535,6 +579,14 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
       robux_instan: s.packages.robux_instan.filter((p) => p.enabled),
     },
     gameItems: s.gameItems,
+    gameCategories: (s.gameCategories ?? [])
+      .filter((c) => c.active)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
+    itemGameRate: s.itemGameRate ?? {
+      ratePerRobux: 110,
+      regionalRatePerRobux: 110,
+      pricingMode: 'global',
+    },
     paymentChannels: activeChannels,
     robloxLiveStock,
     orderSummary: {
