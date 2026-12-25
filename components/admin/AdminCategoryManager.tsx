@@ -4,14 +4,18 @@ import Image from 'next/image';
 import { useState } from 'react';
 import {
   Calculator,
+  CheckCircle2,
+  Download,
   FolderPlus,
   Gamepad2,
   Globe,
   ImagePlus,
+  Link2,
   Loader2,
   MapPin,
   Pencil,
   Save,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -52,6 +56,135 @@ export default function AdminCategoryManager({
   const [uploading, setUploading] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Auto-Import dari Link Game Roblox
+  const [robloxLink, setRobloxLink] = useState('');
+  const [fetchingRoblox, setFetchingRoblox] = useState(false);
+  const [committingImport, setCommittingImport] = useState(false);
+  const [importPreview, setImportPreview] = useState<{
+    placeId: string;
+    universeId: number;
+    gameName: string;
+    coverUrl: string | null;
+    badge: string;
+    gamepasses: Array<{
+      gamepassId: number;
+      name: string;
+      description: string;
+      robuxValue: number;
+      imageUrl: string | null;
+      selected: boolean;
+    }>;
+  } | null>(null);
+
+  async function handleFetchRobloxGame() {
+    if (!robloxLink.trim()) return;
+    setFetchingRoblox(true);
+    setImportPreview(null);
+    try {
+      const res = await fetch('/api/admin/categories/import-roblox', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ mode: 'preview', gameUrl: robloxLink.trim() }),
+      });
+      const json = (await res.json()) as {
+        placeId?: string;
+        universeId?: number;
+        gameName?: string;
+        coverUrl?: string | null;
+        gamepasses?: Array<{
+          gamepassId: number;
+          name: string;
+          description: string;
+          robuxValue: number;
+          imageUrl: string | null;
+        }>;
+        error?: string;
+      };
+      if (!res.ok || !json.gameName) {
+        onFeedback({
+          type: 'error',
+          text: json.error || 'Gagal mengambil data game dari link Roblox.',
+        });
+        return;
+      }
+      setImportPreview({
+        placeId: json.placeId || '',
+        universeId: json.universeId || 0,
+        gameName: json.gameName,
+        coverUrl: json.coverUrl || null,
+        badge: 'Populer',
+        gamepasses: (json.gamepasses || []).map((gp) => ({
+          ...gp,
+          selected: true,
+        })),
+      });
+      onFeedback({
+        type: 'success',
+        text: `Berhasil mendeteksi "${json.gameName}" beserta ${(json.gamepasses || []).length} Gamepass!`,
+      });
+    } catch {
+      onFeedback({ type: 'error', text: 'Koneksi bermasalah saat menghubungi Roblox.' });
+    } finally {
+      setFetchingRoblox(false);
+    }
+  }
+
+  async function handleCommitRobloxImport() {
+    if (!importPreview) return;
+    const chosen = importPreview.gamepasses.filter((gp) => gp.selected);
+    setCommittingImport(true);
+    try {
+      const res = await fetch('/api/admin/categories/import-roblox', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          mode: 'commit',
+          categoryName: importPreview.gameName,
+          coverUrl: importPreview.coverUrl,
+          subtitle: 'Gift Gamepass & Item In-Game',
+          badge: importPreview.badge,
+          items: chosen.map((gp) => ({
+            gamepassId: gp.gamepassId,
+            name: gp.name,
+            description: gp.description,
+            robuxValue: gp.robuxValue,
+            price: Math.max(500, Math.round(gp.robuxValue * activeRate)),
+            imageUrl: gp.imageUrl,
+          })),
+        }),
+      });
+      const json = (await res.json()) as {
+        imported?: boolean;
+        addedCount?: number;
+        updatedCount?: number;
+        categories?: GameCategory[];
+        gameItems?: GameItem[];
+        error?: string;
+      };
+      if (!res.ok || !json.imported || !Array.isArray(json.categories)) {
+        onFeedback({ type: 'error', text: json.error || 'Gagal mengimport ke katalog.' });
+        return;
+      }
+      onCategoriesChange(json.categories, json.gameItems);
+      onFeedback({
+        type: 'success',
+        text: `Kategori "${importPreview.gameName}" & ${json.addedCount || 0} item baru (${json.updatedCount || 0} diperbarui) berhasil masuk ke Toko!`,
+      });
+      setImportPreview(null);
+      setRobloxLink('');
+    } catch {
+      onFeedback({ type: 'error', text: 'Koneksi bermasalah saat menyimpan import.' });
+    } finally {
+      setCommittingImport(false);
+    }
+  }
 
   const activeRate =
     itemGameRate.pricingMode === 'regional'
@@ -328,6 +461,225 @@ export default function AdminCategoryManager({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Auto-Import Kategori + Semua Gamepass dari Link Roblox */}
+      <div className="blx-3d-indigo rounded-2xl p-4 sm:p-5">
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#0047FF] text-white shadow-xs">
+            <Sparkles className="h-4.5 w-4.5" />
+          </span>
+          <div>
+            <h3 className="font-display text-base font-extrabold text-[#0F172A]">
+              Import Otomatis dari Link Game Roblox
+            </h3>
+            <p className="text-xs text-[#475569]">
+              Cukup tempel link game Roblox (contoh: <code className="font-mono text-[11px]">roblox.com/id/games/6911148748/...</code>) → nama game, banner HD kategori, seluruh Gamepass, foto icon, &amp; harga otomatis terisi!
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4F46E5]" />
+            <input
+              type="text"
+              value={robloxLink}
+              onChange={(e) => setRobloxLink(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleFetchRobloxGame();
+                }
+              }}
+              placeholder="Tempel link game Roblox atau Place ID (contoh: 6911148748)"
+              className="h-10.5 w-full rounded-xl border border-[#A5B4FC] bg-white pl-9.5 pr-3 text-xs sm:text-sm font-medium text-[#0F172A] placeholder:text-[#64748B] focus:border-[#4F46E5] focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={fetchingRoblox || !robloxLink.trim()}
+            onClick={() => void handleFetchRobloxGame()}
+            className="blx-sheen-btn inline-flex h-10.5 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4F46E5] to-[#0047FF] px-4 font-display text-xs font-bold text-white shadow-sm hover:brightness-105 disabled:opacity-50 cursor-pointer"
+          >
+            {fetchingRoblox ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            <span>{fetchingRoblox ? 'Mengambil Data...' : 'Ambil Data Otomatis'}</span>
+          </button>
+        </div>
+
+        {/* Preview Hasil Auto-Fetch Roblox */}
+        {importPreview && (
+          <div className="mt-4 rounded-2xl border border-[#818CF8] bg-white/90 p-3.5 sm:p-4 space-y-3.5 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative aspect-[16/9] w-full sm:w-44 shrink-0 overflow-hidden rounded-xl border border-[#C7D2FE] bg-[#0A1638]">
+                {importPreview.coverUrl ? (
+                  <Image
+                    src={importPreview.coverUrl}
+                    alt={importPreview.gameName}
+                    fill
+                    sizes="180px"
+                    className="object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-white">
+                    <Gamepad2 className="h-6 w-6" />
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 space-y-2 min-w-0">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-[#334155]">
+                      Nama Kategori (bisa diedit)
+                    </label>
+                    <input
+                      type="text"
+                      value={importPreview.gameName}
+                      onChange={(e) =>
+                        setImportPreview({ ...importPreview, gameName: e.target.value })
+                      }
+                      className="mt-0.5 h-9 w-full rounded-lg border border-[#C7D2FE] bg-white px-2.5 text-xs font-bold text-[#0F172A]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#334155]">
+                      Badge (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={importPreview.badge}
+                      onChange={(e) =>
+                        setImportPreview({ ...importPreview, badge: e.target.value })
+                      }
+                      placeholder="Populer"
+                      className="mt-0.5 h-9 w-full rounded-lg border border-[#C7D2FE] bg-white px-2.5 text-xs text-[#0F172A]"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#475569]">
+                  Place ID: <span className="font-mono font-bold">{importPreview.placeId}</span> · Terdeteksi <strong>{importPreview.gamepasses.length} Gamepass</strong> · Rate aktif: <strong>Rp {activeRate}/R$</strong>
+                </p>
+              </div>
+            </div>
+
+            {importPreview.gamepasses.length > 0 && (
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#0F172A]">
+                    Pilih Gamepass yang ingin di-import ({importPreview.gamepasses.filter((g) => g.selected).length}/{importPreview.gamepasses.length})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setImportPreview({
+                          ...importPreview,
+                          gamepasses: importPreview.gamepasses.map((g) => ({ ...g, selected: true })),
+                        })
+                      }
+                      className="text-[11px] font-bold text-[#0047FF] hover:underline cursor-pointer"
+                    >
+                      Pilih Semua
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setImportPreview({
+                          ...importPreview,
+                          gamepasses: importPreview.gamepasses.map((g) => ({ ...g, selected: false })),
+                        })
+                      }
+                      className="text-[11px] font-semibold text-[#64748B] hover:underline cursor-pointer"
+                    >
+                      Batal Semua
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                  {importPreview.gamepasses.map((gp) => (
+                    <label
+                      key={gp.gamepassId}
+                      className={`flex items-center gap-2.5 rounded-xl border p-2 cursor-pointer transition-all ${
+                        gp.selected
+                          ? 'border-[#0047FF] bg-[#EFF6FF]'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] opacity-65'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={gp.selected}
+                        onChange={() =>
+                          setImportPreview({
+                            ...importPreview,
+                            gamepasses: importPreview.gamepasses.map((x) =>
+                              x.gamepassId === gp.gamepassId
+                                ? { ...x, selected: !x.selected }
+                                : x
+                            ),
+                          })
+                        }
+                        className="h-4 w-4 shrink-0 rounded accent-[#0047FF]"
+                      />
+                      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#BFDBFE] bg-white">
+                        {gp.imageUrl ? (
+                          <Image
+                            src={gp.imageUrl}
+                            alt={gp.name}
+                            fill
+                            sizes="40px"
+                            className="object-cover"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[#0047FF]">
+                            <Gamepad2 className="h-4 w-4" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-[#0F172A] truncate">{gp.name}</p>
+                        <p className="font-mono text-[11px] font-semibold text-[#003EE0]">
+                          {gp.robuxValue} R$ → {formatIDR(Math.max(500, Math.round(gp.robuxValue * activeRate)))}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E0E7FF] pt-3">
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="h-9 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#475569] cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                disabled={committingImport}
+                onClick={() => void handleCommitRobloxImport()}
+                className="blx-sheen-btn inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#16A34A] to-[#059669] px-4 font-display text-xs font-bold text-white shadow-sm hover:brightness-105 disabled:opacity-50 cursor-pointer"
+              >
+                {committingImport ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+                <span>
+                  Import Kategori &amp; {importPreview.gamepasses.filter((g) => g.selected).length} Item Sekarang
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Category List Card */}
