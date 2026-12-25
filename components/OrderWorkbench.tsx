@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   Gamepad2,
@@ -20,13 +21,14 @@ import {
   Link2,
   Loader2,
   Lock,
+  RefreshCw,
   Search,
   ShieldCheck,
   ShoppingBag,
   User,
   UserCheck,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RobuxIcon } from '@/components/BrandIcons';
 import CheckoutStage, {
   type CheckoutVerifiedUser,
@@ -135,6 +137,20 @@ export default function OrderWorkbench({
   const [rulesConfirmed, setRulesConfirmed] = useState(false); // centang syarat baru
   const [gamepassUrl, setGamepassUrl] = useState('');
   const [copiedGp, setCopiedGp] = useState(false);
+  const [userGamepasses, setUserGamepasses] = useState<
+    Array<{
+      id: number;
+      name: string;
+      price: number | null;
+      isForSale: boolean;
+      universeId: number;
+      gameName: string;
+      url: string;
+    }>
+  >([]);
+  const [gamepassesLoading, setGamepassesLoading] = useState(false);
+  const [gamepassesError, setGamepassesError] = useState<string | null>(null);
+  const [gamepassesLoadedForUserId, setGamepassesLoadedForUserId] = useState<number | null>(null);
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [backupCodeNote, setBackupCodeNote] = useState('');
@@ -325,6 +341,47 @@ export default function OrderWorkbench({
       usernameInputRef.current?.focus();
     }, 180);
   }
+
+  async function fetchUserGamepasses(userId: number) {
+    setGamepassesLoading(true);
+    setGamepassesError(null);
+    try {
+      const res = await fetch(`/api/roblox/gamepasses?userId=${userId}`);
+      const json = (await res.json()) as {
+        gamepasses?: Array<{
+          id: number;
+          name: string;
+          price: number | null;
+          isForSale: boolean;
+          universeId: number;
+          gameName: string;
+          url: string;
+        }>;
+        error?: string;
+      };
+      if (res.ok && Array.isArray(json.gamepasses)) {
+        setUserGamepasses(json.gamepasses);
+        setGamepassesLoadedForUserId(userId);
+      } else {
+        setGamepassesError(json.error || 'Gagal memuat daftar Gamepass.');
+      }
+    } catch {
+      setGamepassesError('Koneksi ke server Roblox sedang sibuk.');
+    } finally {
+      setGamepassesLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (
+      activeService === 'robux_5hari' &&
+      verifiedUser?.userId &&
+      gamepassesLoadedForUserId !== verifiedUser.userId &&
+      !gamepassesLoading
+    ) {
+      void fetchUserGamepasses(verifiedUser.userId);
+    }
+  }, [activeService, verifiedUser?.userId, gamepassesLoadedForUserId, gamepassesLoading]);
 
   async function handleLookupRoblox() {
     const trimmed = robloxUsername.trim();
@@ -1117,10 +1174,119 @@ export default function OrderWorkbench({
                           </p>
                         </div>
 
+                        {/* Daftar Gamepass Otomatis dari Akun Buyer */}
+                        {verifiedUser?.userId && (
+                          <div className="blx-3d-indigo rounded-xl p-3">
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                              <div className="min-w-0">
+                                <p className="font-display text-xs font-bold text-[#0F172A]">
+                                  Gamepass Milik @{verifiedUser.username}
+                                </p>
+                                <p className="text-[11px] text-[#526075]">
+                                  Klik salah satu Gamepass di bawah untuk memilih otomatis
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={gamepassesLoading}
+                                onClick={() => void fetchUserGamepasses(verifiedUser.userId)}
+                                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#A5B4FC] bg-white px-2.5 text-[11px] font-semibold text-[#4338CA] hover:bg-[#EEF2FF] disabled:opacity-60 cursor-pointer"
+                              >
+                                <RefreshCw className={`h-3 w-3 ${gamepassesLoading ? 'animate-spin' : ''}`} />
+                                <span>Refresh</span>
+                              </button>
+                            </div>
+
+                            {gamepassesLoading ? (
+                              <div className="flex items-center justify-center gap-2 py-4 text-xs text-[#4338CA]">
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <span>Mendeteksi seluruh Gamepass di map kamu...</span>
+                              </div>
+                            ) : gamepassesError ? (
+                              <p className="rounded-lg bg-white/80 px-3 py-2 text-xs text-[#B91C1C]">
+                                {gamepassesError}
+                              </p>
+                            ) : userGamepasses.length === 0 ? (
+                              <p className="rounded-lg bg-white/80 px-3 py-2 text-xs text-[#526075]">
+                                Belum ada Gamepass terdeteksi di map publik akun ini. Buat Gamepass di Roblox lalu klik Refresh, atau tempel link/ID manual di bawah.
+                              </p>
+                            ) : (
+                              <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                                {userGamepasses.map((gp) => {
+                                  const requiredPrice = selectedSummary.gamepassRequired;
+                                  const priceMatches =
+                                    Boolean(requiredPrice) &&
+                                    gp.isForSale &&
+                                    gp.price === requiredPrice;
+                                  const isSelected =
+                                    gamepassUrl.trim() === gp.url ||
+                                    gamepassUrl.trim() === String(gp.id);
+                                  return (
+                                    <div
+                                      key={gp.id}
+                                      role="button"
+                                      tabIndex={0}
+                                      onClick={() => setGamepassUrl(gp.url)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          setGamepassUrl(gp.url);
+                                        }
+                                      }}
+                                      className={`group flex items-start justify-between gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                                        isSelected
+                                          ? 'border-[#0047FF] bg-gradient-to-br from-[#DBEAFE] to-white ring-2 ring-[#0047FF]/25 shadow-sm'
+                                          : 'border-[#C7D2FE] bg-white/90 hover:border-[#6366F1] hover:bg-white'
+                                      }`}
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <p className="font-display text-xs font-bold text-[#0F172A] truncate">
+                                          {gp.name}
+                                        </p>
+                                        <p className="text-[10px] text-[#64748B] truncate">
+                                          Map: {gp.gameName}
+                                        </p>
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                          <span className="inline-flex items-center gap-0.5 rounded-md bg-[#EEF2FF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#3730A3] tabular-nums">
+                                            {gp.price !== null ? `${formatRobux(gp.price)} R$` : 'Gratis'}
+                                          </span>
+                                          {!gp.isForSale ? (
+                                            <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C]">
+                                              Belum Dijual
+                                            </span>
+                                          ) : priceMatches ? (
+                                            <span className="rounded-md bg-[#DCFCE7] px-1.5 py-0.5 text-[10px] font-semibold text-[#15803D]">
+                                              ✓ Harga Pas
+                                            </span>
+                                          ) : requiredPrice ? (
+                                            <span className="rounded-md bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309]">
+                                              Set {formatRobux(requiredPrice)} R$
+                                            </span>
+                                          ) : null}
+                                        </div>
+                                      </div>
+                                      <a
+                                        href={gp.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        title="Lihat Gamepass di Roblox"
+                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#0047FF] hover:text-[#0047FF]"
+                                      >
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                      </a>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <div>
                           <label className="flex items-center gap-1.5 text-xs font-semibold text-[#334155] mb-1">
                             <Link2 className="h-3.5 w-3.5 text-[#003EE0]" />
-                            <span>Link atau ID Gamepass (Opsional)</span>
+                            <span>Link atau ID Gamepass (Otomatis terisi saat memilih di atas)</span>
                           </label>
                           <input
                             type="text"

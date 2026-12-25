@@ -125,11 +125,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cleanGamepassUrl =
+    const rawGamepassUrl =
       typeof body.gamepassUrl === 'string'
         ? sanitizePlainText(body.gamepassUrl, 220)
         : '';
-    if (cleanGamepassUrl && !isValidGamepassInput(cleanGamepassUrl)) {
+    if (rawGamepassUrl && !isValidGamepassInput(rawGamepassUrl)) {
       return NextResponse.json(
         {
           error:
@@ -138,6 +138,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    const cleanGamepassUrl = /^\d{5,15}$/.test(rawGamepassUrl)
+      ? `https://www.roblox.com/game-pass/${rawGamepassUrl}`
+      : rawGamepassUrl;
 
     const channel = allChannels.find(
       (c) => c.code === body.paymentChannelCode

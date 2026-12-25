@@ -48,12 +48,20 @@ export function formatNewOrder(order: any): string {
     if (order.backupCodeNote) {
       lines.push(`• Backup Code: \`${order.backupCodeNote}\``);
     }
-  } else if (order.serviceType === 'robux_5hari' && order.gamepassPriceRequired) {
+  } else if (order.serviceType === 'robux_5hari') {
+    const rawGp = String(order.gamepassUrl || '').trim();
+    const gpLink = /^\d{5,15}$/.test(rawGp)
+      ? `https://www.roblox.com/game-pass/${rawGp}`
+      : rawGp;
     lines.push(`━━━━━━━━━━━━━━━━━━━━`);
     lines.push(`🎟️ *DETAIL GAMEPASS*`);
-    lines.push(`• Wajib Gamepass: *${robuxFmt(order.gamepassPriceRequired)} R$*`);
-    if (order.gamepassUrl) {
-      lines.push(`• Link/ID: ${order.gamepassUrl}`);
+    if (order.gamepassPriceRequired) {
+      lines.push(`• Wajib Gamepass: *${robuxFmt(order.gamepassPriceRequired)} R$*`);
+    }
+    if (gpLink) {
+      lines.push(`• Link Gamepass: ${gpLink}`);
+    } else {
+      lines.push(`• Link Gamepass: _(belum diisi buyer)_`);
     }
   }
 
