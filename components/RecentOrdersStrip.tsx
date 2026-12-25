@@ -35,6 +35,7 @@ function formatOrderTime(iso: string): string {
     return new Date(iso).toLocaleDateString('id-ID', {
       day: 'numeric',
       month: 'short',
+      timeZone: 'Asia/Jakarta',
     });
   } catch {
     return '';

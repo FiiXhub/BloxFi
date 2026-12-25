@@ -77,6 +77,7 @@ function formatReviewDate(iso: string): string {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+      timeZone: 'Asia/Jakarta',
     });
   } catch {
     return '';

@@ -48,10 +48,10 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // unsafe-inline diperlukan Next.js
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com", // unsafe-inline diperlukan Next.js
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https://*.rbxcdn.com https://tripay.co.id",
-              "connect-src 'self' https://tripay.co.id https://*.roblox.com",
+              "connect-src 'self' https://tripay.co.id https://*.roblox.com https://static.cloudflareinsights.com https://cloudflareinsights.com",
               "frame-src https://tripay.co.id",
               "font-src 'self' data:",
               "object-src 'none'",
