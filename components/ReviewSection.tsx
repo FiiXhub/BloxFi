@@ -202,10 +202,10 @@ export function StarRatingInput({
 }
 
 const REVIEW_CARD_THEMES = [
-  'border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 shadow-[0_8px_20px_rgba(0,71,255,0.1)]',
-  'border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-white to-[#EDE9FE]/80 shadow-[0_8px_20px_rgba(109,40,217,0.1)]',
-  'border-[#67E8F9] bg-gradient-to-br from-[#ECFEFF] via-white to-[#CFFAFE]/70 shadow-[0_8px_20px_rgba(8,145,178,0.1)]',
-  'border-[#6EE7B7] bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/75 shadow-[0_8px_20px_rgba(5,150,105,0.1)]',
+  'border-[#60A5FA] bg-gradient-to-br from-[#DBEAFE] via-[#EFF6FF] to-[#BFDBFE] shadow-[0_12px_26px_-10px_rgba(0,71,255,0.24)]',
+  'border-[#A78BFA] bg-gradient-to-br from-[#EDE9FE] via-[#F5F3FF] to-[#DDD6FE] shadow-[0_12px_26px_-10px_rgba(109,40,217,0.24)]',
+  'border-[#22D3EE] bg-gradient-to-br from-[#CFFAFE] via-[#ECFEFF] to-[#A5F3FC] shadow-[0_12px_26px_-10px_rgba(8,145,178,0.24)]',
+  'border-[#34D399] bg-gradient-to-br from-[#D1FAE5] via-[#ECFDF5] to-[#A7F3D0] shadow-[0_12px_26px_-10px_rgba(5,150,105,0.24)]',
 ];
 
 function ReviewCard({
@@ -506,7 +506,7 @@ export default function ReviewSection({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.28, ease: EASE_OUT }}
-        className="blx-3d-indigo rounded-2xl p-4 sm:p-6"
+        className="rounded-[26px] border border-[#93C5FD] bg-gradient-to-br from-[#E6F0FF] via-[#F2F0FF] to-[#DFF0FF] p-4 sm:p-6 shadow-[0_18px_42px_-16px_rgba(0,71,255,0.18)]"
       >
         {/* Header Bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -44,14 +44,14 @@ function formatOrderTime(iso: string): string {
 
 function RecentOrderCard({ order }: { order: PublicRecentOrder }) {
   const themeByService: Record<ServiceType, string> = {
-    robux_username: 'border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/70 shadow-[0_6px_16px_rgba(0,71,255,0.1)]',
-    robux_5hari: 'border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-white to-[#EDE9FE]/80 shadow-[0_6px_16px_rgba(109,40,217,0.1)]',
-    robux_instan: 'border-[#67E8F9] bg-gradient-to-br from-[#ECFEFF] via-white to-[#CFFAFE]/70 shadow-[0_6px_16px_rgba(8,145,178,0.1)]',
-    item_game: 'border-[#6EE7B7] bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/75 shadow-[0_6px_16px_rgba(5,150,105,0.1)]',
+    robux_username: 'border-[#60A5FA] bg-gradient-to-br from-[#DBEAFE] via-[#EFF6FF] to-[#BFDBFE] shadow-[0_10px_22px_-8px_rgba(0,71,255,0.22)] hover:-translate-y-0.5',
+    robux_5hari: 'border-[#A78BFA] bg-gradient-to-br from-[#EDE9FE] via-[#F5F3FF] to-[#DDD6FE] shadow-[0_10px_22px_-8px_rgba(109,40,217,0.22)] hover:-translate-y-0.5',
+    robux_instan: 'border-[#22D3EE] bg-gradient-to-br from-[#CFFAFE] via-[#ECFEFF] to-[#A5F3FC] shadow-[0_10px_22px_-8px_rgba(8,145,178,0.22)] hover:-translate-y-0.5',
+    item_game: 'border-[#34D399] bg-gradient-to-br from-[#D1FAE5] via-[#ECFDF5] to-[#A7F3D0] shadow-[0_10px_22px_-8px_rgba(5,150,105,0.22)] hover:-translate-y-0.5',
   };
   return (
     <div
-      className={`flex h-full items-center gap-2 rounded-xl border px-2 py-2 sm:px-3 sm:py-2.5 ${themeByService[order.serviceType] || themeByService.robux_username}`}
+      className={`flex h-full items-center gap-2 rounded-2xl border px-2.5 py-2 sm:px-3 sm:py-2.5 transition-transform duration-200 ${themeByService[order.serviceType] || themeByService.robux_username}`}
     >
       <div className="relative h-7 w-7 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-lg border border-white bg-[#EFF6FF] shadow-xs">
         {order.avatarUrl ? (

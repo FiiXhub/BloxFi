@@ -733,7 +733,7 @@ export default function OrderWorkbench({
                 <Image
                   src={
                     activeService === 'robux_username'
-                      ? '/assets/mascots/mascot-username.png'
+                      ? '/assets/mascots/mascot-chibi-winter.png'
                       : activeService === 'robux_5hari'
                         ? '/assets/mascots/mascot-5hari.png'
                         : activeService === 'robux_instan'
@@ -1045,7 +1045,7 @@ export default function OrderWorkbench({
                     {activeService === 'robux_username' && (
                       <div className="mt-3 space-y-3 border-t border-[#EEF2F7] pt-3">
                         {/* Syarat wajib baca */}
-                        <div className="rounded-xl border border-[#E5ECF6] bg-[#F8FAFD] p-3.5">
+                        <div className="rounded-2xl border border-[#93C5FD] bg-gradient-to-br from-[#E6F1FF] via-[#F0F7FF] to-[#DBEAFE] p-3.5 shadow-xs">
                           <p className="text-xs font-bold text-[#0F172A] mb-2">
                             📋 Syarat Pembelian Robux (Wajib Dibaca & Disetujui)
                           </p>
@@ -1074,10 +1074,10 @@ export default function OrderWorkbench({
                             <button
                               type="button"
                               onClick={() => setAgeConfirmation('18_plus')}
-                              className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer ${
+                              className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all cursor-pointer ${
                                 ageConfirmation === '18_plus'
-                                  ? 'border-[#0041E0] bg-[#EFF6FF] text-[#0F172A] shadow-[0_0_0_2px_rgba(0,65,224,0.15)]'
-                                  : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#0041E0]/40'
+                                  ? 'border-[#0041E0] bg-gradient-to-r from-[#DBEAFE] to-[#EFF6FF] text-[#0F172A] shadow-[0_0_0_2px_rgba(0,65,224,0.18)]'
+                                  : 'border-[#BFDBFE] bg-gradient-to-r from-[#F5F9FF] to-white text-[#334155] hover:border-[#0041E0]/50'
                               }`}
                             >
                               <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${ageConfirmation === '18_plus' ? 'border-[#0041E0] bg-[#0041E0]' : 'border-[#CBD5E1]'}`}>
@@ -1088,10 +1088,10 @@ export default function OrderWorkbench({
                             <button
                               type="button"
                               onClick={() => setAgeConfirmation('under_18_parents_email')}
-                              className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all cursor-pointer ${
+                              className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all cursor-pointer ${
                                 ageConfirmation === 'under_18_parents_email'
-                                  ? 'border-[#0041E0] bg-[#EFF6FF] text-[#0F172A] shadow-[0_0_0_2px_rgba(0,65,224,0.15)]'
-                                  : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#0041E0]/40'
+                                  ? 'border-[#0041E0] bg-gradient-to-r from-[#DBEAFE] to-[#EFF6FF] text-[#0F172A] shadow-[0_0_0_2px_rgba(0,65,224,0.18)]'
+                                  : 'border-[#BFDBFE] bg-gradient-to-r from-[#F5F9FF] to-white text-[#334155] hover:border-[#0041E0]/50'
                               }`}
                             >
                               <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${ageConfirmation === 'under_18_parents_email' ? 'border-[#0041E0] bg-[#0041E0]' : 'border-[#CBD5E1]'}`}>
@@ -1122,7 +1122,7 @@ export default function OrderWorkbench({
                         )}
 
                         {/* Centang syarat wajib — harus klik manual */}
-                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E0EDFF] bg-[#F5F9FF] p-3 text-xs text-[#1E3A8A]">
+                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#93C5FD] bg-gradient-to-r from-[#EBF4FF] to-[#DBEAFE]/80 p-3 text-xs text-[#1E3A8A]">
                           <input
                             type="checkbox"
                             checked={rulesConfirmed}
@@ -1135,7 +1135,7 @@ export default function OrderWorkbench({
                         </label>
 
                         {/* Centang 2FA wajib — selalu tampil untuk via username */}
-                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">
+                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#7DD3FC] bg-gradient-to-r from-[#E0F2FE] to-[#DBEAFE]/80 p-3 text-xs text-[#0C4A6E]">
                           <input
                             type="checkbox"
                             checked={twoFactorConfirmed}

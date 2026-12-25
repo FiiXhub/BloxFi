@@ -16,6 +16,7 @@ import {
   KeyRound,
   Megaphone,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
   Tag,
   Truck,
@@ -45,6 +46,7 @@ interface HeroBentoProps {
 }
 
 const IOS_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const IOS_FLOAT_EASE: [number, number, number, number] = [0.42, 0, 0.58, 1];
 const IOS_SPRING = {
   type: 'spring' as const,
   stiffness: 340,
@@ -74,16 +76,105 @@ export default function HeroBento({
   };
 
   const inStockItems = data.gameItems.filter((i) => i.inStock);
+  const featuredItem = inStockItems[0];
 
-  // 4 Quick Nominal Chips for the Hero Bento (real live packages from DB)
-  const heroQuickPackages = [25, 100, 500, 1000]
-    .map((amt) => data.packages.robux_username.find((p) => p.robux === amt))
-    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  const pkgUsername500 =
+    data.packages.robux_username.find((p) => p.robux === 500) ||
+    data.packages.robux_username[0];
+  const pkg5Hari1000 =
+    data.packages.robux_5hari.find((p) => p.robux === 1000) ||
+    data.packages.robux_5hari[0];
+  const pkgInstan500 =
+    data.packages.robux_instan.find((p) => p.robux === 500) ||
+    data.packages.robux_instan[0];
 
-  const quickNominalChips =
-    heroQuickPackages.length >= 2
-      ? heroQuickPackages.slice(0, 4)
-      : data.packages.robux_username.slice(0, 4);
+  const quickPicks: Array<{
+    key: string;
+    label: string;
+    sublabel: string;
+    price: string;
+    isRobux: boolean;
+    positionClass: string;
+    floatY: [number, number, number];
+    floatX: [number, number, number];
+    floatRotate: [number, number, number];
+    floatDuration: number;
+    floatDelay: number;
+    target: QuickPickTarget;
+  }> = [
+    ...(pkgUsername500
+      ? [
+          {
+            key: 'qp-usr',
+            label: `${formatRobux(pkgUsername500.robux)} Robux`,
+            sublabel: 'Via Username',
+            price: formatIDR(pkgUsername500.price),
+            isRobux: true,
+            positionClass: 'top-2 left-1 sm:top-6 sm:left-2 lg:top-7 lg:left-1',
+            floatY: [0, -6, 0] as [number, number, number],
+            floatX: [0, 2, 0] as [number, number, number],
+            floatRotate: [-0.9, 0.9, -0.9] as [number, number, number],
+            floatDuration: 4.6,
+            floatDelay: 0,
+            target: { service: 'robux_username' as ServiceType, packageId: pkgUsername500.id },
+          },
+        ]
+      : []),
+    ...(pkg5Hari1000
+      ? [
+          {
+            key: 'qp-5h',
+            label: `${formatRobux(pkg5Hari1000.robux)} Robux`,
+            sublabel: 'Pending 5 Hari',
+            price: formatIDR(pkg5Hari1000.price),
+            isRobux: true,
+            positionClass: 'top-2 right-1 sm:top-6 sm:right-2 lg:top-7 lg:right-1',
+            floatY: [0, -7, 0] as [number, number, number],
+            floatX: [0, -2, 0] as [number, number, number],
+            floatRotate: [0.9, -0.9, 0.9] as [number, number, number],
+            floatDuration: 5.1,
+            floatDelay: 0.45,
+            target: { service: 'robux_5hari' as ServiceType, packageId: pkg5Hari1000.id },
+          },
+        ]
+      : []),
+    ...(pkgInstan500
+      ? [
+          {
+            key: 'qp-ins',
+            label: `${formatRobux(pkgInstan500.robux)} Robux`,
+            sublabel: 'Via Login',
+            price: formatIDR(pkgInstan500.price),
+            isRobux: true,
+            positionClass: 'bottom-3 left-1 sm:bottom-7 sm:left-2 lg:bottom-8 lg:left-1',
+            floatY: [0, -6, 0] as [number, number, number],
+            floatX: [0, 2.5, 0] as [number, number, number],
+            floatRotate: [0.8, -0.8, 0.8] as [number, number, number],
+            floatDuration: 4.9,
+            floatDelay: 0.9,
+            target: { service: 'robux_instan' as ServiceType, packageId: pkgInstan500.id },
+          },
+        ]
+      : []),
+    ...(featuredItem
+      ? [
+          {
+            key: 'qp-item',
+            label: featuredItem.name,
+            sublabel: featuredItem.game,
+            price: formatIDR(featuredItem.price),
+            isRobux: false,
+            positionClass: 'bottom-3 right-1 sm:bottom-7 sm:right-2 lg:bottom-8 lg:right-1',
+            floatY: [0, -6.5, 0] as [number, number, number],
+            floatX: [0, -2.5, 0] as [number, number, number],
+            floatRotate: [-0.8, 0.8, -0.8] as [number, number, number],
+            floatDuration: 5.3,
+            floatDelay: 1.35,
+            target: { service: 'item_game' as ServiceType, itemId: featuredItem.id },
+          },
+        ]
+      : []),
+  ];
 
   const rateMulaiLabel = (() => {
     const mode = data.rateDisplayMode || 'auto';
@@ -226,197 +317,203 @@ export default function HeroBento({
         </motion.div>
       )}
 
-      {/* ─── FLAGSHIP 2-COLUMN HERO BENTO (ByToblox × BloxFi Royal Blue) ─── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
-        {/* Left 7 Cols: Vibrant Sky-to-Royal-Blue Main Top Up Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: IOS_EASE }}
-          className="lg:col-span-7 relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#29A3FF] via-[#0055FF] to-[#0034CC] p-5 sm:p-7 text-white shadow-[0_24px_56px_-16px_rgba(0,71,255,0.48)] flex flex-col justify-between"
-        >
-          {/* Ambient Light Flares */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-cyan-300/30 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-12 -bottom-16 h-56 w-56 rounded-full bg-indigo-400/30 blur-3xl"
-          />
-
-          <div className="relative z-10 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-            <div className="sm:col-span-8 space-y-3">
-              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-white/15 border border-white/25 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-white">
-                <Zap className="h-3 w-3 text-yellow-300" />
+      {/* Main Split Architectural Light Bento Beranda Hero (Restored Photo 2) */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.42, ease: IOS_EASE }}
+        className="blx-card-shine blx-3d-blue overflow-hidden rounded-2xl"
+      >
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full bg-gradient-to-r from-[#003BFF] via-[#00C2FF] to-[#003BFF]"
+        />
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+          <div className="lg:col-span-6 flex flex-col items-center text-center lg:items-start lg:text-left justify-center px-4 pt-4 pb-3.5 sm:p-6 lg:p-7">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.38, delay: 0.04, ease: IOS_EASE }}
+              className="flex flex-wrap items-center justify-center lg:justify-start gap-1.5 sm:gap-2 text-xs font-medium text-[#526075]"
+            >
+              <span className="inline-flex items-center gap-1 font-semibold text-[#003EE0]">
+                <Zap className="h-3.5 w-3.5" />
                 <span>{data.domain}</span>
-                <span className="opacity-50">·</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3 w-3 text-[#003EE0]" />
                 <span>Otomatis 24 Jam</span>
-                <span className="opacity-50">·</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="h-3 w-3 text-[#003EE0]" />
                 <span>Legal 100%</span>
-              </div>
+              </span>
+            </motion.div>
 
-              <div>
-                <h1 className="font-display text-[1.75rem] sm:text-[2.25rem] font-extrabold leading-[1.1] tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,25,110,0.3)]">
-                  Top up Robux sekarang!
-                </h1>
-                <p className="mt-1.5 text-xs sm:text-sm font-medium text-blue-50/95">
-                  Cukup isi username. Tanpa password. Rate mulai{' '}
-                  <strong className="text-white underline decoration-cyan-300/80 underline-offset-2">
-                    {rateMulaiLabel}
-                  </strong>
-                  .
-                </p>
-              </div>
+            <motion.h1
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.08, ease: IOS_EASE }}
+              className="blx-gradient-text mt-2 sm:mt-3 font-display text-[1.6rem] sm:text-[2.25rem] lg:text-[2.55rem] font-bold leading-[1.14] tracking-[-0.02em] text-[#0F172A] [text-wrap:balance]"
+            >
+              Beli Robux &amp; Item Roblox Sekarang.
+            </motion.h1>
 
-              {/* 4 Crisp White Quick Nominal Chips */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {quickNominalChips.map((pkg) => (
-                  <motion.button
-                    key={pkg.id}
-                    type="button"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.97 }}
-                    transition={IOS_SPRING}
-                    onClick={() =>
-                      onQuickPick({ service: 'robux_username', packageId: pkg.id })
-                    }
-                    className="group flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-left text-[#0F172A] shadow-[0_8px_20px_-6px_rgba(0,25,100,0.3)] transition-all hover:bg-[#F0F7FF] cursor-pointer"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] border border-[#DBEAFE]">
-                      <RobuxCoin3D className="h-5 w-5" sizes="20px" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-display text-xs sm:text-[13px] font-extrabold text-[#0F172A] leading-tight tabular-nums">
-                        {formatRobux(pkg.robux)} R$
-                      </p>
-                      <p className="text-[11px] font-semibold text-[#0047FF] tabular-nums truncate">
-                        {formatIDR(pkg.price)}
-                      </p>
-                    </div>
-                  </motion.button>
-                ))}
-              </div>
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.13, ease: IOS_EASE }}
+              className="mt-2 sm:mt-3 max-w-[330px] sm:max-w-lg text-[13px] sm:text-[14.5px] leading-relaxed text-[#475569]"
+            >
+              Top up Robux Via Username otomatis tanpa password, Pending 5 Hari
+              Gamepass, Via Login instan, hingga Gift Item via Midtrans &amp; Tripay.
+            </motion.p>
 
-              {/* Primary Dark Navy Pill CTA + Live Stock Badge */}
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={IOS_SPRING}
-                  onClick={() => openServicePage('robux_username')}
-                  className="blx-sheen-btn inline-flex h-11 items-center gap-2 rounded-full bg-[#0F172A] px-5 font-display text-xs sm:text-sm font-bold text-white shadow-[0_12px_26px_-6px_rgba(15,23,42,0.5)] hover:bg-[#1E293B] cursor-pointer"
-                >
-                  <span>Beli Robux</span>
-                  <ArrowRight className="h-4 w-4" />
-                </motion.button>
-
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white tabular-nums">
-                  <span className="h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_8px_#6EE7B7]" />
+            {/* Compact Single-Line Live Stock & Rate Panel */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.18, ease: IOS_EASE }}
+              className="mt-3.5 sm:mt-5 w-full max-w-[360px] lg:max-w-none divide-y divide-[#BFDBFE] rounded-xl border border-[#93C5FD] bg-gradient-to-r from-[#E0ECFF] via-[#EFF6FF] to-[#DBEAFE] text-left shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs">
+                <span className="font-medium text-[#526075] whitespace-nowrap">
+                  Stok Premium
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                  <RobuxIcon className="h-3.5 w-3.5 shrink-0 text-[#003EE0]" />
                   {data.robloxLiveStock !== null
                     ? `${formatRobux(data.robloxLiveStock)} R$ Ready`
-                    : 'Stok Ready 24/7'}
+                    : 'Siap Proses Otomatis'}
                 </span>
               </div>
-            </div>
+              <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs">
+                <span className="font-medium text-[#526075] whitespace-nowrap">
+                  Rate Mulai
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#003EE0] tabular-nums whitespace-nowrap">
+                  <RobuxIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{rateMulaiLabel}</span>
+                </span>
+              </div>
+            </motion.div>
 
-            {/* Right Mascot inside Main Hero */}
-            <div className="hidden sm:flex sm:col-span-4 items-end justify-center relative">
-              <div className="relative h-56 w-48 overflow-hidden rounded-3xl bg-white/15 border border-white/25 backdrop-blur-xs shadow-inner">
-                <Image
-                  src={heroMascot}
-                  alt="Maskot 3D BloxFi"
-                  fill
-                  sizes="220px"
-                  className="object-cover object-top scale-110"
-                  priority
-                />
+            {/* Dual Primary Action Buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.22, ease: IOS_EASE }}
+              className="mt-4 sm:mt-6 grid grid-cols-2 gap-2 w-full max-w-[360px] lg:flex lg:w-auto lg:max-w-none lg:flex-wrap lg:items-center lg:gap-2.5"
+            >
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.965 }}
+                transition={IOS_SPRING}
+                onClick={() => openServicePage('robux_username')}
+                className="blx-sheen-btn inline-flex h-11 items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-gradient-to-r from-[#002EB8] via-[#0041E0] to-[#0052D4] px-3.5 sm:px-5 font-display text-[13px] sm:text-sm font-semibold text-white shadow-[0_6px_18px_rgba(0,46,184,0.28)] transition-all duration-200 hover:brightness-105 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0041E0] focus-visible:ring-offset-2"
+              >
+                <RobuxIcon className="h-4 w-4 shrink-0" />
+                <span>Beli Robux</span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.965 }}
+                transition={IOS_SPRING}
+                onClick={() => openServicePage('item_game')}
+                className="inline-flex h-11 items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-[#93C5FD] bg-gradient-to-r from-[#EFF6FF] to-[#DBEAFE] px-3 sm:px-4.5 font-display text-[12.5px] sm:text-[13.5px] font-semibold text-[#003EE0] shadow-xs transition-all duration-200 hover:border-[#0047FF] hover:brightness-98 whitespace-nowrap cursor-pointer"
+              >
+                <Gift className="h-4 w-4 shrink-0 text-[#0047FF]" />
+                <span>Gift Item ({inStockItems.length})</span>
+              </motion.button>
+            </motion.div>
+          </div>
+
+          {/* Right Stage: Stationary Enlarged Half-Body Avatar + 4 Auto-Floating iOS Cards */}
+          <div className="lg:col-span-6 relative flex flex-col items-center justify-end overflow-hidden border-t lg:border-t-0 lg:border-l border-[#DCE6F8] bg-[radial-gradient(circle_at_50%_62%,rgba(0,184,245,0.12),rgba(255,255,255,0)_74%)] px-2 pt-3 pb-0 sm:px-5 sm:pt-6 min-h-[256px] sm:min-h-[400px] lg:min-h-[415px]">
+            <div className="relative mx-auto flex w-full max-w-[348px] sm:max-w-[448px] items-end justify-center h-[248px] sm:h-[385px] lg:h-[405px]">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 h-52 w-52 sm:h-72 sm:w-72 rounded-full bg-[radial-gradient(circle,rgba(0,71,255,0.09)_0%,rgba(0,184,245,0.04)_48%,transparent_72%)]"
+              />
+
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.48, delay: 0.08, ease: IOS_EASE }}
+                className="pointer-events-none select-none relative z-10 mt-auto h-[230px] w-[230px] sm:h-[345px] sm:w-[345px] lg:h-[365px] lg:w-[365px] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_0%,#000_82%,transparent_100%)]"
+              >
+                <div className="relative left-1/2 -top-[21%] h-[175%] w-[175%] -translate-x-1/2 [mask-image:radial-gradient(ellipse_74%_78%_at_50%_46%,#000_64%,transparent_100%)]">
+                  <Image
+                    src={heroMascot}
+                    alt="Maskot 3D BloxFi memegang koin Robux biru"
+                    fill
+                    sizes="(max-width: 640px) 405px, 640px"
+                    className="object-contain mix-blend-multiply brightness-[1.04] contrast-[1.04] pointer-events-none select-none"
+                    draggable={false}
+                    referrerPolicy="no-referrer"
+                    priority
+                  />
+                </div>
+              </motion.div>
+
+              <div className="pointer-events-none absolute inset-0 z-20">
+                {quickPicks.map((item, idx) => (
+                  <motion.div
+                    key={item.key}
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.45, delay: 0.14 + idx * 0.07, ease: IOS_EASE }}
+                    className={`pointer-events-auto absolute ${item.positionClass} w-[124px] sm:w-[164px] lg:w-[170px]`}
+                  >
+                    <motion.div
+                      animate={{ y: item.floatY, x: item.floatX, rotate: item.floatRotate }}
+                      transition={{
+                        duration: item.floatDuration,
+                        delay: item.floatDelay,
+                        repeat: Infinity,
+                        ease: IOS_FLOAT_EASE,
+                      }}
+                      className="will-change-transform"
+                    >
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        transition={IOS_SPRING}
+                        onClick={() => onQuickPick(item.target)}
+                        className="group flex w-full items-center justify-between gap-1.5 sm:gap-2 rounded-xl border border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE] px-2.5 py-2 sm:px-3 sm:py-2.5 text-left shadow-[0_10px_24px_-6px_rgba(0,71,255,0.18)] transition-all duration-300 hover:border-[#0047FF] hover:shadow-[0_14px_30px_-6px_rgba(0,71,255,0.26)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <p className="font-sans text-xs font-medium text-[#526075] truncate">
+                              {item.sublabel}
+                            </p>
+                            <ShoppingCart className="h-3 w-3 shrink-0 text-[#003EE0] sm:hidden" />
+                          </div>
+                          <p className="mt-0.5 flex items-center gap-1 font-display text-xs sm:text-[13px] font-bold text-[#0F172A] truncate tabular-nums">
+                            {item.isRobux && (
+                              <RobuxCoin3D className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" sizes="16px" />
+                            )}
+                            <span className="truncate">{item.label}</span>
+                          </p>
+                          <p className="mt-0.5 font-sans text-xs font-semibold text-[#003EE0] tabular-nums truncate">
+                            {item.price}
+                          </p>
+                        </div>
+                        <span className="hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] text-[#003EE0] transition-colors duration-200 group-hover:bg-[#003EE0] group-hover:text-white">
+                          <ShoppingCart className="h-3.5 w-3.5" />
+                        </span>
+                      </motion.button>
+                    </motion.div>
+                  </motion.div>
+                ))}
               </div>
             </div>
           </div>
-        </motion.div>
-
-        {/* Right 5 Cols: 3 Stacked Full-Color Shortcut Cards */}
-        <div className="lg:col-span-5 grid grid-cols-1 gap-3">
-          {/* Shortcut 1: Amber Gold — Item Gamepass */}
-          <motion.button
-            type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.98 }}
-            transition={IOS_SPRING}
-            onClick={() => openServicePage('item_game')}
-            className="group relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#F59E0B] via-[#FBBF24] to-[#FDE047] p-4 sm:p-5 text-left text-[#451A03] shadow-[0_16px_34px_-12px_rgba(245,158,11,0.45)] flex items-center justify-between gap-3 cursor-pointer"
-          >
-            <div className="relative z-10 min-w-0">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/75 px-2.5 py-0.5 text-[10px] font-bold text-[#B45309]">
-                <Gift className="h-3 w-3" /> {inStockItems.length} Item Ready
-              </span>
-              <h2 className="mt-1.5 font-display text-lg font-extrabold tracking-tight text-[#451A03]">
-                Item Gamepass
-              </h2>
-              <p className="text-xs font-semibold text-[#78350F]">
-                Pilih game favorit kamu · Gift langsung
-              </p>
-            </div>
-            <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/80 shadow-md transition-transform group-hover:scale-105">
-              <Gamepad2 className="h-7 w-7 text-[#D97706]" />
-            </div>
-          </motion.button>
-
-          {/* Shortcut 2: Sky Cyan — Robux Via Login */}
-          <motion.button
-            type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.98 }}
-            transition={IOS_SPRING}
-            onClick={() => openServicePage('robux_instan')}
-            className="group relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#38BDF8] p-4 sm:p-5 text-left text-white shadow-[0_16px_34px_-12px_rgba(14,165,233,0.45)] flex items-center justify-between gap-3 cursor-pointer"
-          >
-            <div className="relative z-10 min-w-0">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-0.5 text-[10px] font-bold text-white">
-                <Zap className="h-3 w-3 text-yellow-200" /> Instan 1–10 Menit
-              </span>
-              <h2 className="mt-1.5 font-display text-lg font-extrabold tracking-tight text-white">
-                Robux Via Login
-              </h2>
-              <p className="text-xs font-medium text-sky-50/95">
-                Langsung masuk saldo · Enkripsi AES-256
-              </p>
-            </div>
-            <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 border border-white/30 backdrop-blur-xs shadow-md transition-transform group-hover:scale-105">
-              <KeyRound className="h-7 w-7 text-white" />
-            </div>
-          </motion.button>
-
-          {/* Shortcut 3: Royal Indigo — Sudah Order? Cek Pesanan */}
-          <motion.button
-            type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.98 }}
-            transition={IOS_SPRING}
-            onClick={() =>
-              onNavigate ? onNavigate('cek_pesanan') : openServicePage('robux_username')
-            }
-            className="group relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#1E1B4B] via-[#3730A3] to-[#4F46E5] p-4 sm:p-5 text-left text-white shadow-[0_16px_34px_-12px_rgba(79,70,229,0.45)] flex items-center justify-between gap-3 cursor-pointer"
-          >
-            <div className="relative z-10 min-w-0">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-indigo-100">
-                <ClipboardCheck className="h-3 w-3" /> Lacak Real-Time
-              </span>
-              <h2 className="mt-1.5 font-display text-lg font-extrabold tracking-tight text-white">
-                Sudah order?
-              </h2>
-              <p className="text-xs font-medium text-indigo-100/90">
-                Cek status pesanan &amp; invoice kamu di sini
-              </p>
-            </div>
-            <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 border border-white/25 backdrop-blur-xs shadow-md transition-transform group-hover:scale-105">
-              <ArrowRight className="h-7 w-7 text-white" />
-            </div>
-          </motion.button>
         </div>
-      </div>
+      </motion.div>
 
       {/* ─── "KENAPA PILIH BLOXFI?" 4-TILE LIVE STATS BENTO ─── */}
       <motion.div
