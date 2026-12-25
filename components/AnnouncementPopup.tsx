@@ -69,8 +69,12 @@ export default function AnnouncementPopup() {
           >
             {/* Close button */}
             <button
-              onClick={handleClose}
-              className="absolute top-3 right-3 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/70 transition-all hover:scale-110 active:scale-95"
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleClose();
+              }}
+              className="absolute top-3 right-3 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/70 transition-all hover:scale-110 active:scale-95 cursor-pointer"
               aria-label="Tutup"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className="w-4 h-4">
@@ -78,14 +82,23 @@ export default function AnnouncementPopup() {
               </svg>
             </button>
 
-            {/* Banner image — pakai versi kecil (93KB) untuk loading cepat */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/popup-banner-sm.jpg"
-              alt="Join Saluran WhatsApp Bloxfi.id"
-              className="w-full h-auto block"
-              style={{ maxHeight: '80vh', objectFit: 'cover', objectPosition: 'top' }}
-            />
+            {/* Klik area card langsung mengarah ke Saluran WhatsApp Bloxfi.id */}
+            <a
+              href="https://whatsapp.com/channel/0029VbBZoJf0gcfKnZKJFr1m"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={handleClose}
+              className="block cursor-pointer"
+              aria-label="Join Saluran WhatsApp Bloxfi.id"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/assets/mascots/WhatsApp%20Image%202026-12-25%20at%2010.16.50.jpeg"
+                alt="Join Saluran WhatsApp Bloxfi.id"
+                className="w-full h-auto block"
+                style={{ maxHeight: '80vh', objectFit: 'cover', objectPosition: 'top' }}
+              />
+            </a>
           </motion.div>
         </motion.div>
       )}
