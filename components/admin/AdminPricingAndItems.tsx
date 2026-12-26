@@ -552,11 +552,11 @@ export function AdminItemsPanel({
       ? itemGameRate.regionalRatePerRobux
       : itemGameRate.ratePerRobux;
 
+  // Filter chip HANYA menampilkan kategori/game yang benar-benar ada di DB (bukan default newItem)
   const categoryOptions = Array.from(
     new Set([
       ...categories.map((c) => c.name),
       ...itemsState.map((i) => i.game),
-      ...(newItem.game ? [newItem.game] : []),
     ])
   ).filter(Boolean);
 
@@ -1037,7 +1037,12 @@ export function AdminItemsPanel({
             <motion.button
               type="button"
               whileTap={{ scale: 0.97 }}
-              onClick={() => setModalOpen(true)}
+              onClick={() => {
+                if (!newItem.game && categoryOptions.length > 0) {
+                  onNewItemChange({ ...newItem, game: categoryOptions[0] });
+                }
+                setModalOpen(true);
+              }}
               className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0047FF] px-3.5 text-xs font-semibold text-white hover:brightness-105 cursor-pointer shadow-xs"
             >
               <Plus className="h-3.5 w-3.5" />

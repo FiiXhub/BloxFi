@@ -156,11 +156,11 @@ export default function HiddenAdminPage() {
     null
   );
   const [newItem, setNewItem] = useState({
-    game: 'Blox Fruits',
+    game: '',
     name: '',
     description: '',
     robuxValue: '400',
-    price: '62000',
+    price: '44000',
     deliveryMethod: 'gift_ingame' as GameItem['deliveryMethod'],
     imageUrl: '',
   });

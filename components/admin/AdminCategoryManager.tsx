@@ -332,22 +332,117 @@ export default function AdminCategoryManager({
     ).length;
     const msg =
       count > 0
-        ? `Kategori "${cat.name}" masih memiliki ${count} item. Hapus kategori ini dari daftar kategori?`
+        ? `Hapus kategori "${cat.name}" BESERTA seluruh ${count} item di dalamnya?`
         : `Hapus permanen kategori "${cat.name}"?`;
     if (!window.confirm(msg)) return;
     setBusyId(cat.id);
     try {
       const res = await fetch(
-        `/api/admin/categories?id=${encodeURIComponent(cat.id)}`,
+        `/api/admin/categories?id=${encodeURIComponent(cat.id)}&deleteItems=true`,
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${token}` },
         }
       );
+      const json = (await res.json()) as {
+        categories?: GameCategory[];
+        gameItems?: GameItem[];
+        error?: string;
+      };
+      if (res.ok && Array.isArray(json.categories)) {
+        onCategoriesChange(json.categories, json.gameItems);
+        onFeedback({
+          type: 'success',
+          text:
+            count > 0
+              ? `Kategori "${cat.name}" dan ${count} item di dalamnya berhasil dihapus.`
+              : `Kategori "${cat.name}" dihapus.`,
+        });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // Deteksi grup item yatim (ada di Katalog Item tapi kategorinya tidak ada di Daftar Kategori)
+  const orphanGameGroups = (() => {
+    const catSet = new Set(categories.map((c) => c.name.trim().toLowerCase()));
+    const map = new Map<string, { game: string; count: number; coverUrl: string | null }>();
+    for (const it of itemsState) {
+      const key = it.game.trim().toLowerCase();
+      if (!key || catSet.has(key)) continue;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (!existing.coverUrl && it.imageUrl) existing.coverUrl = it.imageUrl;
+      } else {
+        map.set(key, { game: it.game.trim(), count: 1, coverUrl: it.imageUrl || null });
+      }
+    }
+    return Array.from(map.values());
+  })();
+
+  async function handleRestoreOrphanCategory(group: {
+    game: string;
+    count: number;
+    coverUrl: string | null;
+  }) {
+    setBusyId(`restore-${group.game}`);
+    try {
+      const res = await fetch('/api/admin/categories', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: group.game,
+          subtitle: 'Gift Gamepass & Item In-Game',
+          imageUrl: group.coverUrl,
+          sortOrder: categories.length,
+          active: true,
+        }),
+      });
       const json = (await res.json()) as { categories?: GameCategory[]; error?: string };
       if (res.ok && Array.isArray(json.categories)) {
         onCategoriesChange(json.categories);
-        onFeedback({ type: 'success', text: `Kategori "${cat.name}" dihapus.` });
+        onFeedback({
+          type: 'success',
+          text: `Kategori "${group.game}" berhasil dipulihkan (${group.count} item tersinkron).`,
+        });
+      } else {
+        onFeedback({ type: 'error', text: json.error || 'Gagal memulihkan kategori.' });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDeleteOrphanItems(gameName: string, count: number) {
+    if (!window.confirm(`Hapus permanen seluruh ${count} item milik "${gameName}"?`)) return;
+    setBusyId(`del-orphan-${gameName}`);
+    try {
+      const res = await fetch('/api/admin/categories', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action: 'delete_orphan_items', gameName }),
+      });
+      const json = (await res.json()) as {
+        categories?: GameCategory[];
+        gameItems?: GameItem[];
+        error?: string;
+      };
+      if (res.ok && Array.isArray(json.gameItems)) {
+        onCategoriesChange(json.categories || categories, json.gameItems);
+        onFeedback({
+          type: 'success',
+          text: `Seluruh ${count} item "${gameName}" berhasil dibersihkan.`,
+        });
+      } else {
+        onFeedback({ type: 'error', text: json.error || 'Gagal menghapus item.' });
       }
     } finally {
       setBusyId(null);
@@ -681,6 +776,55 @@ export default function AdminCategoryManager({
           </div>
         )}
       </div>
+
+      {/* Banner Self-Healing jika ada item di Katalog yang kategorinya terlepas */}
+      {orphanGameGroups.length > 0 && (
+        <div className="blx-3d-amber rounded-2xl p-4 space-y-2.5">
+          <div>
+            <p className="font-display text-sm font-extrabold text-[#92400E]">
+              ⚠️ Ditemukan Item Tanpa Kategori ({orphanGameGroups.length} Game)
+            </p>
+            <p className="text-xs text-[#78350F]">
+              Item di bawah masih ada di Katalog Item tetapi kategorinya belum/tidak ada di daftar Kategori Game. Pilih pulihkan atau hapus itemnya:
+            </p>
+          </div>
+          <div className="space-y-2">
+            {orphanGameGroups.map((grp) => (
+              <div
+                key={grp.game}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FDE68A] bg-white/85 px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="font-display text-xs font-extrabold text-[#0F172A] truncate">
+                    {grp.game}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#B45309]">
+                    {grp.count} item di Katalog Item
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() => void handleRestoreOrphanCategory(grp)}
+                    className="h-8 rounded-lg bg-[#0047FF] px-3 text-[11px] font-bold text-white hover:brightness-105 cursor-pointer disabled:opacity-50"
+                  >
+                    + Pulihkan Jadi Kategori
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() => void handleDeleteOrphanItems(grp.game, grp.count)}
+                    className="h-8 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-3 text-[11px] font-bold text-[#DC2626] hover:bg-[#FEE2E2] cursor-pointer disabled:opacity-50"
+                  >
+                    Hapus {grp.count} Item
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Category List Card */}
       <div className="blx-luxury-card rounded-2xl p-4 sm:p-5">

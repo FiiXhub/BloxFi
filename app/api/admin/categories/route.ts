@@ -36,7 +36,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
   }
   try {
-    const body = (await req.json()) as Partial<GameCategory>;
+    const body = (await req.json()) as Partial<GameCategory> & {
+      action?: string;
+      gameName?: string;
+    };
+
+    // Hapus seluruh item yatim berdasarkan nama game
+    if (body.action === 'delete_orphan_items' && typeof body.gameName === 'string') {
+      const targetLower = body.gameName.trim().toLowerCase();
+      if (!targetLower) {
+        return NextResponse.json({ error: 'Nama game wajib diisi.' }, { status: 400 });
+      }
+      const db = await readDatabase();
+      const before = db.settings.gameItems.length;
+      db.settings.gameItems = db.settings.gameItems.filter(
+        (it) => it.game.trim().toLowerCase() !== targetLower
+      );
+      const removedCount = before - db.settings.gameItems.length;
+      await writeDatabase(db);
+      return NextResponse.json({
+        deletedOrphans: removedCount,
+        categories: db.settings.gameCategories ?? [],
+        gameItems: db.settings.gameItems,
+      });
+    }
+
     const name = sanitizePlainText(body.name, 60);
     if (name.length < 2) {
       return NextResponse.json(
@@ -193,6 +217,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
+    const deleteItems = searchParams.get('deleteItems') === 'true';
     if (!id) {
       return NextResponse.json(
         { error: 'ID kategori wajib disertakan.' },
@@ -205,14 +230,22 @@ export async function DELETE(req: NextRequest) {
       db.settings.gameCategories = [];
     }
 
-    const before = db.settings.gameCategories.length;
-    db.settings.gameCategories = db.settings.gameCategories.filter(
-      (c) => c.id !== id
-    );
-    if (db.settings.gameCategories.length === before) {
+    const targetCat = db.settings.gameCategories.find((c) => c.id === id);
+    if (!targetCat) {
       return NextResponse.json(
         { error: 'Kategori tidak ditemukan.' },
         { status: 404 }
+      );
+    }
+
+    db.settings.gameCategories = db.settings.gameCategories.filter(
+      (c) => c.id !== id
+    );
+
+    if (deleteItems) {
+      const targetLower = targetCat.name.trim().toLowerCase();
+      db.settings.gameItems = db.settings.gameItems.filter(
+        (it) => it.game.trim().toLowerCase() !== targetLower
       );
     }
 
@@ -220,6 +253,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({
       deleted: true,
       categories: db.settings.gameCategories,
+      gameItems: db.settings.gameItems,
     });
   } catch {
     return NextResponse.json(
