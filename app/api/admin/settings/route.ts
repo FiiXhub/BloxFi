@@ -183,12 +183,12 @@ export async function PATCH(req: NextRequest) {
       };
       const nextGlobal =
         typeof body.itemGameRate.ratePerRobux === 'number' &&
-        body.itemGameRate.ratePerRobux > 0
+          body.itemGameRate.ratePerRobux > 0
           ? Math.round(body.itemGameRate.ratePerRobux)
           : prev.ratePerRobux;
       const nextRegional =
         typeof body.itemGameRate.regionalRatePerRobux === 'number' &&
-        body.itemGameRate.regionalRatePerRobux > 0
+          body.itemGameRate.regionalRatePerRobux > 0
           ? Math.round(body.itemGameRate.regionalRatePerRobux)
           : prev.regionalRatePerRobux;
       const nextMode =
@@ -270,7 +270,7 @@ export async function PATCH(req: NextRequest) {
 
     if (Array.isArray(body.gameItems)) {
       const sanitizedItems: GameItem[] = [];
-      for (const item of body.gameItems.slice(0, 120)) {
+      for (const item of body.gameItems.slice(0, 500)) {
         const rawImage =
           typeof item.imageUrl === 'string' ? item.imageUrl.trim() : '';
         if (rawImage && !isSafeItemImageUrl(rawImage)) {
@@ -283,19 +283,24 @@ export async function PATCH(req: NextRequest) {
           );
         }
 
+        const rawOffset = Number(item.soldCountOffset);
         sanitizedItems.push({
           id: sanitizePlainText(String(item.id), 64),
           game: sanitizePlainText(String(item.game), 60),
           name: sanitizePlainText(String(item.name), 80),
           description: sanitizePlainText(String(item.description || ''), 180),
           robuxValue: Math.max(1, Math.round(Number(item.robuxValue) || 100)),
-          price: Math.max(1000, Math.round(Number(item.price) || 1000)),
+          price: Math.max(500, Math.round(Number(item.price) || 1000)),
           deliveryMethod:
             item.deliveryMethod === 'private_server' || item.deliveryMethod === 'trade'
               ? item.deliveryMethod
               : 'gift_ingame',
           inStock: Boolean(item.inStock),
           imageUrl: rawImage || null,
+          soldCountOffset:
+            Number.isFinite(rawOffset) && rawOffset > 0
+              ? Math.min(9999999, Math.round(rawOffset))
+              : 0,
         });
       }
       s.gameItems = sanitizedItems;

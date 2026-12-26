@@ -25,6 +25,8 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
+  Star,
   User,
   UserCheck,
 } from 'lucide-react';
@@ -38,6 +40,7 @@ import RobuxPackageCard, { RobuxCoin3D } from '@/components/RobuxPackageCard';
 import {
   calculateRequiredGamepassPrice,
   calculateUsernameRobuxPrice,
+  formatCompactSold,
   formatIDR,
   formatRobux,
 } from '@/lib/pricing';
@@ -2146,6 +2149,10 @@ export default function OrderWorkbench({
                                   (i) => i.game.trim().toLowerCase() === cat.name.trim().toLowerCase()
                                 );
                                 const readyCount = catItems.filter((i) => i.inStock).length;
+                                const catTotalSold = catItems.reduce(
+                                  (acc, i) => acc + (i.soldCount || 0),
+                                  0
+                                );
                                 return (
                                   <motion.button
                                     key={cat.id}
@@ -2200,9 +2207,16 @@ export default function OrderWorkbench({
                                       <h3 className="font-display text-[13.5px] sm:text-sm font-extrabold text-[#0F172A] leading-snug truncate">
                                         {cat.name}
                                       </h3>
-                                      <p className="mt-0.5 text-[11px] font-medium text-[#334155] truncate">
-                                        {cat.subtitle || 'Klik untuk lihat daftar item'}
-                                      </p>
+                                      <div className="mt-0.5 flex items-center justify-between gap-1.5">
+                                        <p className="text-[11px] font-medium text-[#334155] truncate">
+                                          {cat.subtitle || 'Klik untuk lihat daftar item'}
+                                        </p>
+                                        {catTotalSold > 0 && (
+                                          <span className="shrink-0 text-[10px] font-bold text-[#003EE0] tabular-nums">
+                                            Terjual {formatCompactSold(catTotalSold)}
+                                          </span>
+                                        )}
+                                      </div>
                                     </div>
                                   </motion.button>
                                 );
@@ -2241,10 +2255,19 @@ export default function OrderWorkbench({
                               </div>
                             ) : (
                               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                                {filteredGameItems.map((item) => {
+                                {(() => {
+                                  const maxSoldInView = filteredGameItems.reduce(
+                                    (max, x) => Math.max(max, x.soldCount || 0),
+                                    0
+                                  );
+                                  return filteredGameItems.map((item) => {
                               const cartEntry = itemCart.find((c) => c.itemId === item.id);
                               const cartQty = cartEntry?.quantity || 0;
                               const selected = cartQty > 0;
+                              const soldCount = item.soldCount ?? 0;
+                              const itemRating = item.rating ?? 5.0;
+                              const isTopSeller =
+                                maxSoldInView > 0 && soldCount === maxSoldInView;
                               const deliveryLabel =
                                 item.deliveryMethod === 'private_server'
                                   ? 'Private Server'
@@ -2305,6 +2328,13 @@ export default function OrderWorkbench({
                                       className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0F172A]/45 to-transparent"
                                     />
 
+                                    {/* TERPOPULER ribbon badge */}
+                                    {isTopSeller && item.inStock && (
+                                      <span className="absolute left-0 bottom-0 rounded-tr-xl bg-gradient-to-r from-[#003BFF] to-[#0070F3] px-2.5 py-0.5 font-display text-[9.5px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+                                        TERPOPULER
+                                      </span>
+                                    )}
+
                                     {/* Selected cart qty badge */}
                                     {selected && (
                                       <motion.span
@@ -2338,6 +2368,17 @@ export default function OrderWorkbench({
                                       <p className="mt-0.5 text-xs text-[#526075] truncate">
                                         {deliveryLabel}
                                       </p>
+                                      {/* Rating & Terjual real-time */}
+                                      <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-[#334155]">
+                                        <Star className="h-3 w-3 shrink-0 fill-[#F59E0B] text-[#F59E0B]" />
+                                        <span className="font-mono font-bold text-[#0F172A]">
+                                          {itemRating.toFixed(1)}
+                                        </span>
+                                        <span className="text-[#94A3B8]">·</span>
+                                        <span className="truncate text-[#475569] tabular-nums">
+                                          Terjual {formatCompactSold(soldCount)}
+                                        </span>
+                                      </div>
                                     </div>
 
                                     <div className="mt-2.5 border-t border-[#EEF2F7] pt-2">
@@ -2359,18 +2400,18 @@ export default function OrderWorkbench({
                                         </span>
                                       </div>
 
-                                      {/* Inline Cart +/- Controls */}
+                                      {/* Inline Cart + Beli Sekarang Controls */}
                                       {item.inStock && (
                                         <div
-                                          className="mt-2"
+                                          className="mt-2 flex items-center gap-1.5"
                                           onClick={(e) => e.stopPropagation()}
                                         >
                                           {cartQty > 0 ? (
-                                            <div className="flex items-center justify-between rounded-lg bg-[#0047FF] p-0.5 text-white">
+                                            <div className="flex flex-1 items-center justify-between rounded-lg bg-[#0047FF] p-0.5 text-white">
                                               <button
                                                 type="button"
                                                 onClick={() => updateCartQty(item.id, -1)}
-                                                className="flex h-6 w-7 items-center justify-center rounded-md bg-white/15 font-bold hover:bg-white/25 cursor-pointer"
+                                                className="flex h-7 w-7 items-center justify-center rounded-md bg-white/15 font-bold hover:bg-white/25 cursor-pointer"
                                               >
                                                 −
                                               </button>
@@ -2380,19 +2421,40 @@ export default function OrderWorkbench({
                                               <button
                                                 type="button"
                                                 onClick={() => updateCartQty(item.id, 1)}
-                                                className="flex h-6 w-7 items-center justify-center rounded-md bg-white/15 font-bold hover:bg-white/25 cursor-pointer"
+                                                className="flex h-7 w-7 items-center justify-center rounded-md bg-white/15 font-bold hover:bg-white/25 cursor-pointer"
                                               >
                                                 +
                                               </button>
                                             </div>
                                           ) : (
-                                            <button
-                                              type="button"
-                                              onClick={() => addItemToCart(item.id)}
-                                              className="w-full rounded-lg border border-[#0047FF]/30 bg-white/85 py-1 font-display text-[11px] font-bold text-[#003EE0] hover:bg-[#0047FF] hover:text-white transition-colors cursor-pointer"
-                                            >
-                                              + Keranjang
-                                            </button>
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() => addItemToCart(item.id)}
+                                                aria-label={`Tambah ${item.name} ke keranjang`}
+                                                title="Tambah ke Keranjang"
+                                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#0047FF]/35 bg-white/90 text-[#003EE0] hover:bg-[#0047FF] hover:text-white transition-colors cursor-pointer"
+                                              >
+                                                <ShoppingCart className="h-3.5 w-3.5" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  addItemToCart(item.id);
+                                                  if (isAccountValidated) {
+                                                    setStage('checkout');
+                                                    smoothScrollToTop();
+                                                  } else {
+                                                    triggerStep1Focus(
+                                                      'Ketik username Roblox lalu klik "Iya, ini akunku" untuk langsung Checkout.'
+                                                    );
+                                                  }
+                                                }}
+                                                className="flex-1 h-8 rounded-lg bg-gradient-to-r from-[#16A34A] to-[#059669] px-2 font-display text-[11px] font-extrabold text-white shadow-xs hover:brightness-105 transition-all cursor-pointer truncate"
+                                              >
+                                                Beli Sekarang
+                                              </button>
+                                            </>
                                           )}
                                         </div>
                                       )}
@@ -2400,7 +2462,8 @@ export default function OrderWorkbench({
                                   </div>
                                 </motion.div>
                               );
-                            })}
+                            });
+                                })()}
                           </div>
                         )}
                           </>

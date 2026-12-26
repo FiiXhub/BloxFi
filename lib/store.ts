@@ -559,6 +559,50 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
           : null
         : s.robloxAccount.accountBalance;
 
+  // Hitung total unit terjual REAL per itemId dari semua order lunas (single item + multi-item cart)
+  const itemRealSold = new Map<string, number>();
+  for (const o of db.orders) {
+    if (!['paid', 'processing', 'completed'].includes(o.status)) continue;
+    if (o.serviceType !== 'item_game') continue;
+    if (Array.isArray(o.cartItems) && o.cartItems.length > 0) {
+      for (const ci of o.cartItems) {
+        if (!ci.itemId) continue;
+        itemRealSold.set(
+          ci.itemId,
+          (itemRealSold.get(ci.itemId) || 0) + Math.max(1, ci.quantity || 1)
+        );
+      }
+    } else if (o.itemId) {
+      itemRealSold.set(o.itemId, (itemRealSold.get(o.itemId) || 0) + 1);
+    }
+  }
+
+  // Hitung rating per nama item dari ulasan terverifikasi (fallback ke rata-rata toko / 5.0)
+  const itemRatingAcc = new Map<string, { sum: number; count: number }>();
+  for (const r of db.reviews) {
+    if (r.serviceType !== 'item_game' || !r.itemName) continue;
+    const key = r.itemName.trim().toLowerCase();
+    const cur = itemRatingAcc.get(key) || { sum: 0, count: 0 };
+    cur.sum += r.rating;
+    cur.count += 1;
+    itemRatingAcc.set(key, cur);
+  }
+  const fallbackRating = reviewSummary.totalReviews > 0 ? reviewSummary.averageRating : 5.0;
+
+  const enrichedGameItems = s.gameItems.map((it) => {
+    const offset = typeof it.soldCountOffset === 'number' && it.soldCountOffset > 0 ? Math.round(it.soldCountOffset) : 0;
+    const real = itemRealSold.get(it.id) || 0;
+    const rStats = itemRatingAcc.get(it.name.trim().toLowerCase());
+    const rating = rStats && rStats.count > 0
+      ? Math.round((rStats.sum / rStats.count) * 10) / 10
+      : fallbackRating;
+    return {
+      ...it,
+      soldCount: offset + real,
+      rating,
+    };
+  });
+
   return {
     storeName: s.storeName,
     domain: s.domain,
@@ -578,7 +622,7 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
       robux_5hari: s.packages.robux_5hari.filter((p) => p.enabled),
       robux_instan: s.packages.robux_instan.filter((p) => p.enabled),
     },
-    gameItems: s.gameItems,
+    gameItems: enrichedGameItems,
     gameCategories: (s.gameCategories ?? [])
       .filter((c) => c.active)
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),

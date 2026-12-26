@@ -50,6 +50,9 @@ export interface GameItem {
   deliveryMethod: 'gift_ingame' | 'private_server' | 'trade';
   inStock: boolean;
   imageUrl?: string | null;
+  soldCountOffset?: number;
+  soldCount?: number;
+  rating?: number;
 }
 
 export interface UsernameBaseRates {

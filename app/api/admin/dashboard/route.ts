@@ -26,6 +26,26 @@ export async function GET(req: NextRequest) {
 
   const tripaySources = getTripayKeySources(s);
 
+  const itemRealSold = new Map<string, number>();
+  for (const o of db.orders) {
+    if (!['paid', 'processing', 'completed'].includes(o.status)) continue;
+    if (o.serviceType !== 'item_game') continue;
+    if (Array.isArray(o.cartItems) && o.cartItems.length > 0) {
+      for (const ci of o.cartItems) {
+        if (!ci.itemId) continue;
+        itemRealSold.set(ci.itemId, (itemRealSold.get(ci.itemId) || 0) + Math.max(1, ci.quantity || 1));
+      }
+    } else if (o.itemId) {
+      itemRealSold.set(o.itemId, (itemRealSold.get(o.itemId) || 0) + 1);
+    }
+  }
+
+  const enrichedAdminItems = s.gameItems.map((it) => {
+    const offset = typeof it.soldCountOffset === 'number' && it.soldCountOffset > 0 ? Math.round(it.soldCountOffset) : 0;
+    const real = itemRealSold.get(it.id) || 0;
+    return { ...it, soldCount: offset + real };
+  });
+
   return NextResponse.json({
     summary: {
       totalOrders: db.orders.length,
@@ -49,7 +69,7 @@ export async function GET(req: NextRequest) {
       rateDisplayMode: s.rateDisplayMode || 'auto',
       rateDisplayCustomText: s.rateDisplayCustomText || '',
       packages: s.packages,
-      gameItems: s.gameItems,
+      gameItems: enrichedAdminItems,
       gameCategories: s.gameCategories ?? [],
       itemGameRate: s.itemGameRate ?? {
         ratePerRobux: 110,

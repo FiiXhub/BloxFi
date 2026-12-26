@@ -748,6 +748,32 @@ export function AdminItemsPanel({
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs font-semibold text-[#334155]">
+                    Tambahan Terjual / Riwayat Lama (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0 (hanya hitung transaksi real website)"
+                    value={
+                      editingItem.soldCountOffset && editingItem.soldCountOffset > 0
+                        ? String(editingItem.soldCountOffset)
+                        : ''
+                    }
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        soldCountOffset: parseCleanInt(e.target.value),
+                      })
+                    }
+                    className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-sm font-bold text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:bg-white focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-[#526075]">
+                    Total tampil di toko = Tambahan ini + Penjualan real otomatis dari order website.
+                  </p>
+                </div>
+
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
@@ -1114,7 +1140,7 @@ export function AdminItemsPanel({
 
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#003EE0] truncate">
-                      {item.game} · {formatRobux(item.robuxValue)} R$
+                      {item.game} · {formatRobux(item.robuxValue)} R$ · Terjual {item.soldCount ?? item.soldCountOffset ?? 0}
                     </p>
                     <p className="font-display text-sm font-bold text-[#0F172A] truncate">
                       {item.name}

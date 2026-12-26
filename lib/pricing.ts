@@ -371,3 +371,24 @@ export function rebuildInstanPackages(
     return pkg;
   });
 }
+
+/**
+ * Format angka terjual secara ringkas ala e-commerce modern:
+ * 24 -> "24", 1250 -> "1,2rb", 97000 -> "97rb", 1500000 -> "1,5jt".
+ */
+export function formatCompactSold(count: number): string {
+  const n = Math.max(0, Math.round(Number(count) || 0));
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) {
+    const val = n / 1000;
+    const str = val >= 10 || Number.isInteger(val)
+      ? String(Math.floor(val))
+      : val.toFixed(1).replace('.', ',');
+    return `${str}rb`;
+  }
+  const val = n / 1_000_000;
+  const str = Number.isInteger(val)
+    ? String(val)
+    : val.toFixed(1).replace('.', ',');
+  return `${str}jt`;
+}
