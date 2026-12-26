@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import { initTables, getConfig, updateConfig, listWaAdmins, upsertWaAdmin, deleteWaAdmin } from './db.js';
 import { connect, disconnect, shutdown, sendNewOrder, sendOrderProcessing, sendOrderExpired, sendOrderComplete, sendPendingReminders, sendWelcome, getGroups, getGroupMembers, getStatus } from './bot.js';
@@ -12,10 +13,14 @@ const app = express();
 app.use(express.json());
 const PORT = parseInt(process.env.BOT_PORT || '3001', 10);
 const INTERNAL_SECRET = process.env.INTERNAL_BOT_SECRET || 'bloxfi-bot-internal';
-// Auth middleware
+// Auth middleware (timing-safe comparison — anti timing attack)
 function auth(req, res, next) {
-    const secret = req.headers['x-bot-secret'] || req.headers['authorization']?.replace('Bearer ', '');
-    if (secret !== INTERNAL_SECRET) {
+    const secret = String(req.headers['x-bot-secret'] ||
+        req.headers['authorization']?.replace('Bearer ', '') ||
+        '');
+    const a = Buffer.from(secret);
+    const b = Buffer.from(INTERNAL_SECRET);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
         res.status(401).json({ error: 'Unauthorized' });
         return;
     }

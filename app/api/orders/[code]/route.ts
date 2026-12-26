@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeAutoRobuxDispatch } from '@/lib/roblox-fulfillment';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import {
   readDatabase,
   sanitizeOrderForPublic,
@@ -11,9 +12,16 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ code: string }> }
 ) {
+  const rate = checkRateLimit('order-get', getClientIp(req), 90, 5 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: `Terlalu banyak permintaan. Coba lagi dalam ${rate.retryAfterSeconds} detik.` },
+      { status: 429 }
+    );
+  }
   const { code } = await context.params;
   const normalized = decodeURIComponent(code).trim().toUpperCase();
   const db = await readDatabase();

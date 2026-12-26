@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { motion } from 'motion/react';
+import LuxuryConfirmModal from './LuxuryConfirmModal';
 import {
   AlertCircle,
   CheckCircle2,
@@ -131,16 +132,27 @@ export default function AdminStockAccounts({ token }: AdminStockAccountsProps) {
     }
   }
 
-  async function handleDelete(id: number, username: string) {
-    if (!confirm(`Hapus akun @${username}? Tindakan ini tidak bisa dibatalkan.`)) return;
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; username: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  function handleDelete(id: number, username: string) {
+    setPendingDelete({ id, username });
+  }
+
+  async function confirmDeleteAccount() {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      const res = await fetch(`/api/admin/stock-accounts/${id}`, {
+      const res = await fetch(`/api/admin/stock-accounts/${pendingDelete.id}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) await loadAccounts();
     } catch {
       // silent
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
     }
   }
 
@@ -376,6 +388,16 @@ export default function AdminStockAccounts({ token }: AdminStockAccountsProps) {
           </div>
         </div>
       )}
+      <LuxuryConfirmModal
+        open={Boolean(pendingDelete)}
+        title={`Hapus Akun @${pendingDelete?.username || ''}?`}
+        message={`Akun @${pendingDelete?.username || ''} akan dihapus permanen dari daftar pengirim Robux. Tindakan ini tidak dapat dibatalkan.`}
+        confirmLabel="Ya, Hapus Akun"
+        variant="danger"
+        busy={deleting}
+        onConfirm={confirmDeleteAccount}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

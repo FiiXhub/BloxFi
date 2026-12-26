@@ -10,6 +10,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { readDatabase } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -34,9 +35,16 @@ function classifyChannel(code: string): 'qris' | 'va' | 'ewallet' | 'retail' {
 }
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ code: string }> }
 ) {
+  const rate = checkRateLimit('payment-detail', getClientIp(req), 60, 5 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: `Terlalu banyak permintaan. Coba lagi dalam ${rate.retryAfterSeconds} detik.` },
+      { status: 429 }
+    );
+  }
   const { code } = await context.params;
   const invoiceCode = decodeURIComponent(code).trim().toUpperCase();
 

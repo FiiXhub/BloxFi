@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { formatIDR } from '@/lib/pricing';
 import type { PromoCode, ServiceType } from '@/lib/types';
+import LuxuryConfirmModal from './LuxuryConfirmModal';
 
 interface AdminPromoPanelProps {
   token: string;
@@ -40,6 +41,7 @@ export default function AdminPromoPanel({
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingDeletePromo, setPendingDeletePromo] = useState<PromoCode | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -199,8 +201,13 @@ export default function AdminPromoPanel({
     }
   }
 
-  async function handleDelete(promo: PromoCode) {
-    if (!window.confirm(`Hapus permanen kode promo "${promo.code}"?`)) return;
+  function handleDelete(promo: PromoCode) {
+    setPendingDeletePromo(promo);
+  }
+
+  async function confirmDeletePromo() {
+    if (!pendingDeletePromo) return;
+    const promo = pendingDeletePromo;
     setBusyId(promo.id);
     try {
       const res = await fetch(`/api/admin/promos?id=${encodeURIComponent(promo.id)}`, {
@@ -216,6 +223,7 @@ export default function AdminPromoPanel({
       onFeedback({ type: 'success', text: `Kode promo ${promo.code} dihapus.` });
     } finally {
       setBusyId(null);
+      setPendingDeletePromo(null);
     }
   }
 
@@ -826,6 +834,16 @@ export default function AdminPromoPanel({
           </div>
         </div>
       )}
+      <LuxuryConfirmModal
+        open={Boolean(pendingDeletePromo)}
+        title={`Hapus Kode Promo "${pendingDeletePromo?.code || ''}"?`}
+        message={`Kode promo "${pendingDeletePromo?.code || ''}" akan dihapus permanen dan tidak bisa digunakan lagi oleh buyer di Checkout.`}
+        confirmLabel="Ya, Hapus Promo"
+        variant="danger"
+        busy={busyId !== null}
+        onConfirm={confirmDeletePromo}
+        onCancel={() => setPendingDeletePromo(null)}
+      />
     </div>
   );
 }

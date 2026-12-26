@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { formatIDR } from '@/lib/pricing';
 import type { GameCategory, GameItem, ItemGameRateConfig } from '@/lib/types';
+import LuxuryConfirmModal from './LuxuryConfirmModal';
 
 interface AdminCategoryManagerProps {
   token: string;
@@ -56,6 +57,12 @@ export default function AdminCategoryManager({
   const [uploading, setUploading] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   // Auto-Import dari Link Game Roblox
   const [robloxLink, setRobloxLink] = useState('');
@@ -326,42 +333,48 @@ export default function AdminCategoryManager({
     }
   }
 
-  async function handleDelete(cat: GameCategory) {
+  function handleDelete(cat: GameCategory) {
     const count = itemsState.filter(
       (i) => i.game.trim().toLowerCase() === cat.name.trim().toLowerCase()
     ).length;
-    const msg =
-      count > 0
-        ? `Hapus kategori "${cat.name}" BESERTA seluruh ${count} item di dalamnya?`
-        : `Hapus permanen kategori "${cat.name}"?`;
-    if (!window.confirm(msg)) return;
-    setBusyId(cat.id);
-    try {
-      const res = await fetch(
-        `/api/admin/categories?id=${encodeURIComponent(cat.id)}&deleteItems=true`,
-        {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
+    setConfirmState({
+      title: `Hapus Kategori "${cat.name}"?`,
+      message:
+        count > 0
+          ? `Tindakan ini akan menghapus kategori "${cat.name}" BESERTA seluruh ${count} item game di dalamnya secara permanen.`
+          : `Kategori "${cat.name}" akan dihapus permanen dari daftar kategori toko.`,
+      confirmLabel: count > 0 ? `Ya, Hapus Kategori & ${count} Item` : 'Ya, Hapus Kategori',
+      onConfirm: async () => {
+        setBusyId(cat.id);
+        try {
+          const res = await fetch(
+            `/api/admin/categories?id=${encodeURIComponent(cat.id)}&deleteItems=true`,
+            {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${token}` },
+            }
+          );
+          const json = (await res.json()) as {
+            categories?: GameCategory[];
+            gameItems?: GameItem[];
+            error?: string;
+          };
+          if (res.ok && Array.isArray(json.categories)) {
+            onCategoriesChange(json.categories, json.gameItems);
+            onFeedback({
+              type: 'success',
+              text:
+                count > 0
+                  ? `Kategori "${cat.name}" dan ${count} item di dalamnya berhasil dihapus.`
+                  : `Kategori "${cat.name}" dihapus.`,
+            });
+          }
+        } finally {
+          setBusyId(null);
+          setConfirmState(null);
         }
-      );
-      const json = (await res.json()) as {
-        categories?: GameCategory[];
-        gameItems?: GameItem[];
-        error?: string;
-      };
-      if (res.ok && Array.isArray(json.categories)) {
-        onCategoriesChange(json.categories, json.gameItems);
-        onFeedback({
-          type: 'success',
-          text:
-            count > 0
-              ? `Kategori "${cat.name}" dan ${count} item di dalamnya berhasil dihapus.`
-              : `Kategori "${cat.name}" dihapus.`,
-        });
-      }
-    } finally {
-      setBusyId(null);
-    }
+      },
+    });
   }
 
   // Deteksi grup item yatim (ada di Katalog Item tapi kategorinya tidak ada di Daftar Kategori)
@@ -418,35 +431,42 @@ export default function AdminCategoryManager({
     }
   }
 
-  async function handleDeleteOrphanItems(gameName: string, count: number) {
-    if (!window.confirm(`Hapus permanen seluruh ${count} item milik "${gameName}"?`)) return;
-    setBusyId(`del-orphan-${gameName}`);
-    try {
-      const res = await fetch('/api/admin/categories', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ action: 'delete_orphan_items', gameName }),
-      });
-      const json = (await res.json()) as {
-        categories?: GameCategory[];
-        gameItems?: GameItem[];
-        error?: string;
-      };
-      if (res.ok && Array.isArray(json.gameItems)) {
-        onCategoriesChange(json.categories || categories, json.gameItems);
-        onFeedback({
-          type: 'success',
-          text: `Seluruh ${count} item "${gameName}" berhasil dibersihkan.`,
-        });
-      } else {
-        onFeedback({ type: 'error', text: json.error || 'Gagal menghapus item.' });
-      }
-    } finally {
-      setBusyId(null);
-    }
+  function handleDeleteOrphanItems(gameName: string, count: number) {
+    setConfirmState({
+      title: `Hapus ${count} Item Tanpa Kategori?`,
+      message: `Seluruh ${count} item milik "${gameName}" akan dihapus permanen dari Katalog Item.`,
+      confirmLabel: `Ya, Hapus ${count} Item`,
+      onConfirm: async () => {
+        setBusyId(`del-orphan-${gameName}`);
+        try {
+          const res = await fetch('/api/admin/categories', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ action: 'delete_orphan_items', gameName }),
+          });
+          const json = (await res.json()) as {
+            categories?: GameCategory[];
+            gameItems?: GameItem[];
+            error?: string;
+          };
+          if (res.ok && Array.isArray(json.gameItems)) {
+            onCategoriesChange(json.categories || categories, json.gameItems);
+            onFeedback({
+              type: 'success',
+              text: `Seluruh ${count} item "${gameName}" berhasil dibersihkan.`,
+            });
+          } else {
+            onFeedback({ type: 'error', text: json.error || 'Gagal menghapus item.' });
+          }
+        } finally {
+          setBusyId(null);
+          setConfirmState(null);
+        }
+      },
+    });
   }
 
   return (
@@ -1119,6 +1139,16 @@ export default function AdminCategoryManager({
           </div>
         </div>
       )}
+      <LuxuryConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant="danger"
+        busy={busyId !== null}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

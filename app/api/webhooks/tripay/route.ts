@@ -56,19 +56,40 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.status === 'PAID' && order.status === 'pending_payment') {
-      // Validasi nominal — toleransi 1% untuk perbedaan rounding antara
-      // kalkulasi BloxFi dan Tripay. Keamanan utama tetap dari HMAC-SHA256 di atas.
-      if (typeof payload.total_amount === 'number') {
-        const tolerance = Math.ceil(order.totalAmount * 0.01); // 1%
-        if (payload.total_amount < order.totalAmount - tolerance) {
-          console.warn(
-            `[BloxFi] Webhook amount mismatch: expected ${order.totalAmount}, received ${payload.total_amount} for ${order.invoiceCode}`
-          );
-          return NextResponse.json(
-            { error: 'Nominal pembayaran tidak sesuai dengan total invoice.' },
-            { status: 400 }
-          );
-        }
+      // Verifikasi ketat nominal & referensi Tripay (anti underpayment / manipulasi)
+      if (typeof payload.total_amount !== 'number' || !Number.isFinite(payload.total_amount)) {
+        console.warn(`[BloxFi] Webhook missing total_amount for ${order.invoiceCode}`);
+        return NextResponse.json(
+          { error: 'Nominal total_amount wajib dikirim oleh gateway.' },
+          { status: 400 }
+        );
+      }
+
+      // Toleransi pembulatan maksimal Rp 100 (bukan 1% agar transaksi besar tetap ketat)
+      const maxRoundingTolerance = 100;
+      if (payload.total_amount < order.totalAmount - maxRoundingTolerance) {
+        console.warn(
+          `[BloxFi] Webhook amount mismatch: expected ${order.totalAmount}, received ${payload.total_amount} for ${order.invoiceCode}`
+        );
+        return NextResponse.json(
+          { error: 'Nominal pembayaran tidak sesuai dengan total invoice.' },
+          { status: 400 }
+        );
+      }
+
+      if (
+        payload.reference &&
+        order.paymentReference &&
+        order.paymentReference !== order.invoiceCode &&
+        payload.reference !== order.paymentReference
+      ) {
+        console.warn(
+          `[BloxFi] Webhook reference mismatch: expected ${order.paymentReference}, received ${payload.reference} for ${order.invoiceCode}`
+        );
+        return NextResponse.json(
+          { error: 'Referensi transaksi Tripay tidak cocok.' },
+          { status: 400 }
+        );
       }
 
       const now = new Date().toISOString();

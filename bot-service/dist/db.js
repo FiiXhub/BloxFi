@@ -212,12 +212,24 @@ export async function getConfig() {
     const r = await getPool().query('SELECT * FROM wa_config WHERE id=1');
     return r.rows[0] ?? {};
 }
+const ALLOWED_CONFIG_COLUMNS = new Set([
+    'bot_phone',
+    'group_jid',
+    'expired_group_jid',
+    'log_group_jid',
+    'notify_new_order',
+    'notify_complete',
+    'notify_expired',
+    'notify_log',
+    'is_connected',
+    'connected_at',
+]);
 export async function updateConfig(patch) {
-    const keys = Object.keys(patch);
-    if (!keys.length)
+    const entries = Object.entries(patch).filter(([k]) => ALLOWED_CONFIG_COLUMNS.has(k));
+    if (!entries.length)
         return;
-    const sets = keys.map((k, i) => `${k}=$${i + 1}`).join(',');
-    await getPool().query(`UPDATE wa_config SET ${sets},updated_at=NOW() WHERE id=1`, Object.values(patch));
+    const sets = entries.map(([k], i) => `${k}=$${i + 1}`).join(',');
+    await getPool().query(`UPDATE wa_config SET ${sets},updated_at=NOW() WHERE id=1`, entries.map(([, v]) => v));
 }
 export async function listWaAdmins() {
     const r = await getPool().query('SELECT phone, name, role, permissions, updated_at FROM wa_admins ORDER BY updated_at ASC');

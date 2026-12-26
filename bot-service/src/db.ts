@@ -241,11 +241,27 @@ export async function getConfig(): Promise<any> {
   return r.rows[0] ?? {};
 }
 
+const ALLOWED_CONFIG_COLUMNS = new Set([
+  'bot_phone',
+  'group_jid',
+  'expired_group_jid',
+  'log_group_jid',
+  'notify_new_order',
+  'notify_complete',
+  'notify_expired',
+  'notify_log',
+  'is_connected',
+  'connected_at',
+]);
+
 export async function updateConfig(patch: Record<string, any>): Promise<void> {
-  const keys = Object.keys(patch);
-  if (!keys.length) return;
-  const sets = keys.map((k, i) => `${k}=$${i + 1}`).join(',');
-  await getPool().query(`UPDATE wa_config SET ${sets},updated_at=NOW() WHERE id=1`, Object.values(patch));
+  const entries = Object.entries(patch).filter(([k]) => ALLOWED_CONFIG_COLUMNS.has(k));
+  if (!entries.length) return;
+  const sets = entries.map(([k], i) => `${k}=$${i + 1}`).join(',');
+  await getPool().query(
+    `UPDATE wa_config SET ${sets},updated_at=NOW() WHERE id=1`,
+    entries.map(([, v]) => v)
+  );
 }
 
 export interface WaAdminRecord {
