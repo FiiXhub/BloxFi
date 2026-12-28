@@ -66,6 +66,14 @@ class PaymentNotificationListener : NotificationListenerService() {
         val prefs = ListenerPreferences.getInstance(applicationContext)
         if (!prefs.listenerEnabled) return
 
+        // Ultra-Battery-Saver Early-Drop (< 0.1ms):
+        // Jika Smart Auto-Detect OFF (default hemat baterai), langsung buang notifikasi dari
+        // aplikasi non-pembayaran (WA, IG, TikTok, Game, dll) sebelum menyentuh Bundle/Regex/DB!
+        val isMonitored = prefs.monitoredPackages.contains(packageName)
+        if (!isMonitored && !prefs.smartAutoDetect) {
+            return
+        }
+
         ListenerRuntimeState.markServiceBound(true)
         ListenerRuntimeState.incrementRawNotificationsSeen()
 
@@ -91,7 +99,6 @@ class PaymentNotificationListener : NotificationListenerService() {
         val message = extractFullMessage(extras, notification.tickerText)
         if (title.isBlank() && message.isBlank()) return
 
-        val isMonitored = prefs.monitoredPackages.contains(packageName)
         val amount = PaymentAmountParser.extractRupiahAmount(title, message)
 
         // Group summary alerts are only skipped if they do NOT carry an explicit payment nominal

@@ -69,6 +69,23 @@ object WebhookClient {
         return postSignedJson(webhookUrl, apiKey, webhookSecret, jsonPayload)
     }
 
+    /**
+     * 1-Klik Sync konfigurasi Multi-QR Merchant & daftar aplikasi pembayaran dari server BloxFi.
+     */
+    fun syncConfig(
+        webhookUrl: String,
+        apiKey: String,
+        webhookSecret: String
+    ): WebhookSendResult {
+        val syncUrl = webhookUrl.trim().trimEnd('/') + "/sync"
+        val jsonPayload = JSONObject().apply {
+            put("action", "sync")
+            put("package_name", "id.bloxfi.adminlistener")
+        }.toString()
+
+        return postSignedJson(syncUrl, apiKey, webhookSecret, jsonPayload)
+    }
+
     private fun postSignedJson(
         webhookUrl: String,
         apiKey: String,

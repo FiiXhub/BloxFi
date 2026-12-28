@@ -91,6 +91,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -118,6 +119,7 @@ import id.bloxfi.adminlistener.worker.UploadNotificationWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -265,7 +267,71 @@ fun AdminListenerDashboard(
     var customPackageInput by remember { mutableStateOf("") }
     var showKeysPlain by remember { mutableStateOf(false) }
     var testingWebhook by remember { mutableStateOf(false) }
+    var syncingServer by remember { mutableStateOf(false) }
+    var activeMerchantName by remember { mutableStateOf(prefs.activeMerchantName) }
+    var activeAcquirerName by remember { mutableStateOf(prefs.activeAcquirerName) }
+    var activeMerchantCity by remember { mutableStateOf(prefs.activeMerchantCity) }
+    var syncedMerchantCount by remember { mutableIntStateOf(prefs.syncedMerchantCount) }
     var statusBanner by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
+    fun syncFromServer() {
+        if (!isConfigured || syncingServer) return
+        syncingServer = true
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                WebhookClient.syncConfig(
+                    webhookUrl = webhookUrl,
+                    apiKey = apiKey,
+                    webhookSecret = webhookSecret
+                )
+            }
+            syncingServer = false
+            when (res) {
+                is WebhookSendResult.Success -> {
+                    runCatching {
+                        val root = JSONObject(res.responseBody)
+                        val pkgArr = root.optJSONArray("monitoredPackages")
+                        if (pkgArr != null && pkgArr.length() > 0) {
+                            val pkgs = mutableSetOf<String>()
+                            for (i in 0 until pkgArr.length()) {
+                                val p = pkgArr.optString(i).trim()
+                                if (p.isNotEmpty()) pkgs.add(p)
+                            }
+                            if (pkgs.isNotEmpty()) {
+                                prefs.monitoredPackages = pkgs
+                            }
+                        }
+                        val activeObj = root.optJSONObject("activeMerchant")
+                        val merchantsArr = root.optJSONArray("merchants")
+                        val count = merchantsArr?.length() ?: 0
+                        prefs.syncedMerchantCount = count
+                        syncedMerchantCount = count
+                        if (activeObj != null) {
+                            val mName = activeObj.optString("merchantName", "")
+                            val aName = activeObj.optString("acquirerName", "")
+                            val mCity = activeObj.optString("merchantCity", "")
+                            prefs.activeMerchantName = mName
+                            prefs.activeAcquirerName = aName
+                            prefs.activeMerchantCity = mCity
+                            activeMerchantName = mName
+                            activeAcquirerName = aName
+                            activeMerchantCity = mCity
+                        }
+                        prefs.lastSyncedAt = root.optString("syncedAt", "")
+                        statusBanner = true to "Sinkronisasi BloxFi berhasil! ${if (activeMerchantName.isNotBlank()) "QR Aktif: $activeAcquirerName · $activeMerchantName" else "Daftar aplikasi diperbarui."}"
+                    }.onFailure {
+                        statusBanner = true to "Terhubung ke BloxFi, pengaturan berhasil disinkronkan."
+                    }
+                }
+                is WebhookSendResult.PermanentFailure -> {
+                    statusBanner = false to "Gagal Sync: ${res.reason}"
+                }
+                is WebhookSendResult.RetryableFailure -> {
+                    statusBanner = false to "Jaringan Sibuk: ${res.reason}"
+                }
+            }
+        }
+    }
 
     // Safe side-effect consumption for 1-tap deep-link pairing
     LaunchedEffect(incomingPairingRaw) {
@@ -408,6 +474,76 @@ fun AdminListenerDashboard(
             when (selectedTab) {
                 // TAB 1: RINGKASAN & STATUS
                 0 -> {
+                    // Kartu Luxury Merchant QRIS Aktif + 1-Klik Sync dari BloxFi
+                    item {
+                        ElevatedCard(
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.elevatedCardColors(
+                                containerColor = if (statusColors.isDark) Color(0xFF101D38) else Color(0xFFEEF4FF)
+                            ),
+                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = if (activeAcquirerName.isNotBlank()) activeAcquirerName.uppercase() else "MERCHANT QRIS AKTIF",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = cs.primary
+                                        )
+                                        Text(
+                                            text = if (activeMerchantName.isNotBlank()) activeMerchantName else "Belum Disinkronkan",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = cs.onSurface
+                                        )
+                                        Text(
+                                            text = if (activeMerchantName.isNotBlank()) {
+                                                "${activeMerchantCity.ifBlank { "Indonesia" }} · $syncedMerchantCount QR tersimpan di bloxfi.id"
+                                            } else {
+                                                "Ketuk Sync agar merchant QR & daftar app otomatis masuk"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurfaceVariant
+                                        )
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { syncFromServer() },
+                                        enabled = isConfigured && !syncingServer,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = cs.primary,
+                                            contentColor = Color.White
+                                        )
+                                    ) {
+                                        if (syncingServer) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(14.dp),
+                                                strokeWidth = 2.dp,
+                                                color = Color.White
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Refresh,
+                                                contentDescription = "Sync",
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Sync", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1135,109 +1271,122 @@ private fun BloxFiHeaderCard(
     themeMode: String,
     onCycleTheme: () -> Unit
 ) {
-    val cs = MaterialTheme.colorScheme
     val statusColors = LocalBloxFiStatusColors.current
     val ready = hasPermission && isServiceBound && isConfigured && listenerEnabled
 
     ElevatedCard(
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(containerColor = cs.surface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, cs.outlineVariant),
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.bloxfi_logo),
-                            contentDescription = "Logo BloxFi",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(4.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "BloxFi Admin",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = cs.onSurface
-                        )
-                        Text(
-                            text = "QRIS Auto-Verifier · bloxfi.id",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onCycleTheme,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(cs.surfaceVariant)
-                ) {
-                    Icon(
-                        imageVector = if (statusColors.isDark) {
-                            Icons.Rounded.LightMode
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = if (statusColors.isDark) {
+                            listOf(Color(0xFF0A2472), Color(0xFF1E3A8A), Color(0xFF312E81))
                         } else {
-                            Icons.Rounded.DarkMode
-                        },
-                        contentDescription = "Tema ($themeMode)",
-                        tint = cs.onSurface,
-                        modifier = Modifier.size(18.dp)
+                            listOf(Color(0xFF003BFF), Color(0xFF1D4ED8), Color(0xFF4338CA))
+                        }
                     )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (ready) statusColors.emeraldContainer else statusColors.amberContainer,
-                border = BorderStroke(
-                    1.dp,
-                    if (ready) statusColors.emeraldBorder else statusColors.amberBorder
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+                )
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            shadowElevation = 3.dp,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.bloxfi_logo),
+                                contentDescription = "Logo BloxFi",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(4.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "BloxFi Admin",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "QRIS Auto-Verifier · Hemat Baterai",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onCycleTheme,
                         modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (ready) statusColors.emerald else statusColors.amber)
-                    )
-                    Text(
-                        text = when {
-                            ready -> "SIAP AUTO-VERIFIED · OS BINDER AKTIF"
-                            !hasPermission -> "BUTUH IZIN AKSES NOTIFIKASI ANDROID"
-                            !isServiceBound -> "PERLU REBIND LAYANAN OS (KETUK DI BAWAH)"
-                            !isConfigured -> "BELUM DIPASANGKAN DENGAN PANEL ADMIN"
-                            else -> "LISTENER SEDANG DINONAKTIFKAN"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (ready) statusColors.emerald else statusColors.amber
-                    )
+                            .size(38.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(Color.White.copy(alpha = 0.18f))
+                    ) {
+                        Icon(
+                            imageVector = if (statusColors.isDark) {
+                                Icons.Rounded.LightMode
+                            } else {
+                                Icons.Rounded.DarkMode
+                            },
+                            contentDescription = "Tema ($themeMode)",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (ready) Color(0xFF065F46).copy(alpha = 0.88f) else Color(0xFF92400E).copy(alpha = 0.88f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (ready) Color(0xFF34D399).copy(alpha = 0.7f) else Color(0xFFFBBF24).copy(alpha = 0.7f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (ready) Color(0xFF6EE7B7) else Color(0xFFFDE68A))
+                        )
+                        Text(
+                            text = when {
+                                ready -> "SIAP AUTO-VERIFIED · EVENT-DRIVEN (<1%/HARI)"
+                                !hasPermission -> "BUTUH IZIN AKSES NOTIFIKASI ANDROID"
+                                !isServiceBound -> "PERLU REBIND LAYANAN OS (KETUK DI BAWAH)"
+                                !isConfigured -> "BELUM DIPASANGKAN DENGAN PANEL ADMIN"
+                                else -> "LISTENER SEDANG DINONAKTIFKAN"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }

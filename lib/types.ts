@@ -168,13 +168,31 @@ export interface OperatingSchedule {
   closedMessage: string;
 }
 
+export interface QrisProfile {
+  id: string;
+  label: string;
+  staticQrisString: string;
+  merchantName: string;
+  merchantCity: string;
+  acquirerName: string;
+  acquirerCode: string;
+  nmid: string;
+  recommendedPackages: string[];
+  createdAt: string;
+}
+
 export interface DirectQrisConfig {
   enabled: boolean;
   staticQrisString: string;
   merchantName: string;
   merchantCity: string;
+  acquirerName?: string;
+  acquirerCode?: string;
+  nmid?: string;
   channelName: string;
   useUniqueCode: boolean;
+  profiles?: QrisProfile[];
+  activeProfileId?: string | null;
 }
 
 export interface AndroidListenerConfig {

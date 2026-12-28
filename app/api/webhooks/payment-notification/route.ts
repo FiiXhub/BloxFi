@@ -66,9 +66,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'x-api-key tidak valid.' }, { status: 401 });
     }
 
-    // Validasi timestamp replay window (±5 menit)
+    // Validasi timestamp replay window (±5 menit, mendukung milidetik & detik)
     const tsNum = Number(timestampHeader);
-    if (!timestampHeader || !Number.isFinite(tsNum) || Math.abs(Date.now() - tsNum) > 5 * 60 * 1000) {
+    const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+    if (!timestampHeader || !Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
       return NextResponse.json(
         { error: 'Timestamp webhook tidak valid atau kedaluwarsa.' },
         { status: 401 }

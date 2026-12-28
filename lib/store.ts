@@ -361,16 +361,46 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
       : [],
     directQris: (() => {
       const dq = (cfg.direct_qris ?? null) as Record<string, unknown> | null;
+      const rawProfiles = Array.isArray(dq?.profiles)
+        ? (dq.profiles as NonNullable<StoreSettings['directQris']>['profiles']) || []
+        : [];
+      const legacyStatic = typeof dq?.staticQrisString === 'string' ? dq.staticQrisString : '';
+      let profiles = [...rawProfiles];
+      if (profiles.length === 0 && legacyStatic.trim()) {
+        profiles = [
+          {
+            id: 'qris-default',
+            label: typeof dq?.merchantName === 'string' && dq.merchantName ? dq.merchantName : 'QRIS Utama',
+            staticQrisString: legacyStatic,
+            merchantName: typeof dq?.merchantName === 'string' ? dq.merchantName : 'Merchant QRIS',
+            merchantCity: typeof dq?.merchantCity === 'string' ? dq.merchantCity : 'Indonesia',
+            acquirerName: typeof dq?.acquirerName === 'string' && dq.acquirerName ? dq.acquirerName : 'QRIS Merchant Nasional',
+            acquirerCode: typeof dq?.acquirerCode === 'string' && dq.acquirerCode ? dq.acquirerCode : 'qris',
+            nmid: typeof dq?.nmid === 'string' ? dq.nmid : '',
+            recommendedPackages: [],
+            createdAt: new Date().toISOString(),
+          },
+        ];
+      }
+      const rawActiveId = typeof dq?.activeProfileId === 'string' ? dq.activeProfileId : null;
+      const activeProfile =
+        profiles.find((p) => p.id === rawActiveId) || profiles[0] || null;
+
       return {
         enabled: Boolean(dq?.enabled),
-        staticQrisString: typeof dq?.staticQrisString === 'string' ? dq.staticQrisString : '',
-        merchantName: typeof dq?.merchantName === 'string' ? dq.merchantName : '',
-        merchantCity: typeof dq?.merchantCity === 'string' ? dq.merchantCity : '',
+        staticQrisString: activeProfile?.staticQrisString || legacyStatic,
+        merchantName: activeProfile?.merchantName || (typeof dq?.merchantName === 'string' ? dq.merchantName : ''),
+        merchantCity: activeProfile?.merchantCity || (typeof dq?.merchantCity === 'string' ? dq.merchantCity : ''),
+        acquirerName: activeProfile?.acquirerName || (typeof dq?.acquirerName === 'string' ? dq.acquirerName : ''),
+        acquirerCode: activeProfile?.acquirerCode || (typeof dq?.acquirerCode === 'string' ? dq.acquirerCode : 'qris'),
+        nmid: activeProfile?.nmid || (typeof dq?.nmid === 'string' ? dq.nmid : ''),
         channelName:
           typeof dq?.channelName === 'string' && dq.channelName.trim()
             ? dq.channelName.trim()
             : 'QRIS Langsung (0% Fee)',
         useUniqueCode: dq?.useUniqueCode !== false,
+        profiles,
+        activeProfileId: activeProfile?.id || null,
       };
     })(),
     androidListener: (() => {

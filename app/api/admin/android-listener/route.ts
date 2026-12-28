@@ -12,6 +12,7 @@ import {
 } from '@/lib/qris-emvco';
 import { sanitizePlainText } from '@/lib/security';
 import { readDatabase, writeDatabase } from '@/lib/store';
+import type { QrisProfile } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +26,25 @@ function maskSecret(val: string | null): string {
   return `${val.slice(0, 6)}••••••••${val.slice(-4)}`;
 }
 
+function syncActiveFields(
+  dq: NonNullable<Awaited<ReturnType<typeof readDatabase>>['settings']['directQris']>
+) {
+  const profiles = dq.profiles || [];
+  const active =
+    profiles.find((p) => p.id === dq.activeProfileId) || profiles[0] || null;
+
+  dq.activeProfileId = active ? active.id : null;
+  dq.staticQrisString = active ? active.staticQrisString : '';
+  dq.merchantName = active ? active.merchantName : '';
+  dq.merchantCity = active ? active.merchantCity : '';
+  dq.acquirerName = active ? active.acquirerName : '';
+  dq.acquirerCode = active ? active.acquirerCode : 'qris';
+  dq.nmid = active ? active.nmid : '';
+  if (!active) {
+    dq.enabled = false;
+  }
+}
+
 export async function GET(req: NextRequest) {
   if (!checkAuth(req)) {
     return NextResponse.json({ error: 'Akses ditolak.' }, { status: 401 });
@@ -33,6 +53,25 @@ export async function GET(req: NextRequest) {
   const db = await readDatabase();
   const dq = db.settings.directQris!;
   const al = db.settings.androidListener!;
+
+  // Enrich legacy profiles if acquirerName is missing
+  const profiles: QrisProfile[] = (dq.profiles || []).map((p) => {
+    if (!p.acquirerName || p.acquirerCode === 'qris') {
+      const parsed = parseAndValidateQris(p.staticQrisString);
+      if (parsed.valid) {
+        return {
+          ...p,
+          merchantName: parsed.merchantName,
+          merchantCity: parsed.merchantCity,
+          acquirerName: parsed.acquirerName,
+          acquirerCode: parsed.acquirerCode,
+          nmid: parsed.nmid,
+          recommendedPackages: parsed.recommendedPackages,
+        };
+      }
+    }
+    return p;
+  });
 
   const apiKey = decryptSecret(al.encryptedApiKey);
   const webhookSecret = decryptSecret(al.encryptedWebhookSecret);
@@ -59,8 +98,13 @@ export async function GET(req: NextRequest) {
       staticQrisString: dq.staticQrisString,
       merchantName: dq.merchantName,
       merchantCity: dq.merchantCity,
+      acquirerName: dq.acquirerName || '',
+      acquirerCode: dq.acquirerCode || 'qris',
+      nmid: dq.nmid || '',
       channelName: dq.channelName,
       useUniqueCode: dq.useUniqueCode,
+      activeProfileId: dq.activeProfileId || (profiles[0]?.id ?? null),
+      profiles,
     },
     androidListener: {
       enabled: al.enabled,
@@ -82,7 +126,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
-      action?: 'rotate_keys' | 'save_config' | 'test_dynamic_qr';
+      action?:
+        | 'rotate_keys'
+        | 'save_config'
+        | 'test_dynamic_qr'
+        | 'add_qris_profile'
+        | 'set_active_qris'
+        | 'delete_qris_profile';
       directQris?: {
         enabled?: boolean;
         staticQrisString?: string;
@@ -93,12 +143,18 @@ export async function POST(req: NextRequest) {
         enabled?: boolean;
         monitoredPackages?: string[];
       };
+      profileId?: string;
+      staticQrisString?: string;
+      label?: string;
+      setActive?: boolean;
+      autoLinkPackages?: boolean;
       testAmount?: number;
     };
 
     const db = await readDatabase();
     const dq = db.settings.directQris!;
     const al = db.settings.androidListener!;
+    if (!Array.isArray(dq.profiles)) dq.profiles = [];
 
     if (body.action === 'rotate_keys') {
       const newApiKey = `blx_api_${crypto.randomBytes(24).toString('hex')}`;
@@ -124,9 +180,121 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (body.action === 'add_qris_profile') {
+      const raw = (body.staticQrisString || '').trim();
+      const parsed = parseAndValidateQris(raw);
+      if (!parsed.valid) {
+        return NextResponse.json(
+          { error: parsed.error || 'QRIS statis tidak valid.' },
+          { status: 400 }
+        );
+      }
+
+      // Cek apakah QRIS identik sudah tersimpan
+      const existing = dq.profiles.find(
+        (p) => p.staticQrisString === parsed.normalizedStatic
+      );
+
+      let targetProfile: QrisProfile;
+      if (existing) {
+        existing.label = body.label?.trim()
+          ? sanitizePlainText(body.label, 50)
+          : existing.label;
+        existing.merchantName = parsed.merchantName;
+        existing.merchantCity = parsed.merchantCity;
+        existing.acquirerName = parsed.acquirerName;
+        existing.acquirerCode = parsed.acquirerCode;
+        existing.nmid = parsed.nmid;
+        existing.recommendedPackages = parsed.recommendedPackages;
+        targetProfile = existing;
+      } else {
+        targetProfile = {
+          id: `qris-${crypto.randomBytes(5).toString('hex')}`,
+          label: body.label?.trim()
+            ? sanitizePlainText(body.label, 50)
+            : `${parsed.acquirerName} · ${parsed.merchantName}`.slice(0, 50),
+          staticQrisString: parsed.normalizedStatic,
+          merchantName: parsed.merchantName,
+          merchantCity: parsed.merchantCity,
+          acquirerName: parsed.acquirerName,
+          acquirerCode: parsed.acquirerCode,
+          nmid: parsed.nmid,
+          recommendedPackages: parsed.recommendedPackages,
+          createdAt: new Date().toISOString(),
+        };
+        dq.profiles.unshift(targetProfile);
+      }
+
+      if (body.setActive !== false || !dq.activeProfileId) {
+        dq.activeProfileId = targetProfile.id;
+      }
+
+      // Auto-link recommended Android packages agar langsung dipantau
+      if (body.autoLinkPackages !== false && targetProfile.recommendedPackages.length > 0) {
+        al.monitoredPackages = Array.from(
+          new Set([...al.monitoredPackages, ...targetProfile.recommendedPackages])
+        ).slice(0, 60);
+      }
+
+      syncActiveFields(dq);
+      await writeDatabase(db);
+
+      return NextResponse.json({
+        added: true,
+        profile: targetProfile,
+        directQris: dq,
+        monitoredPackages: al.monitoredPackages,
+      });
+    }
+
+    if (body.action === 'set_active_qris') {
+      const target = dq.profiles.find((p) => p.id === body.profileId);
+      if (!target) {
+        return NextResponse.json({ error: 'Profil QRIS tidak ditemukan.' }, { status: 404 });
+      }
+      dq.activeProfileId = target.id;
+      if (body.autoLinkPackages !== false && target.recommendedPackages.length > 0) {
+        al.monitoredPackages = Array.from(
+          new Set([...al.monitoredPackages, ...target.recommendedPackages])
+        ).slice(0, 60);
+      }
+      syncActiveFields(dq);
+      await writeDatabase(db);
+
+      return NextResponse.json({
+        activated: true,
+        directQris: dq,
+        monitoredPackages: al.monitoredPackages,
+      });
+    }
+
+    if (body.action === 'delete_qris_profile') {
+      const before = dq.profiles.length;
+      dq.profiles = dq.profiles.filter((p) => p.id !== body.profileId);
+      if (dq.profiles.length === before) {
+        return NextResponse.json({ error: 'Profil QRIS tidak ditemukan.' }, { status: 404 });
+      }
+      if (dq.activeProfileId === body.profileId) {
+        dq.activeProfileId = dq.profiles[0]?.id ?? null;
+      }
+      syncActiveFields(dq);
+      await writeDatabase(db);
+
+      return NextResponse.json({
+        deleted: true,
+        directQris: dq,
+      });
+    }
+
     if (body.action === 'test_dynamic_qr') {
-      const source = body.directQris?.staticQrisString?.trim() || dq.staticQrisString;
-      const amt = Math.max(100, Math.round(Number(body.testAmount) || 15123));
+      const targetProfile = body.profileId
+        ? dq.profiles.find((p) => p.id === body.profileId)
+        : dq.profiles.find((p) => p.id === dq.activeProfileId) || dq.profiles[0];
+      const source =
+        targetProfile?.staticQrisString ||
+        body.directQris?.staticQrisString?.trim() ||
+        dq.staticQrisString;
+      const amt = Math.max(100, Math.round(Number(body.testAmount) || 15147));
       const parsed = parseAndValidateQris(source);
       if (!parsed.valid) {
         return NextResponse.json({ error: parsed.error }, { status: 400 });
@@ -136,6 +304,9 @@ export async function POST(req: NextRequest) {
         ok: true,
         merchantName: parsed.merchantName,
         merchantCity: parsed.merchantCity,
+        acquirerName: parsed.acquirerName,
+        acquirerCode: parsed.acquirerCode,
+        nmid: parsed.nmid,
         amount: amt,
         dynamicQr,
       });
@@ -143,27 +314,10 @@ export async function POST(req: NextRequest) {
 
     if (body.action === 'save_config') {
       if (body.directQris) {
-        const rawStatic = (body.directQris.staticQrisString ?? dq.staticQrisString).trim();
-        if (rawStatic) {
-          const parsed = parseAndValidateQris(rawStatic);
-          if (!parsed.valid) {
-            return NextResponse.json(
-              { error: parsed.error || 'String QRIS statis tidak valid.' },
-              { status: 400 }
-            );
-          }
-          dq.staticQrisString = parsed.normalizedStatic;
-          dq.merchantName = parsed.merchantName;
-          dq.merchantCity = parsed.merchantCity;
-        } else {
-          dq.staticQrisString = '';
-          dq.merchantName = '';
-          dq.merchantCity = '';
-        }
         if (typeof body.directQris.enabled === 'boolean') {
           if (body.directQris.enabled && !dq.staticQrisString) {
             return NextResponse.json(
-              { error: 'Isi dan validasi string QRIS statis terlebih dahulu sebelum mengaktifkan.' },
+              { error: 'Upload minimal 1 foto QRIS Merchant terlebih dahulu sebelum mengaktifkan.' },
               { status: 400 }
             );
           }
@@ -192,6 +346,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      syncActiveFields(dq);
       await writeDatabase(db);
       return NextResponse.json({
         saved: true,
