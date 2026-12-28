@@ -14,8 +14,10 @@ import {
   Clock,
   Copy,
   Loader2,
+  MessageCircle,
   RefreshCw,
   Send,
+  ShieldCheck,
   Star,
   User,
 } from 'lucide-react';
@@ -55,7 +57,7 @@ interface PublicOrder {
   subtotal: number;
   paymentFee: number;
   totalAmount: number;
-  paymentGateway: 'midtrans' | 'tripay';
+  paymentGateway: 'midtrans' | 'tripay' | 'qris_direct';
   paymentChannelCode: string;
   paymentChannelName: string;
   paymentReference: string;
@@ -296,6 +298,7 @@ export default function InvoicePage() {
 
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [review, setReview] = useState<PublicReview | null>(null);
+  const [adminWhatsappUrl, setAdminWhatsappUrl] = useState('https://wa.me/6285157736502');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -319,6 +322,7 @@ export default function InvoicePage() {
       const json = (await res.json()) as {
         order?: PublicOrder;
         review?: PublicReview | null;
+        whatsappUrl?: string;
         error?: string;
       };
       if (!res.ok || !json.order) {
@@ -328,6 +332,9 @@ export default function InvoicePage() {
       } else {
         setOrder(json.order);
         setReview(json.review || null);
+        if (json.whatsappUrl) {
+          setAdminWhatsappUrl(json.whatsappUrl);
+        }
       }
     } catch {
       if (!silent) setError('Gagal memuat data invoice.');
@@ -350,7 +357,14 @@ export default function InvoicePage() {
     // Interval berbeda berdasarkan status:
     // pending_payment → 15 detik (tunggu user bayar)
     // paid / processing → 6 detik (dispatch sedang berjalan)
-    const intervalMs = order.status === 'pending_payment' ? 15_000 : 6_000;
+    const isDirectQris =
+      order.paymentGateway === 'qris_direct' || order.paymentChannelCode === 'QRIS_DIRECT';
+    const intervalMs =
+      order.status === 'pending_payment'
+        ? isDirectQris
+          ? 5_000
+          : 15_000
+        : 6_000;
 
     const timer = setInterval(() => {
       void loadOrder(true); // silent: tidak tampilkan loading spinner
@@ -869,7 +883,11 @@ export default function InvoicePage() {
                     name={order.paymentChannelName}
                   />
                   <div>
-                    <p className="text-xs font-semibold text-[#003EE0]">Pembayaran via Tripay</p>
+                    <p className="text-xs font-semibold text-[#003EE0]">
+                      {order.paymentGateway === 'qris_direct' || order.paymentChannelCode === 'QRIS_DIRECT'
+                        ? 'QRIS Auto-Verified (0% Fee)'
+                        : 'Pembayaran via Tripay'}
+                    </p>
                     <h2 className="font-display text-base font-bold text-[#0F172A]">
                       {order.paymentChannelName}
                     </h2>
@@ -890,19 +908,56 @@ export default function InvoicePage() {
 
                 {/* Payment embed atau status */}
                 {order.status === 'pending_payment' ? (
-                  <PaymentEmbedDynamic
-                    invoiceCode={order.invoiceCode}
-                    channelCode={order.paymentChannelCode}
-                    channelName={order.paymentChannelName}
-                    subtotal={order.subtotal}
-                    paymentFee={order.paymentFee}
-                    totalAmount={order.totalAmount}
-                    paymentMode={order.paymentMode}
-                    onSimulateSandbox={handleSimulateSandboxPayment}
-                    simulating={simulating}
-                    copiedField={copiedField}
-                    onCopy={handleCopyValue}
-                  />
+                  <>
+                    <PaymentEmbedDynamic
+                      invoiceCode={order.invoiceCode}
+                      channelCode={order.paymentChannelCode}
+                      channelName={order.paymentChannelName}
+                      subtotal={order.subtotal}
+                      paymentFee={order.paymentFee}
+                      totalAmount={order.totalAmount}
+                      paymentMode={order.paymentMode}
+                      onSimulateSandbox={handleSimulateSandboxPayment}
+                      simulating={simulating}
+                      copiedField={copiedField}
+                      onCopy={handleCopyValue}
+                    />
+
+                    {(order.paymentGateway === 'qris_direct' ||
+                      order.paymentChannelCode === 'QRIS_DIRECT') && (
+                      <div className="mt-4 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-teal-50/70 to-blue-50/60 p-4 space-y-3">
+                        <div className="flex items-start gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                            <ShieldCheck className="h-4 w-4" />
+                          </div>
+                          <div className="text-xs leading-relaxed text-slate-700">
+                            <p className="font-extrabold text-slate-900">
+                              Verifikasi Otomatis 5–30 Detik
+                            </p>
+                            <p className="mt-0.5 text-[11.5px] text-slate-600">
+                              Setelah scan &amp; bayar, status invoice otomatis berubah menjadi{' '}
+                              <strong className="text-emerald-700">LUNAS</strong>. Jika belum berubah setelah 2 menit, kirim bukti transfer ke Admin — dana Anda 100% aman.
+                            </p>
+                          </div>
+                        </div>
+
+                        <a
+                          href={(() => {
+                            const msg = `Halo Admin BloxFi, saya sudah bayar QRIS untuk Invoice ${order.invoiceCode} sebesar ${formatIDR(order.totalAmount)} (Akun Roblox: ${order.robloxUsername}). Berikut bukti transfer saya.`;
+                            const cleanBase = adminWhatsappUrl.trim() || 'https://wa.me/6285157736502';
+                            const sep = cleanBase.includes('?') ? '&' : '?';
+                            return `${cleanBase}${sep}text=${encodeURIComponent(msg)}`;
+                          })()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 text-xs font-extrabold text-white shadow-md shadow-emerald-600/20 transition hover:brightness-105"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                          <span>Sudah Bayar? Konfirmasi via WhatsApp</span>
+                        </a>
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <div className="space-y-3">
                     <div className="space-y-2 text-[13px]">

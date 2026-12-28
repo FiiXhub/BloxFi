@@ -43,6 +43,7 @@ export async function GET(
   return NextResponse.json({
     order: sanitizeOrderForPublic(order),
     review: existingReview ? sanitizeReviewForPublic(existingReview) : null,
+    whatsappUrl: db.settings.whatsappUrl || 'https://wa.me/6285157736502',
   });
 }
 
@@ -150,5 +151,6 @@ export async function POST(
   return NextResponse.json({
     order: sanitizeOrderForPublic(order),
     review: existingReview ? sanitizeReviewForPublic(existingReview) : null,
+    whatsappUrl: db.settings.whatsappUrl || 'https://wa.me/6285157736502',
   });
 }
