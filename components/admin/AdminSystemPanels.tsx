@@ -165,7 +165,7 @@ export function AdminGatewaysPanel({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <form onSubmit={(e) => e.preventDefault()} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-[#334155]">
                 API Key{' '}
@@ -174,6 +174,7 @@ export function AdminGatewaysPanel({
               </label>
               <input
                 type="password"
+                autoComplete="new-password"
                 value={tripayApiKey}
                 onChange={(e) => onTripayApiKeyChange(e.target.value)}
                 placeholder="DEV-... / Live Key"
@@ -188,13 +189,14 @@ export function AdminGatewaysPanel({
               </label>
               <input
                 type="password"
+                autoComplete="new-password"
                 value={tripayPrivateKey}
                 onChange={(e) => onTripayPrivateKeyChange(e.target.value)}
                 placeholder="Private Key Tripay"
                 className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFD] px-3 font-mono text-xs text-[#0F172A] placeholder:text-[#5B6B82] focus:border-[#0041E0] focus:bg-white focus:outline-none"
               />
             </div>
-          </div>
+          </form>
 
           {/* Callback URL */}
           <div className="rounded-xl border border-[#DCE4F0] bg-[#FAFBFD] p-3">

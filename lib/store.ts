@@ -640,7 +640,7 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
       feeFlat: 0,
       feePercent: 0,
       feeMin: 0,
-      minAmount: 1000,
+      minAmount: 0,
       enabled: true,
     };
     activeChannels = [

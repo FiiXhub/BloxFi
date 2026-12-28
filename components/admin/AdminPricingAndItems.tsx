@@ -31,6 +31,7 @@ import type {
 } from '@/lib/types';
 import { ADMIN_EASE } from './admin-types';
 import AdminCategoryManager from './AdminCategoryManager';
+import LuxuryConfirmModal from './LuxuryConfirmModal';
 import LuxurySelect from './LuxurySelect';
 
 type PackageGroupKey = 'robux_username' | 'robux_5hari' | 'robux_instan';
@@ -87,6 +88,63 @@ export function AdminPricingPanel({
   onPatchSettings,
 }: AdminPricingPanelProps) {
   const [pkgTab, setPkgTab] = useState<PackageGroupKey>('robux_username');
+  const [addPkgOpen, setAddPkgOpen] = useState(false);
+  const [newPkgRobux, setNewPkgRobux] = useState('');
+  const [newPkgPrice, setNewPkgPrice] = useState('');
+  const [newPkgCategory, setNewPkgCategory] = useState<'standard' | 'bundling'>('standard');
+  const [confirmDeletePkg, setConfirmDeletePkg] = useState<RobuxPackage | null>(null);
+
+  const estimatePriceForRobux = (robux: number): number => {
+    if (!Number.isFinite(robux) || robux <= 0) return 0;
+    if (pkgTab === 'robux_username') {
+      const perR = (usernameRates.rate100 || 16000) / 100;
+      return Math.max(500, Math.round(robux * perR));
+    }
+    if (pkgTab === 'robux_5hari') {
+      const perR = (gamepassRate || 10500) / 100;
+      return Math.max(500, Math.round(robux * perR));
+    }
+    const perR = (instanRates.rate500 || 76000) / 500;
+    return Math.max(500, Math.round(robux * perR));
+  };
+
+  const handleAddPackage = async () => {
+    const r = parseCleanInt(newPkgRobux);
+    const p = parseCleanInt(newPkgPrice);
+    if (r < 1 || p < 500) return;
+
+    const idPrefix =
+      pkgTab === 'robux_username' ? 'usr' : pkgTab === 'robux_5hari' ? 'gp5' : 'ins';
+    const newPkg: RobuxPackage = {
+      id: `${idPrefix}-${r}-${Date.now().toString(36).slice(-4)}`,
+      robux: r,
+      price: p,
+      enabled: true,
+      ...(pkgTab === 'robux_instan' ? { category: newPkgCategory } : {}),
+    };
+
+    const nextList = [...packagesState[pkgTab], newPkg].sort((a, b) => a.robux - b.robux);
+    const nextPackages = { ...packagesState, [pkgTab]: nextList };
+    onPackagesChange(nextPackages);
+    setNewPkgRobux('');
+    setNewPkgPrice('');
+    setAddPkgOpen(false);
+    await onPatchSettings(
+      { packages: nextPackages },
+      `Paket ${formatRobux(r)} Robux (Rp ${p.toLocaleString('id-ID')}) berhasil ditambahkan & langsung tampil di toko!`
+    );
+  };
+
+  const handleDeletePackage = async (pkg: RobuxPackage) => {
+    setConfirmDeletePkg(null);
+    const nextList = packagesState[pkgTab].filter((item) => item.id !== pkg.id);
+    const nextPackages = { ...packagesState, [pkgTab]: nextList };
+    onPackagesChange(nextPackages);
+    await onPatchSettings(
+      { packages: nextPackages },
+      `Paket ${formatRobux(pkg.robux)} Robux berhasil dihapus dari katalog.`
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -401,21 +459,33 @@ export function AdminPricingPanel({
               Edit nominal spesifik atau aktif/nonaktifkan paket per kategori.
             </p>
           </div>
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.97 }}
-            disabled={saving}
-            onClick={() =>
-              onPatchSettings(
-                { packages: packagesState },
-                'Daftar harga satuan semua layanan berhasil disimpan.'
-              )
-            }
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>Simpan Semua Paket</span>
-          </motion.button>
+          <div className="flex flex-wrap items-center gap-2">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              disabled={saving}
+              onClick={() => setAddPkgOpen(true)}
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#003BFF] px-4 text-xs font-extrabold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tambah Paket</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              disabled={saving}
+              onClick={() =>
+                onPatchSettings(
+                  { packages: packagesState },
+                  'Daftar harga satuan semua layanan berhasil disimpan.'
+                )
+              }
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>Simpan Semua Paket</span>
+            </motion.button>
+          </div>
         </div>
 
         {/* Sub-Tabs */}
@@ -471,26 +541,167 @@ export function AdminPricingPanel({
                 <RobuxIcon className="h-3.5 w-3.5 text-[#0041E0]" />
                 <span className="tabular-nums">{formatRobux(pkg.robux)}</span>
               </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                aria-label={`Harga ${pkg.robux} Robux`}
-                value={pkg.price === 0 ? '' : String(pkg.price)}
-                onChange={(e) => {
-                  const next = { ...packagesState };
-                  next[pkgTab] = next[pkgTab].map((item, i) =>
-                    i === idx
-                      ? { ...item, price: parseCleanInt(e.target.value) }
-                      : item
-                  );
-                  onPackagesChange(next);
-                }}
-                className="h-9 w-28 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-right font-mono text-xs text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:outline-none"
-              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={`Harga ${pkg.robux} Robux`}
+                  value={pkg.price === 0 ? '' : String(pkg.price)}
+                  onChange={(e) => {
+                    const next = { ...packagesState };
+                    next[pkgTab] = next[pkgTab].map((item, i) =>
+                      i === idx
+                        ? { ...item, price: parseCleanInt(e.target.value) }
+                        : item
+                    );
+                    onPackagesChange(next);
+                  }}
+                  className="h-9 w-24 sm:w-28 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-right font-mono text-xs text-[#0F172A] tabular-nums focus:border-[#0041E0] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeletePkg(pkg)}
+                  title={`Hapus paket ${formatRobux(pkg.robux)} Robux`}
+                  className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50/70 text-red-600 hover:bg-red-100 transition cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
       </div>
+
+      {/* Modal Tambah Paket Robux Baru */}
+      <AnimatePresence>
+        {addPkgOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+            onClick={() => setAddPkgOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl border border-blue-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-display text-base font-extrabold text-slate-900">
+                    Tambah Paket Robux Baru
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Kategori:{' '}
+                    <strong className="text-[#003BFF]">
+                      {PACKAGE_TABS.find((t) => t.id === pkgTab)?.label}
+                    </strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAddPkgOpen(false)}
+                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Jumlah Robux (R$)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={newPkgRobux}
+                    onChange={(e) => {
+                      const clean = e.target.value.replace(/\D/g, '');
+                      setNewPkgRobux(clean);
+                      const num = parseInt(clean, 10);
+                      if (num > 0) {
+                        setNewPkgPrice(String(estimatePriceForRobux(num)));
+                      }
+                    }}
+                    placeholder="Contoh: 250, 750, 1200"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 font-mono text-sm font-bold text-slate-900 focus:border-[#003BFF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Harga Jual (Rp) — otomatis terisi dari rate, bisa diubah bebas
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={newPkgPrice}
+                    onChange={(e) => setNewPkgPrice(e.target.value.replace(/\D/g, ''))}
+                    placeholder="Contoh: 38000"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 font-mono text-sm font-bold text-slate-900 focus:border-[#003BFF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                {pkgTab === 'robux_instan' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Tipe Paket Via Login
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['standard', 'bundling'] as const).map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setNewPkgCategory(cat)}
+                          className={`rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+                            newPkgCategory === cat
+                              ? 'border-[#003BFF] bg-blue-50 text-[#003BFF]'
+                              : 'border-slate-200 bg-white text-slate-600'
+                          }`}
+                        >
+                          {cat === 'standard' ? 'Reguler' : 'Bundling Hemat'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAddPkgOpen(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || parseCleanInt(newPkgRobux) < 1 || parseCleanInt(newPkgPrice) < 500}
+                  onClick={() => void handleAddPackage()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#003BFF] px-5 py-2.5 text-xs font-extrabold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700 disabled:opacity-45 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Simpan & Tampilkan di Toko
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <LuxuryConfirmModal
+        open={Boolean(confirmDeletePkg)}
+        title={`Hapus Paket ${confirmDeletePkg ? formatRobux(confirmDeletePkg.robux) : ''} Robux?`}
+        message="Paket nominal ini akan dihapus dari katalog toko secara real-time."
+        confirmLabel="Ya, Hapus Paket"
+        variant="danger"
+        onConfirm={() => {
+          if (confirmDeletePkg) void handleDeletePackage(confirmDeletePkg);
+        }}
+        onCancel={() => setConfirmDeletePkg(null)}
+      />
     </div>
   );
 }

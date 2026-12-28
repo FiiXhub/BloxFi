@@ -397,50 +397,73 @@ fun AdminListenerDashboard(
     }
 
     Scaffold(
-        containerColor = cs.background,
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar(
-                containerColor = cs.surface,
-                tonalElevation = 0.dp
+            Surface(
+                color = if (statusColors.isDark) Color(0xFF0D162B) else Color(0xFFFFFFFF),
+                shadowElevation = 10.dp,
+                border = BorderStroke(
+                    1.dp,
+                    if (statusColors.isDark) Color(0xFF1E2D4D) else Color(0xFFD5E3FF)
+                ),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
-                val tabs = listOf(
-                    "Ringkasan" to Icons.Rounded.Shield,
-                    "Riwayat" to Icons.Rounded.NotificationsActive,
-                    "Aplikasi" to Icons.Rounded.Smartphone,
-                    "Webhook" to Icons.Rounded.Settings
-                )
-                tabs.forEachIndexed { idx, (label, icon) ->
-                    NavigationBarItem(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        icon = { Icon(imageVector = icon, contentDescription = label) },
-                        label = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selectedTab == idx) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = cs.primary,
-                            selectedTextColor = cs.primary,
-                            indicatorColor = cs.primaryContainer,
-                            unselectedIconColor = cs.onSurfaceVariant,
-                            unselectedTextColor = cs.onSurfaceVariant
-                        )
+                NavigationBar(
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp
+                ) {
+                    val tabs = listOf(
+                        "Ringkasan" to Icons.Rounded.Shield,
+                        "Riwayat" to Icons.Rounded.NotificationsActive,
+                        "Aplikasi" to Icons.Rounded.Smartphone,
+                        "Webhook" to Icons.Rounded.Settings
                     )
+                    tabs.forEachIndexed { idx, (label, icon) ->
+                        NavigationBarItem(
+                            selected = selectedTab == idx,
+                            onClick = { selectedTab = idx },
+                            icon = { Icon(imageVector = icon, contentDescription = label) },
+                            label = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selectedTab == idx) FontWeight.ExtraBold else FontWeight.Medium
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.White,
+                                selectedTextColor = cs.primary,
+                                indicatorColor = cs.primary,
+                                unselectedIconColor = cs.onSurfaceVariant,
+                                unselectedTextColor = cs.onSurfaceVariant
+                            )
+                        )
+                    }
                 }
             }
         }
     ) { padding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = if (statusColors.isDark) {
+                            listOf(Color(0xFF060B17), Color(0xFF0B1429), Color(0xFF0A1022))
+                        } else {
+                            listOf(Color(0xFFE4EDFF), Color(0xFFF0F5FF), Color(0xFFE6ECFF))
+                        }
+                    )
+                )
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             // Top BloxFi Brand Material 3 Header Card
             item {
                 BloxFiHeaderCard(
@@ -1259,6 +1282,7 @@ fun AdminListenerDashboard(
                 }
             }
         }
+        }
     }
 }
 
@@ -1395,14 +1419,33 @@ private fun BloxFiHeaderCard(
 
 @Composable
 private fun M3BentoCard(content: @Composable ColumnScope.() -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    OutlinedCard(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.outlinedCardColors(containerColor = cs.surface),
-        border = BorderStroke(1.dp, cs.outlineVariant),
+    val sc = LocalBloxFiStatusColors.current
+    ElevatedCard(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp), content = content)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = if (sc.isDark) {
+                            listOf(Color(0xFF101C36), Color(0xFF0E172B))
+                        } else {
+                            listOf(Color(0xFFFFFFFF), Color(0xFFF3F7FF), Color(0xFFECF2FF))
+                        }
+                    )
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                content = content
+            )
+        }
     }
 }
 
@@ -1415,33 +1458,48 @@ private fun M3BentoMetricCard(
     accent: Color
 ) {
     val cs = MaterialTheme.colorScheme
-    OutlinedCard(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.outlinedCardColors(containerColor = cs.surface),
-        border = BorderStroke(1.dp, cs.outlineVariant),
+    val sc = LocalBloxFiStatusColors.current
+    ElevatedCard(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = label.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = value,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
-                color = accent
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.labelMedium,
-                color = cs.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = if (sc.isDark) {
+                            listOf(accent.copy(alpha = 0.22f), Color(0xFF0F172A))
+                        } else {
+                            listOf(accent.copy(alpha = 0.14f), Color(0xFFFFFFFF))
+                        }
+                    )
+                )
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = value,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    color = accent
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -1496,61 +1554,75 @@ private fun NotificationLogM3Card(
         else -> Triple("ANTREAN", sc.amber, sc.amberContainer)
     }
 
-    OutlinedCard(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.outlinedCardColors(containerColor = cs.surface),
-        border = BorderStroke(1.dp, cs.outlineVariant),
+    ElevatedCard(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = idrFormatter.format(log.amount),
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 16.sp,
-                    color = cs.onSurface
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = if (sc.isDark) {
+                            listOf(badgeColor.copy(alpha = 0.16f), Color(0xFF0F172A))
+                        } else {
+                            listOf(badgeBg, Color(0xFFFFFFFF))
+                        }
+                    )
                 )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = badgeBg
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = statusLabel,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelSmall,
+                        text = idrFormatter.format(log.amount),
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp,
+                        color = cs.onSurface
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
                         color = badgeColor
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
+                    }
+                }
+                Text(
+                    text = log.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = cs.onSurface
+                )
+                Text(
+                    text = log.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${log.packageName} · ${log.occurredAtIso}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant
+                )
+                if (!log.lastError.isNullOrBlank()) {
+                    Text(
+                        text = "Info: ${log.lastError}",
+                        fontSize = 11.sp,
+                        color = cs.primary
                     )
                 }
-            }
-            Text(
-                text = log.title,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                color = cs.onSurface
-            )
-            Text(
-                text = log.message,
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "${log.packageName} · ${log.occurredAtIso}",
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant
-            )
-            if (!log.lastError.isNullOrBlank()) {
-                Text(
-                    text = "Info: ${log.lastError}",
-                    fontSize = 11.sp,
-                    color = cs.primary
-                )
             }
         }
     }

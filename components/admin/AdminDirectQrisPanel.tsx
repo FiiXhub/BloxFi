@@ -176,6 +176,7 @@ export function AdminDirectQrisPanel({
   const [lastWebhookAt, setLastWebhookAt] = useState<string | null>(null);
 
   const [testModal, setTestModal] = useState<{
+    profileId: string;
     merchantName: string;
     merchantCity: string;
     acquirerName: string;
@@ -183,6 +184,8 @@ export function AdminDirectQrisPanel({
     amount: number;
     dynamicQr: string;
   } | null>(null);
+  const [testAmountInput, setTestAmountInput] = useState('1000');
+  const [testingQr, setTestingQr] = useState(false);
   const [confirmRotateOpen, setConfirmRotateOpen] = useState(false);
   const [confirmDeleteProfile, setConfirmDeleteProfile] = useState<QrisProfile | null>(null);
 
@@ -384,7 +387,11 @@ export function AdminDirectQrisPanel({
     }
   };
 
-  const handleTestDynamicQr = async (profileId?: string) => {
+  const handleTestDynamicQr = async (profileId?: string, customAmount?: number) => {
+    const parsedInput = Math.round(Number(String(testAmountInput).replace(/\D/g, '')));
+    const amt = Math.max(1, customAmount ?? (parsedInput > 0 ? parsedInput : 1000));
+    const targetPid = profileId || testModal?.profileId || activeProfile?.id || '';
+    setTestingQr(true);
     try {
       const res = await fetch('/api/admin/android-listener', {
         method: 'POST',
@@ -394,13 +401,14 @@ export function AdminDirectQrisPanel({
         },
         body: JSON.stringify({
           action: 'test_dynamic_qr',
-          profileId: profileId || activeProfile?.id,
-          testAmount: 15147,
+          profileId: targetPid,
+          testAmount: amt,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal menguji konversi QRIS.');
       setTestModal({
+        profileId: targetPid,
         merchantName: data.merchantName,
         merchantCity: data.merchantCity,
         acquirerName: data.acquirerName || 'QRIS Merchant',
@@ -410,6 +418,80 @@ export function AdminDirectQrisPanel({
       });
     } catch (err: any) {
       onNotify('error', err?.message || 'QRIS belum valid.');
+    } finally {
+      setTestingQr(false);
+    }
+  };
+
+  const handleToggleDirectEnabled = async () => {
+    const nextVal = !directEnabled;
+    if (nextVal && !activeProfile) {
+      onNotify('error', 'Upload minimal 1 foto QRIS Merchant terlebih dahulu sebelum mengaktifkan.');
+      return;
+    }
+    setDirectEnabled(nextVal);
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/android-listener', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          action: 'save_config',
+          directQris: {
+            enabled: nextVal,
+            channelName,
+            useUniqueCode,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal mengubah status QRIS Langsung.');
+      onNotify(
+        'success',
+        nextVal
+          ? 'QRIS Langsung (0% Fee) AKTIF dan langsung tampil di Checkout!'
+          : 'QRIS Langsung dinonaktifkan dari Checkout.'
+      );
+    } catch (err: any) {
+      setDirectEnabled(!nextVal);
+      onNotify('error', err?.message || 'Gagal mengubah status QRIS Langsung.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleListenerEnabled = async () => {
+    const nextVal = !listenerEnabled;
+    setListenerEnabled(nextVal);
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/android-listener', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          action: 'save_config',
+          androidListener: {
+            enabled: nextVal,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal mengubah status Listener.');
+      onNotify(
+        'success',
+        nextVal ? 'Android Admin Listener AKTIF!' : 'Android Admin Listener dinonaktifkan.'
+      );
+    } catch (err: any) {
+      setListenerEnabled(!nextVal);
+      onNotify('error', err?.message || 'Gagal mengubah status Listener.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -564,7 +646,8 @@ export function AdminDirectQrisPanel({
 
             <button
               type="button"
-              onClick={() => setDirectEnabled((v) => !v)}
+              onClick={handleToggleDirectEnabled}
+              disabled={saving}
               className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition shadow-sm ${
                 directEnabled
                   ? 'bg-emerald-600 text-white hover:bg-emerald-700'
@@ -659,15 +742,33 @@ export function AdminDirectQrisPanel({
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
-                  <div className="flex flex-col justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleTestDynamicQr(activeProfile.id)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm hover:opacity-95 transition"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Preview QR Dinamis (Rp 15.147)
-                    </button>
+                  <div className="flex flex-col justify-end gap-1">
+                    <label className="text-[11px] font-bold text-slate-700 block">
+                      Nominal Tes QR Dinamis (Rp)
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={testAmountInput}
+                        onChange={(e) => setTestAmountInput(e.target.value.replace(/\D/g, ''))}
+                        placeholder="1000"
+                        className="w-28 rounded-xl border border-emerald-200 bg-white px-3 py-2 font-mono text-xs font-bold text-slate-900 focus:border-emerald-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleTestDynamicQr(activeProfile.id)}
+                        disabled={testingQr}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:opacity-95 transition disabled:opacity-50"
+                      >
+                        {testingQr ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )}
+                        Preview QR
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -829,7 +930,8 @@ export function AdminDirectQrisPanel({
 
           <button
             type="button"
-            onClick={() => setListenerEnabled((v) => !v)}
+            onClick={handleToggleListenerEnabled}
+            disabled={saving}
             className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition shadow-sm ${
               listenerEnabled
                 ? 'bg-emerald-600 text-white hover:bg-emerald-700'
@@ -1042,8 +1144,28 @@ export function AdminDirectQrisPanel({
               </div>
             </div>
 
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="text"
+                inputMode="numeric"
+                value={testAmountInput}
+                onChange={(e) => setTestAmountInput(e.target.value.replace(/\D/g, ''))}
+                placeholder="Masukkan nominal Rp"
+                className="flex-1 rounded-xl border border-blue-200 bg-blue-50/50 px-3 py-2 font-mono text-xs font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => handleTestDynamicQr(testModal.profileId)}
+                disabled={testingQr}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#003BFF] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-blue-700 disabled:opacity-50 transition"
+              >
+                {testingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                Ubah Nominal
+              </button>
+            </div>
+
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Coba scan QR di atas memakai aplikasi GoPay / DANA / ShopeePay / M-Banking Anda — nominal <strong>Rp 15.147</strong> akan muncul otomatis tanpa perlu diketik!
+              Scan QR di atas pakai GoPay / DANA / ShopeePay / M-Banking — nominal <strong>Rp {testModal.amount.toLocaleString('id-ID')}</strong> akan langsung terisi otomatis!
             </p>
           </div>
         </div>

@@ -119,6 +119,7 @@ export default function AdminAuthGate({
                     type={showPassword ? 'text' : 'password'}
                     required
                     minLength={6}
+                    autoComplete={needsInitialSetup ? 'new-password' : 'current-password'}
                     value={passwordInput}
                     onChange={(e) => onPasswordChange(e.target.value)}
                     placeholder="Masukkan password admin"
