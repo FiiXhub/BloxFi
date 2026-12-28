@@ -20,6 +20,7 @@ import type {
   GameItem,
   InstanBaseRates,
   ItemGameRateConfig,
+  OperatingSchedule,
   PaymentChannel,
   RateDisplayMode,
   RobuxPackage,
@@ -67,6 +68,7 @@ export async function PATCH(req: NextRequest) {
       gameItems?: GameItem[];
       itemGameRate?: Partial<ItemGameRateConfig>;
       recalcGameItems?: boolean;
+      operatingSchedule?: Partial<OperatingSchedule>;
       paymentChannels?: PaymentChannel[];
       robloxAccount?: {
         cookie?: string;
@@ -304,6 +306,53 @@ export async function PATCH(req: NextRequest) {
         });
       }
       s.gameItems = sanitizedItems;
+    }
+
+    if (body.operatingSchedule) {
+      const sc = body.operatingSchedule;
+      const validSvc = new Set<ServiceType>([
+        'robux_username',
+        'robux_5hari',
+        'robux_instan',
+        'item_game',
+      ]);
+      const cleanRanges = Array.isArray(sc.closedDateRanges)
+        ? sc.closedDateRanges
+            .slice(0, 30)
+            .filter((r) => r && typeof r.startAt === 'string' && typeof r.endAt === 'string')
+            .map((r) => ({
+              id: sanitizePlainText(String(r.id || ''), 64) || String(Date.now()),
+              startAt: new Date(r.startAt).toISOString(),
+              endAt: new Date(r.endAt).toISOString(),
+              reason: sanitizePlainText(r.reason || '', 160) || undefined,
+            }))
+            .filter((r) => !Number.isNaN(new Date(r.startAt).getTime()) && !Number.isNaN(new Date(r.endAt).getTime()))
+        : [];
+      const cleanDays = Array.isArray(sc.activeDays)
+        ? Array.from(new Set(sc.activeDays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)))
+        : [0, 1, 2, 3, 4, 5, 6];
+      const cleanServices = Array.isArray(sc.applyToServices)
+        ? sc.applyToServices.filter((x): x is ServiceType => validSvc.has(x))
+        : (['robux_username', 'robux_5hari', 'robux_instan', 'item_game'] as ServiceType[]);
+
+      s.operatingSchedule = {
+        enabled: Boolean(sc.enabled),
+        dailyEnabled: sc.dailyEnabled !== false,
+        openTime:
+          typeof sc.openTime === 'string' && /^\d{1,2}:\d{2}$/.test(sc.openTime)
+            ? sc.openTime
+            : '08:00',
+        closeTime:
+          typeof sc.closeTime === 'string' && /^\d{1,2}:\d{2}$/.test(sc.closeTime)
+            ? sc.closeTime
+            : '23:00',
+        activeDays: cleanDays,
+        closedDateRanges: cleanRanges,
+        applyToServices: cleanServices,
+        closedMessage:
+          sanitizePlainText(sc.closedMessage || '', 200) ||
+          'Toko sedang di luar jam operasional. Pembelian akan dibuka kembali sesuai jadwal.',
+      };
     }
 
     if (Array.isArray(body.paymentChannels)) {

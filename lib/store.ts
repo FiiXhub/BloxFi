@@ -26,6 +26,7 @@ import {
   DEFAULT_USERNAME_PACKAGES,
   DEFAULT_USERNAME_RATES,
 } from './pricing';
+import { DEFAULT_OPERATING_SCHEDULE } from './schedule';
 import { fetchTripayLiveChannels } from './tripay-channels';
 import type {
   OrderRecord,
@@ -105,6 +106,7 @@ function buildDefaultSettings(): StoreSettings {
       regionalRatePerRobux: 110,
       pricingMode: 'global',
     },
+    operatingSchedule: { ...DEFAULT_OPERATING_SCHEDULE },
     paymentChannels: DEFAULT_PAYMENT_CHANNELS.map((c) => ({ ...c })),
     robloxAccount: {
       encryptedCookie: null,
@@ -170,6 +172,7 @@ function mapSettingsToConfigRows(s: StoreSettings): Array<[string, unknown]> {
     ['game_items', s.gameItems],
     ['game_categories', s.gameCategories ?? []],
     ['item_game_rate', s.itemGameRate ?? { ratePerRobux: 110, regionalRatePerRobux: 110, pricingMode: 'global' }],
+    ['operating_schedule', s.operatingSchedule ?? DEFAULT_OPERATING_SCHEDULE],
     ['payment_channels', s.paymentChannels],
     ['roblox_account', s.robloxAccount],
     ['roblox_pool', s.robloxPool],
@@ -292,6 +295,27 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
         ratePerRobux: typeof r?.ratePerRobux === 'number' && r.ratePerRobux > 0 ? r.ratePerRobux : 110,
         regionalRatePerRobux: typeof r?.regionalRatePerRobux === 'number' && r.regionalRatePerRobux > 0 ? r.regionalRatePerRobux : 110,
         pricingMode: r?.pricingMode === 'regional' ? 'regional' : 'global',
+      };
+    })(),
+    operatingSchedule: (() => {
+      const sc = (cfg.operating_schedule ?? null) as Record<string, unknown> | null;
+      if (!sc) return { ...DEFAULT_OPERATING_SCHEDULE };
+      return {
+        enabled: Boolean(sc.enabled),
+        dailyEnabled: sc.dailyEnabled !== false,
+        openTime: typeof sc.openTime === 'string' && /^\d{1,2}:\d{2}$/.test(sc.openTime) ? sc.openTime : '08:00',
+        closeTime: typeof sc.closeTime === 'string' && /^\d{1,2}:\d{2}$/.test(sc.closeTime) ? sc.closeTime : '23:00',
+        activeDays: Array.isArray(sc.activeDays) ? (sc.activeDays as number[]) : [0, 1, 2, 3, 4, 5, 6],
+        closedDateRanges: Array.isArray(sc.closedDateRanges)
+          ? (sc.closedDateRanges as NonNullable<StoreSettings['operatingSchedule']>['closedDateRanges'])
+          : [],
+        applyToServices: Array.isArray(sc.applyToServices)
+          ? (sc.applyToServices as NonNullable<StoreSettings['operatingSchedule']>['applyToServices'])
+          : ['robux_username', 'robux_5hari', 'robux_instan', 'item_game'],
+        closedMessage:
+          typeof sc.closedMessage === 'string' && sc.closedMessage.trim()
+            ? sc.closedMessage
+            : DEFAULT_OPERATING_SCHEDULE.closedMessage,
       };
     })(),
     promoCodes: Array.isArray(cfg.promo_codes)
@@ -631,6 +655,7 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
       regionalRatePerRobux: 110,
       pricingMode: 'global',
     },
+    operatingSchedule: s.operatingSchedule ?? { ...DEFAULT_OPERATING_SCHEDULE },
     paymentChannels: activeChannels,
     robloxLiveStock,
     orderSummary: {

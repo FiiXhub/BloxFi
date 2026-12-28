@@ -76,6 +76,7 @@ export async function GET(req: NextRequest) {
         regionalRatePerRobux: 110,
         pricingMode: 'global',
       },
+      operatingSchedule: s.operatingSchedule,
       paymentChannels: s.paymentChannels,
       robuxStockAccounts: s.robuxStockAccounts ?? [],
       robloxAccount: {

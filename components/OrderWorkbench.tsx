@@ -44,6 +44,7 @@ import {
   formatIDR,
   formatRobux,
 } from '@/lib/pricing';
+import { evaluateOperatingSchedule } from '@/lib/schedule';
 import { smoothScrollToTop } from '@/lib/smooth-scroll';
 import type { PublicStorefrontData, ServiceType } from '@/lib/types';
 
@@ -675,6 +676,17 @@ export default function OrderWorkbench({
       return;
     }
 
+    if (!scheduleEval.isOpen) {
+      setStageError(
+        `${scheduleEval.reason || 'Pembelian sedang tutup.'}${
+          scheduleEval.nextOpenLabel
+            ? ` Dibuka kembali: ${scheduleEval.nextOpenLabel}.`
+            : ''
+        }`
+      );
+      return;
+    }
+
     if (!USERNAME_REGEX.test(trimmedUsername)) {
       triggerStep1Focus(
         'Masukkan username Roblox yang valid (3-20 karakter) lalu klik Cek Akun.'
@@ -842,6 +854,41 @@ export default function OrderWorkbench({
   }
 
   const readyItemsCount = data.gameItems.filter((i) => i.inStock).length;
+
+  // Evaluasi jadwal buka/tutup real-time (WIB) + countdown menuju jam buka
+  const [scheduleNow, setScheduleNow] = useState<number>(() => Date.now());
+  const scheduleEval = useMemo(
+    () =>
+      evaluateOperatingSchedule(
+        data.operatingSchedule,
+        activeService,
+        new Date(scheduleNow)
+      ),
+    [data.operatingSchedule, activeService, scheduleNow]
+  );
+
+  useEffect(() => {
+    if (!data.operatingSchedule?.enabled) return;
+    const intervalMs = scheduleEval.isOpen ? 30_000 : 1_000;
+    const t = setInterval(() => setScheduleNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [data.operatingSchedule?.enabled, scheduleEval.isOpen]);
+
+  const countdownText = useMemo(() => {
+    if (scheduleEval.isOpen || !scheduleEval.nextOpenAt) return null;
+    const diffSec = Math.max(
+      0,
+      Math.floor((new Date(scheduleEval.nextOpenAt).getTime() - scheduleNow) / 1000)
+    );
+    const days = Math.floor(diffSec / 86400);
+    const hrs = Math.floor((diffSec % 86400) / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return days > 0
+      ? `${days}h ${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+      : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+  }, [scheduleEval.isOpen, scheduleEval.nextOpenAt, scheduleNow]);
 
   useEffect(() => {
     setAppliedPromo(null);
@@ -1116,6 +1163,34 @@ export default function OrderWorkbench({
                       <span>{readyItemsCount} Item Ready</span>
                     </span>
                   </div>
+                </div>
+              )}
+
+              {/* Banner Jadwal Tutup Otomatis (WIB) + Countdown Real-Time */}
+              {!scheduleEval.isOpen && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#F59E0B] bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7] to-[#FFFBEB] px-4 py-3.5 text-xs shadow-sm">
+                  <div className="flex items-start gap-2.5 text-[#78350F]">
+                    <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" />
+                    <div>
+                      <p className="font-display text-sm font-extrabold text-[#92400E]">
+                        Pembelian Sedang Tutup (Di Luar Jadwal Operasional)
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#78350F]">
+                        {scheduleEval.reason}
+                        {scheduleEval.nextOpenLabel ? ` · Buka kembali: ${scheduleEval.nextOpenLabel}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  {countdownText && (
+                    <div className="shrink-0 rounded-xl bg-[#92400E] px-3 py-1.5 text-right text-white shadow-xs">
+                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-[#FDE68A]">
+                        Buka Dalam
+                      </p>
+                      <p className="font-mono text-xs font-extrabold tabular-nums">
+                        {countdownText}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2612,6 +2687,17 @@ export default function OrderWorkbench({
                     >
                       <AlertCircle className="h-4 w-4" />
                       <span>Layanan Sedang Sold Out</span>
+                    </button>
+                  ) : !scheduleEval.isOpen ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#FCD34D] bg-[#FEF3C7] px-4 font-display text-sm font-bold text-[#92400E] cursor-not-allowed"
+                    >
+                      <Clock className="h-4 w-4" />
+                      <span>
+                        {countdownText ? `Tutup · Buka dalam ${countdownText}` : 'Pembelian Sedang Tutup'}
+                      </span>
                     </button>
                   ) : isAccountValidated ? (
                     <motion.button

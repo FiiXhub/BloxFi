@@ -8,6 +8,7 @@ import {
   calculateUsernameRobuxPrice,
 } from '@/lib/pricing';
 import { validateAndCalculatePromo } from '@/lib/promo';
+import { evaluateOperatingSchedule } from '@/lib/schedule';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { lookupRobloxUser } from '@/lib/roblox-fulfillment';
 import {
@@ -97,6 +98,18 @@ export async function POST(req: NextRequest) {
     if (!settings.serviceAvailability[serviceType]) {
       return NextResponse.json(
         { error: 'Layanan ini sedang ditutup sementara oleh admin.' },
+        { status: 400 }
+      );
+    }
+
+    // Penegakan jadwal buka & tutup pembelian di sisi server (anti-bypass)
+    const schedEval = evaluateOperatingSchedule(settings.operatingSchedule, serviceType);
+    if (!schedEval.isOpen) {
+      const openInfo = schedEval.nextOpenLabel
+        ? ` Dibuka kembali: ${schedEval.nextOpenLabel}.`
+        : '';
+      return NextResponse.json(
+        { error: `${schedEval.reason || 'Pembelian sedang tutup.'}${openInfo}` },
         { status: 400 }
       );
     }

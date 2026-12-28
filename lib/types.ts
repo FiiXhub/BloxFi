@@ -150,6 +150,24 @@ export interface PromoCode {
   createdAt: string;
 }
 
+export interface ClosedDateRange {
+  id: string;
+  startAt: string; // ISO string (UTC)
+  endAt: string;   // ISO string (UTC)
+  reason?: string;
+}
+
+export interface OperatingSchedule {
+  enabled: boolean;
+  dailyEnabled: boolean;
+  openTime: string;   // "HH:MM" in Asia/Jakarta (WIB)
+  closeTime: string;  // "HH:MM" in Asia/Jakarta (WIB)
+  activeDays: number[]; // 0=Min, 1=Sen, 2=Sel, 3=Rab, 4=Kam, 5=Jum, 6=Sab
+  closedDateRanges: ClosedDateRange[];
+  applyToServices: ServiceType[];
+  closedMessage: string;
+}
+
 export interface StoreSettings {
   storeName: string;
   domain: string;
@@ -172,6 +190,7 @@ export interface StoreSettings {
   gameItems: GameItem[];
   gameCategories?: GameCategory[];
   itemGameRate?: ItemGameRateConfig;
+  operatingSchedule?: OperatingSchedule;
   paymentChannels: PaymentChannel[];
   robloxAccount: RobloxAccountConfig;
   robloxPool: RobloxPoolAccount[];
@@ -312,6 +331,7 @@ export interface PublicStorefrontData {
   gameItems: GameItem[];
   gameCategories?: GameCategory[];
   itemGameRate?: ItemGameRateConfig;
+  operatingSchedule?: OperatingSchedule;
   paymentChannels: PaymentChannel[];
   robloxLiveStock: number | null;
   orderSummary: {

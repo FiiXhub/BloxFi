@@ -40,6 +40,7 @@ import {
 import AdminStockAccounts from '@/components/admin/AdminStockAccounts';
 import AdminRobuxStockPanel from '@/components/admin/AdminRobuxStockPanel';
 import AdminPromoPanel from '@/components/admin/AdminPromoPanel';
+import AdminSchedulePanel from '@/components/admin/AdminSchedulePanel';
 import AdminWhatsappPanel from '@/components/admin/AdminWhatsappPanel';
 import {
   ADMIN_EASE,
@@ -48,11 +49,13 @@ import {
 } from '@/components/admin/admin-types';
 import { formatIDR, formatRobux } from '@/lib/pricing';
 import { smoothScrollToTop } from '@/lib/smooth-scroll';
+import { DEFAULT_OPERATING_SCHEDULE } from '@/lib/schedule';
 import type {
   GameCategory,
   GameItem,
   InstanBaseRates,
   ItemGameRateConfig,
+  OperatingSchedule,
   PaymentChannel,
   RateDisplayMode,
   ServiceType,
@@ -151,6 +154,9 @@ export default function HiddenAdminPage() {
     ratePerRobux: 110,
     regionalRatePerRobux: 110,
     pricingMode: 'global',
+  });
+  const [operatingSchedule, setOperatingSchedule] = useState<OperatingSchedule>({
+    ...DEFAULT_OPERATING_SCHEDULE,
   });
   const [uploadingItemTarget, setUploadingItemTarget] = useState<string | null>(
     null
@@ -256,6 +262,9 @@ export default function HiddenAdminPage() {
           regionalRatePerRobux: 110,
           pricingMode: 'global',
         }
+      );
+      setOperatingSchedule(
+        json.settings.operatingSchedule ?? { ...DEFAULT_OPERATING_SCHEDULE }
       );
       setRobloxGroupId(json.settings.robloxAccount.groupId || '');
       setAutoDispatchOnPaid(json.settings.robloxAccount.autoDispatchOnPaid);
@@ -1301,6 +1310,7 @@ export default function HiddenAdminPage() {
                 )}
 
                 {activeTab === 'gateways' && dashboard && (
+                  <>
                   <AdminGatewaysPanel
                     gatewaysMeta={dashboard.settings.gateways}
                     originUrl={originUrl}
@@ -1375,6 +1385,20 @@ export default function HiddenAdminPage() {
                       setTripayPrivateKey('');
                     }}
                   />
+                  <div className="mt-4">
+                    <AdminSchedulePanel
+                      schedule={operatingSchedule}
+                      saving={saving}
+                      onChange={setOperatingSchedule}
+                      onSave={() =>
+                        patchSettings(
+                          { operatingSchedule },
+                          'Jadwal buka & tutup pembelian berhasil disimpan.'
+                        )
+                      }
+                    />
+                  </div>
+                  </>
                 )}
                 {activeTab === 'whatsapp' && token && (
                   <AdminWhatsappPanel token={token} />
