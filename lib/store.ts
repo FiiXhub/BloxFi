@@ -620,14 +620,16 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
   // Jika credential Tripay sudah diisi, ambil langsung dari Tripay sehingga
   // apapun yang aktif/nonaktif di dashboard Tripay langsung merefleksi di checkout.
   // Jika gagal (timeout, belum diisi, sandbox), fallback ke data DB, lalu ke default.
-  let activeChannels = await fetchTripayLiveChannels(s);
+  let activeChannels: StoreSettings['paymentChannels'] = [];
 
-  if (!activeChannels) {
-    // Fallback ke data tersimpan di DB, hanya ambil yang enabled
-    const dbChannels = s.paymentChannels.filter(
-      (c) => c.enabled && s.gateways.tripayEnabled
-    );
-    activeChannels = dbChannels.length > 0 ? dbChannels : DEFAULT_PAYMENT_CHANNELS;
+  if (s.gateways.tripayEnabled) {
+    const liveTripay = await fetchTripayLiveChannels(s);
+    if (liveTripay && liveTripay.length > 0) {
+      activeChannels = liveTripay;
+    } else {
+      const dbChannels = s.paymentChannels.filter((c) => c.enabled);
+      activeChannels = dbChannels.length > 0 ? dbChannels : DEFAULT_PAYMENT_CHANNELS;
+    }
   }
 
   // Jika QRIS Statis -> Dinamis (Merchant Sendiri) aktif, tampilkan di urutan teratas QR Code

@@ -91,7 +91,12 @@ export async function POST(req: NextRequest) {
 
     // Gabungkan channel live dari Tripay + DB agar channel apapun yang aktif di
     // dashboard Tripay bisa digunakan — tidak hanya yang tersimpan di DB.
-    const liveChannels = await fetchTripayLiveChannels(settings);
+    const liveChannels = settings.gateways.tripayEnabled
+      ? await fetchTripayLiveChannels(settings)
+      : null;
+    const tripayFallback = settings.gateways.tripayEnabled
+      ? settings.paymentChannels.filter((c) => c.enabled)
+      : [];
     const allChannels: PaymentChannel[] = [
       ...(settings.directQris?.enabled && settings.directQris.staticQrisString?.trim()
         ? [
@@ -103,14 +108,12 @@ export async function POST(req: NextRequest) {
               feeFlat: 0,
               feePercent: 0,
               feeMin: 0,
-              minAmount: 1000,
+              minAmount: 0,
               enabled: true,
             },
           ]
         : []),
-      ...(liveChannels && liveChannels.length > 0
-        ? liveChannels
-        : settings.paymentChannels.filter((c) => c.enabled)),
+      ...(liveChannels && liveChannels.length > 0 ? liveChannels : tripayFallback),
     ];
 
     if (!settings.serviceAvailability[serviceType]) {

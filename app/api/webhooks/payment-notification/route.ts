@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { decryptSecret } from '@/lib/crypto';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { executeAutoRobuxDispatch } from '@/lib/roblox-fulfillment';
+import { isBodySizeAcceptable } from '@/lib/security';
 import { readDatabase, writeDatabase } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,9 @@ function timingSafeEqualStr(a: string, b: string): boolean {
  * 5. Exact-amount match terhadap order pending_payment QRIS_DIRECT (dengan kode unik)
  */
 export async function POST(req: NextRequest) {
+  if (!isBodySizeAcceptable(req, 16 * 1024)) {
+    return NextResponse.json({ error: 'Payload webhook terlalu besar.' }, { status: 413 });
+  }
   const rate = checkRateLimit('android-webhook', getClientIp(req), 120, 60 * 1000);
   if (!rate.allowed) {
     return NextResponse.json({ error: 'Rate limit terlampaui.' }, { status: 429 });
@@ -116,10 +120,28 @@ export async function POST(req: NextRequest) {
 
     const eventId = String(payload.event_id || '').trim();
     const amount = Math.round(Number(payload.amount) || 0);
+    const pkgName = String(payload.package_name || '').trim();
     if (!eventId || amount <= 0) {
       return NextResponse.json(
         { error: 'event_id dan amount positif wajib disertakan.' },
         { status: 400 }
+      );
+    }
+
+    // Verifikasi whitelist package_name yang diizinkan di Panel Admin
+    if (
+      Array.isArray(cfg.monitoredPackages) &&
+      cfg.monitoredPackages.length > 0 &&
+      pkgName &&
+      !cfg.monitoredPackages.includes(pkgName)
+    ) {
+      return NextResponse.json(
+        {
+          ok: true,
+          ignored: true,
+          message: `Package ${pkgName} tidak ada dalam daftar aplikasi pembayaran yang diizinkan.`,
+        },
+        { status: 202 }
       );
     }
 

@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { decryptSecret } from '@/lib/crypto';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { isBodySizeAcceptable } from '@/lib/security';
 import { readDatabase, writeDatabase } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +20,14 @@ function timingSafeEqualsStr(a: string, b: string): boolean {
  * tanpa perlu salin ulang kode pairing setiap kali admin mengganti QR di panel.
  */
 export async function POST(req: NextRequest) {
+  if (!isBodySizeAcceptable(req, 8 * 1024)) {
+    return NextResponse.json({ error: 'Payload terlalu besar.' }, { status: 413 });
+  }
+  const rate = checkRateLimit('android-sync', getClientIp(req), 30, 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json({ error: 'Terlalu banyak permintaan sync.' }, { status: 429 });
+  }
+
   const rawBody = await req.text();
   const apiKeyHeader = (req.headers.get('x-api-key') || '').trim();
   const timestampHeader = (req.headers.get('x-webhook-timestamp') || '').trim();

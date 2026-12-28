@@ -36,6 +36,7 @@ interface AdminGatewaysPanelProps {
   testingGateway: 'tripay' | null;
   gatewayTestResults: Partial<Record<'tripay', { ok: boolean; message: string }>>;
   onTripayEnabledChange: (v: boolean) => void;
+  onToggleTripayEnabled?: (v: boolean) => void | Promise<void>;
   onTripayProductionChange: (v: boolean) => void;
   onTripayApiKeyChange: (v: string) => void;
   onTripayPrivateKeyChange: (v: string) => void;
@@ -78,6 +79,7 @@ export function AdminGatewaysPanel({
   testingGateway,
   gatewayTestResults,
   onTripayEnabledChange,
+  onToggleTripayEnabled,
   onTripayProductionChange,
   onTripayApiKeyChange,
   onTripayPrivateKeyChange,
@@ -130,15 +132,27 @@ export function AdminGatewaysPanel({
               </p>
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F172A] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={tripayEnabled}
-              onChange={(e) => onTripayEnabledChange(e.target.checked)}
-              className="h-4 w-4 accent-[#0041E0]"
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              const next = !tripayEnabled;
+              onTripayEnabledChange(next);
+              if (onToggleTripayEnabled) void onToggleTripayEnabled(next);
+            }}
+            className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-50 ${
+              tripayEnabled
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                tripayEnabled ? 'bg-emerald-200 animate-pulse' : 'bg-slate-400'
+              }`}
             />
-            <span>Aktif</span>
-          </label>
+            {tripayEnabled ? 'Tripay Aktif (ON)' : 'Tripay Nonaktif (OFF)'}
+          </button>
         </div>
 
         <label className="flex items-center gap-2 text-xs text-[#475569] cursor-pointer">

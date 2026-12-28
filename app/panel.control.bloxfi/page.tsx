@@ -1331,6 +1331,14 @@ export default function HiddenAdminPage() {
                     testingGateway={testingGateway}
                     gatewayTestResults={gatewayTestResults}
                     onTripayEnabledChange={setTripayEnabled}
+                    onToggleTripayEnabled={async (next) => {
+                      await patchSettings(
+                        { gateways: { tripayEnabled: next } },
+                        next
+                          ? 'Tripay Gateway AKTIF dan metode bayar Tripay tampil di Checkout.'
+                          : 'Tripay Gateway NONAKTIF dan seluruh metode bayar Tripay disembunyikan dari Checkout.'
+                      );
+                    }}
                     onTripayProductionChange={setTripayProduction}
                     onTripayApiKeyChange={setTripayApiKey}
                     onTripayPrivateKeyChange={setTripayPrivateKey}
