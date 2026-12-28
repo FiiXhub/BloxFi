@@ -8,6 +8,7 @@ import {
   calculateUsernameRobuxPrice,
 } from '@/lib/pricing';
 import { validateAndCalculatePromo } from '@/lib/promo';
+import { convertStaticQrisToDynamic } from '@/lib/qris-emvco';
 import { evaluateOperatingSchedule } from '@/lib/schedule';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { lookupRobloxUser } from '@/lib/roblox-fulfillment';
@@ -91,9 +92,26 @@ export async function POST(req: NextRequest) {
     // Gabungkan channel live dari Tripay + DB agar channel apapun yang aktif di
     // dashboard Tripay bisa digunakan — tidak hanya yang tersimpan di DB.
     const liveChannels = await fetchTripayLiveChannels(settings);
-    const allChannels: PaymentChannel[] = liveChannels && liveChannels.length > 0
-      ? liveChannels
-      : settings.paymentChannels.filter((c) => c.enabled);
+    const allChannels: PaymentChannel[] = [
+      ...(settings.directQris?.enabled && settings.directQris.staticQrisString?.trim()
+        ? [
+            {
+              code: 'QRIS_DIRECT',
+              name: settings.directQris.channelName || 'QRIS Langsung (0% Fee)',
+              group: 'QRIS & E-Wallet' as const,
+              gateway: 'qris_direct' as const,
+              feeFlat: 0,
+              feePercent: 0,
+              feeMin: 0,
+              minAmount: 1000,
+              enabled: true,
+            },
+          ]
+        : []),
+      ...(liveChannels && liveChannels.length > 0
+        ? liveChannels
+        : settings.paymentChannels.filter((c) => c.enabled)),
+    ];
 
     if (!settings.serviceAvailability[serviceType]) {
       return NextResponse.json(
@@ -371,8 +389,48 @@ export async function POST(req: NextRequest) {
       promoCheck.promo.usedCount = (promoCheck.promo.usedCount || 0) + 1;
     }
 
-    const paymentFee = calculatePaymentFee(discountedSubtotal, channel);
-    const totalAmount = discountedSubtotal + paymentFee;
+    // Untuk QRIS_DIRECT (EMVCo Statis->Dinamis): tambahkan kode unik 3 digit anti-bentrok
+    const isDirectQris = channel.code === 'QRIS_DIRECT' && channel.gateway === 'qris_direct';
+    let uniqueCode: number | undefined;
+    let paymentFee = 0;
+    let totalAmount = discountedSubtotal;
+
+    if (isDirectQris) {
+      if (!settings.directQris?.enabled || !settings.directQris.staticQrisString?.trim()) {
+        return NextResponse.json(
+          { error: 'QRIS Langsung belum aktif atau QRIS statis belum dikonfigurasi.' },
+          { status: 400 }
+        );
+      }
+      if (settings.directQris.useUniqueCode !== false) {
+        const oneHourAgoIso = new Date(Date.now() - 65 * 60 * 1000).toISOString();
+        const usedTotals = new Set(
+          db.orders
+            .filter(
+              (o) =>
+                o.status === 'pending_payment' &&
+                o.paymentGateway === 'qris_direct' &&
+                o.createdAt > oneHourAgoIso
+            )
+            .map((o) => o.totalAmount)
+        );
+        // Cari kode unik 1..999 yang belum dipakai invoice aktif lain
+        let candidate = (crypto.randomBytes(2).readUInt16BE(0) % 999) + 1;
+        for (let tries = 0; tries < 999; tries++) {
+          if (!usedTotals.has(discountedSubtotal + candidate)) break;
+          candidate = (candidate % 999) + 1;
+        }
+        uniqueCode = candidate;
+        paymentFee = candidate;
+        totalAmount = discountedSubtotal + candidate;
+      } else {
+        paymentFee = 0;
+        totalAmount = discountedSubtotal;
+      }
+    } else {
+      paymentFee = calculatePaymentFee(discountedSubtotal, channel);
+      totalAmount = discountedSubtotal + paymentFee;
+    }
 
     // Validasi minimum amount channel (mis. VA Tripay minimum Rp 10.000)
     const channelMinAmount = typeof channel.minAmount === 'number' ? channel.minAmount : 0;
@@ -421,6 +479,7 @@ export async function POST(req: NextRequest) {
       customerWhatsapp: whatsapp,
       customerEmail: cleanEmail || undefined,
       subtotal: discountedSubtotal,
+      uniqueCode,
       promoCode: appliedPromoCode,
       discountAmount: discountAmount > 0 ? discountAmount : undefined,
       paymentFee,
@@ -447,14 +506,30 @@ export async function POST(req: NextRequest) {
       ],
     };
 
-    const payment = await createGatewayPayment(order, channel, settings);
-    order.paymentMode = payment.mode;
-    order.paymentReference = payment.reference;
-    order.paymentUrl = payment.paymentUrl;
-    order.paymentQrUrl = payment.paymentQrUrl;
-    order.paymentQrString = payment.paymentQrString;
-    order.paymentPayCode = payment.paymentPayCode;
-    order.paymentInstruction = payment.instruction;
+    if (isDirectQris && settings.directQris?.staticQrisString) {
+      const dynamicQrString = convertStaticQrisToDynamic(
+        settings.directQris.staticQrisString,
+        totalAmount
+      );
+      order.paymentMode = 'live';
+      order.paymentReference = `QRIS-${invoiceCode}`;
+      order.paymentUrl = null;
+      order.paymentQrUrl = null;
+      order.paymentQrString = dynamicQrString;
+      order.paymentPayCode = null;
+      order.paymentInstruction = uniqueCode
+        ? `Scan QRIS di atas via GoPay, DANA, OVO, ShopeePay, BCA, BRI, Mandiri, atau SeaBank. Nominal ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(totalAmount)} (termasuk kode unik +Rp ${uniqueCode}) otomatis terisi & terverifikasi instan!`
+        : `Scan QRIS di atas via e-wallet atau m-banking favoritmu. Nominal otomatis terisi & terverifikasi instan!`;
+    } else {
+      const payment = await createGatewayPayment(order, channel, settings);
+      order.paymentMode = payment.mode;
+      order.paymentReference = payment.reference;
+      order.paymentUrl = payment.paymentUrl;
+      order.paymentQrUrl = payment.paymentQrUrl;
+      order.paymentQrString = payment.paymentQrString;
+      order.paymentPayCode = payment.paymentPayCode;
+      order.paymentInstruction = payment.instruction;
+    }
 
     db.orders.unshift(order);
     await writeDatabase(db);

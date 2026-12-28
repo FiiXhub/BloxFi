@@ -73,6 +73,25 @@ function getStorePool(): Pool {
 
 // ─── Default settings (sama seperti createDefaultDatabase versi JSON) ────────
 
+const DEFAULT_MONITORED_PACKAGES = [
+  'com.gopay.app',
+  'com.gopay.merchant',
+  'com.gojek.app',
+  'com.gojek.partner',
+  'id.dana',
+  'id.dana.merchant',
+  'com.shopeepay.id',
+  'com.shopee.id',
+  'com.ovo.app',
+  'com.ovo.merchant',
+  'id.co.bri.brimo',
+  'com.bca',
+  'com.bca.mybca.omni.android',
+  'id.co.bankmandiri.livin',
+  'id.bni.wondr',
+  'com.seabank.indonesia',
+];
+
 function buildDefaultSettings(): StoreSettings {
   return {
     storeName: 'BloxFi',
@@ -107,6 +126,23 @@ function buildDefaultSettings(): StoreSettings {
       pricingMode: 'global',
     },
     operatingSchedule: { ...DEFAULT_OPERATING_SCHEDULE },
+    directQris: {
+      enabled: false,
+      staticQrisString: '',
+      merchantName: '',
+      merchantCity: '',
+      channelName: 'QRIS Langsung (0% Fee)',
+      useUniqueCode: true,
+    },
+    androidListener: {
+      enabled: false,
+      encryptedApiKey: null,
+      encryptedWebhookSecret: null,
+      monitoredPackages: [...DEFAULT_MONITORED_PACKAGES],
+      lastPingAt: null,
+      lastWebhookAt: null,
+      processedEventIds: [],
+    },
     paymentChannels: DEFAULT_PAYMENT_CHANNELS.map((c) => ({ ...c })),
     robloxAccount: {
       encryptedCookie: null,
@@ -173,6 +209,8 @@ function mapSettingsToConfigRows(s: StoreSettings): Array<[string, unknown]> {
     ['game_categories', s.gameCategories ?? []],
     ['item_game_rate', s.itemGameRate ?? { ratePerRobux: 110, regionalRatePerRobux: 110, pricingMode: 'global' }],
     ['operating_schedule', s.operatingSchedule ?? DEFAULT_OPERATING_SCHEDULE],
+    ['direct_qris', s.directQris ?? { enabled: false, staticQrisString: '', merchantName: '', merchantCity: '', channelName: 'QRIS Langsung (0% Fee)', useUniqueCode: true }],
+    ['android_listener', s.androidListener ?? { enabled: false, encryptedApiKey: null, encryptedWebhookSecret: null, monitoredPackages: DEFAULT_MONITORED_PACKAGES, lastPingAt: null, lastWebhookAt: null, processedEventIds: [] }],
     ['payment_channels', s.paymentChannels],
     ['roblox_account', s.robloxAccount],
     ['roblox_pool', s.robloxPool],
@@ -321,6 +359,37 @@ function mergeSettingsFromConfig(cfg: ConfigRowMap): StoreSettings {
     promoCodes: Array.isArray(cfg.promo_codes)
       ? (cfg.promo_codes as StoreSettings['promoCodes'])
       : [],
+    directQris: (() => {
+      const dq = (cfg.direct_qris ?? null) as Record<string, unknown> | null;
+      return {
+        enabled: Boolean(dq?.enabled),
+        staticQrisString: typeof dq?.staticQrisString === 'string' ? dq.staticQrisString : '',
+        merchantName: typeof dq?.merchantName === 'string' ? dq.merchantName : '',
+        merchantCity: typeof dq?.merchantCity === 'string' ? dq.merchantCity : '',
+        channelName:
+          typeof dq?.channelName === 'string' && dq.channelName.trim()
+            ? dq.channelName.trim()
+            : 'QRIS Langsung (0% Fee)',
+        useUniqueCode: dq?.useUniqueCode !== false,
+      };
+    })(),
+    androidListener: (() => {
+      const al = (cfg.android_listener ?? null) as Record<string, unknown> | null;
+      return {
+        enabled: Boolean(al?.enabled),
+        encryptedApiKey: typeof al?.encryptedApiKey === 'string' ? al.encryptedApiKey : null,
+        encryptedWebhookSecret: typeof al?.encryptedWebhookSecret === 'string' ? al.encryptedWebhookSecret : null,
+        monitoredPackages:
+          Array.isArray(al?.monitoredPackages) && al.monitoredPackages.length > 0
+            ? (al.monitoredPackages as string[])
+            : [...DEFAULT_MONITORED_PACKAGES],
+        lastPingAt: typeof al?.lastPingAt === 'string' ? al.lastPingAt : null,
+        lastWebhookAt: typeof al?.lastWebhookAt === 'string' ? al.lastWebhookAt : null,
+        processedEventIds: Array.isArray(al?.processedEventIds)
+          ? (al.processedEventIds as string[]).slice(-300)
+          : [],
+      };
+    })(),
     paymentChannels: Array.isArray(cfg.payment_channels) && (cfg.payment_channels as unknown[]).length > 0
       ? (cfg.payment_channels as StoreSettings['paymentChannels']).map((ch) => ({
         ...ch,
@@ -531,6 +600,25 @@ export async function getPublicStorefrontData(): Promise<PublicStorefrontData> {
     activeChannels = dbChannels.length > 0 ? dbChannels : DEFAULT_PAYMENT_CHANNELS;
   }
 
+  // Jika QRIS Statis -> Dinamis (Merchant Sendiri) aktif, tampilkan di urutan teratas QR Code
+  if (s.directQris?.enabled && s.directQris.staticQrisString?.trim()) {
+    const directChannel: StoreSettings['paymentChannels'][number] = {
+      code: 'QRIS_DIRECT',
+      name: s.directQris.channelName || 'QRIS Langsung (0% Fee)',
+      group: 'QRIS & E-Wallet',
+      gateway: 'qris_direct',
+      feeFlat: 0,
+      feePercent: 0,
+      feeMin: 0,
+      minAmount: 1000,
+      enabled: true,
+    };
+    activeChannels = [
+      directChannel,
+      ...activeChannels.filter((c) => c.code !== 'QRIS_DIRECT'),
+    ];
+  }
+
   const completedList = db.orders.filter((o) => o.status === 'completed');
   const completedOrders = completedList.length;
   const processingOrders = db.orders.filter(
@@ -716,6 +804,7 @@ export function sanitizeOrderForPublic(order: OrderRecord) {
     gameName: order.gameName,
     cartItems: order.cartItems,
     subtotal: order.subtotal,
+    uniqueCode: order.uniqueCode,
     promoCode: order.promoCode,
     discountAmount: order.discountAmount,
     paymentFee: order.paymentFee,

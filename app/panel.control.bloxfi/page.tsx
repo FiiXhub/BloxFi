@@ -41,6 +41,7 @@ import AdminStockAccounts from '@/components/admin/AdminStockAccounts';
 import AdminRobuxStockPanel from '@/components/admin/AdminRobuxStockPanel';
 import AdminPromoPanel from '@/components/admin/AdminPromoPanel';
 import AdminSchedulePanel from '@/components/admin/AdminSchedulePanel';
+import AdminDirectQrisPanel from '@/components/admin/AdminDirectQrisPanel';
 import AdminWhatsappPanel from '@/components/admin/AdminWhatsappPanel';
 import {
   ADMIN_EASE,
@@ -1398,6 +1399,14 @@ export default function HiddenAdminPage() {
                       }
                     />
                   </div>
+                  {token && (
+                    <div className="mt-4">
+                      <AdminDirectQrisPanel
+                        token={token}
+                        onFeedback={setFeedback}
+                      />
+                    </div>
+                  )}
                   </>
                 )}
                 {activeTab === 'whatsapp' && token && (

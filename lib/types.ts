@@ -4,7 +4,7 @@ export type ServiceType =
   | 'robux_instan'
   | 'item_game';
 
-export type PaymentGateway = 'tripay';
+export type PaymentGateway = 'tripay' | 'qris_direct';
 
 export type OrderStatus =
   | 'pending_payment'
@@ -168,6 +168,25 @@ export interface OperatingSchedule {
   closedMessage: string;
 }
 
+export interface DirectQrisConfig {
+  enabled: boolean;
+  staticQrisString: string;
+  merchantName: string;
+  merchantCity: string;
+  channelName: string;
+  useUniqueCode: boolean;
+}
+
+export interface AndroidListenerConfig {
+  enabled: boolean;
+  encryptedApiKey: string | null;
+  encryptedWebhookSecret: string | null;
+  monitoredPackages: string[];
+  lastPingAt: string | null;
+  lastWebhookAt: string | null;
+  processedEventIds: string[];
+}
+
 export interface StoreSettings {
   storeName: string;
   domain: string;
@@ -191,6 +210,8 @@ export interface StoreSettings {
   gameCategories?: GameCategory[];
   itemGameRate?: ItemGameRateConfig;
   operatingSchedule?: OperatingSchedule;
+  directQris?: DirectQrisConfig;
+  androidListener?: AndroidListenerConfig;
   paymentChannels: PaymentChannel[];
   robloxAccount: RobloxAccountConfig;
   robloxPool: RobloxPoolAccount[];
@@ -243,6 +264,7 @@ export interface OrderRecord {
   customerWhatsapp: string;
   customerEmail?: string;
   subtotal: number;
+  uniqueCode?: number;
   promoCode?: string;
   discountAmount?: number;
   paymentFee: number;

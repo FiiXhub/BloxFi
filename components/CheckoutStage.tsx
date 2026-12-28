@@ -151,7 +151,7 @@ export default function CheckoutStage({
       const minAmt = typeof ch.minAmount === 'number' ? ch.minAmount : 0;
       if (minAmt > 0 && selectedSummary.subtotal < minAmt) continue;
 
-      if (ch.code === 'QRIS_TRIPAY' || ch.code === 'QRIS2_TRIPAY') {
+      if (ch.code === 'QRIS_DIRECT' || ch.code === 'QRIS_TRIPAY' || ch.code === 'QRIS2_TRIPAY') {
         qr.push(ch);
       } else if (ch.group === 'QRIS & E-Wallet') {
         ewallet.push(ch);
@@ -418,7 +418,11 @@ export default function CheckoutStage({
                                 <p className="font-display text-[13px] font-bold text-[#0F172A] truncate">
                                   {getDisplayChannelName(channel)}
                                 </p>
-                                {channel.code === 'QRIS_TRIPAY' ? (
+                                {channel.code === 'QRIS_DIRECT' ? (
+                                  <p className="mt-0.5 text-xs text-[#15803D] font-semibold truncate">
+                                    Auto-Verified · Tanpa Fee · Semua E-Wallet &amp; Bank
+                                  </p>
+                                ) : channel.code === 'QRIS_TRIPAY' ? (
                                   <p className="mt-0.5 text-xs text-[#526075] truncate">
                                     DANA · GoPay · ShopeePay · OVO · Bank
                                   </p>
