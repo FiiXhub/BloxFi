@@ -273,6 +273,7 @@ fun AdminListenerDashboard(
     var activeMerchantCity by remember { mutableStateOf(prefs.activeMerchantCity) }
     var syncedMerchantCount by remember { mutableIntStateOf(prefs.syncedMerchantCount) }
     var statusBanner by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    val isConfigured = apiKey.isNotBlank() && webhookSecret.isNotBlank()
 
     fun syncFromServer() {
         if (!isConfigured || syncingServer) return
@@ -376,7 +377,6 @@ fun AdminListenerDashboard(
     val totalVerifiedAmount = remember(logs) {
         logs.filter { it.status == "SENT" }.sumOf { it.amount }
     }
-    val isConfigured = apiKey.isNotBlank() && webhookSecret.isNotBlank()
 
     fun applyClipboardPairing() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
