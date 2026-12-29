@@ -128,37 +128,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verifikasi whitelist package_name yang diizinkan di Panel Admin
-    // (juga selalu mengizinkan package merchant resmi Indonesia yang sudah tervalidasi HMAC-SHA256)
-    const TRUSTED_MERCHANT_PACKAGES = new Set([
-      'com.shopee.merchant.id',
-      'com.shopeepay.merchant.id',
-      'com.shopee.food.merchant.id',
-      'com.airpay.indonesia',
-      'com.shopeepay.id',
-      'com.shopee.id',
-      'com.gojek.partner',
-      'com.gopay.merchant',
-      'com.gopay.app',
-      'id.dana.merchant',
-      'id.dana',
-      'com.ovo.merchant',
-      'com.bca.merchant',
-      'id.co.bri.brimerchant',
-      'id.co.bankmandiri.merchant',
-    ]);
+    // Blacklist ketat untuk aplikasi non-pembayaran (chat/sosmed/sistem OS)
+    // Seluruh aplikasi merchant/bank yang sudah lolos HMAC-SHA256 + Smart Filter HP Admin
+    // dan cocok nominal exact (kode unik 3 digit) langsung diproses otomatis!
+    const BLOCKED_NON_PAYMENT_PREFIXES = [
+      'com.whatsapp',
+      'org.telegram',
+      'com.instagram',
+      'com.facebook',
+      'com.discord',
+      'com.zhiliaoapp',
+      'com.ss.android.ugc',
+      'com.android.systemui',
+    ];
+    const pkgLower = pkgName.toLowerCase();
     if (
-      Array.isArray(cfg.monitoredPackages) &&
-      cfg.monitoredPackages.length > 0 &&
-      pkgName &&
-      !cfg.monitoredPackages.includes(pkgName) &&
-      !TRUSTED_MERCHANT_PACKAGES.has(pkgName)
+      pkgLower === 'android' ||
+      BLOCKED_NON_PAYMENT_PREFIXES.some((prefix) => pkgLower.startsWith(prefix))
     ) {
+      console.log(`[BloxFi Webhook] Ignored non-payment package=${pkgName} amount=${amount}`);
       return NextResponse.json(
         {
           ok: true,
           ignored: true,
-          message: `Package ${pkgName} tidak ada dalam daftar aplikasi pembayaran yang diizinkan.`,
+          message: `Package non-pembayaran (${pkgName}) diabaikan.`,
         },
         { status: 202 }
       );
