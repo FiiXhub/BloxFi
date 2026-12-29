@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowRight,
@@ -18,6 +19,182 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatIDR } from '@/lib/pricing';
+
+const BLOXFI_LOGO_PATH = '/assets/aistudio/bf_opsi2_woven_light_8a45ab8f.png';
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+async function downloadLuxuryQrisPng(
+  qrString: string,
+  invoiceCode: string,
+  displayAmount: number
+): Promise<void> {
+  const W = 900;
+  const H = 1160;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // 1. Soft Sapphire Outer Background
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, '#E6EEFF');
+  bgGrad.addColorStop(0.5, '#F3F7FF');
+  bgGrad.addColorStop(1, '#E4ECFF');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Main White Luxury Card
+  const pad = 44;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 59, 255, 0.14)';
+  ctx.shadowBlur = 36;
+  ctx.shadowOffsetY = 14;
+  drawRoundedRect(ctx, pad, pad, W - pad * 2, H - pad * 2, 40);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.restore();
+
+  drawRoundedRect(ctx, pad, pad, W - pad * 2, H - pad * 2, 40);
+  ctx.strokeStyle = '#D5E3FF';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 3. Royal Sapphire Top Header Banner
+  ctx.save();
+  drawRoundedRect(ctx, pad, pad, W - pad * 2, 168, 40);
+  ctx.clip();
+  const hdrGrad = ctx.createLinearGradient(pad, pad, W - pad, pad + 168);
+  hdrGrad.addColorStop(0, '#003BFF');
+  hdrGrad.addColorStop(0.6, '#1D4ED8');
+  hdrGrad.addColorStop(1, '#4338CA');
+  ctx.fillStyle = hdrGrad;
+  ctx.fillRect(pad, pad, W - pad * 2, 168);
+  ctx.restore();
+
+  // Load BloxFi Logo (best-effort)
+  const logoImg = await new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = BLOXFI_LOGO_PATH;
+  });
+
+  if (logoImg) {
+    drawRoundedRect(ctx, pad + 36, pad + 42, 84, 84, 22);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.drawImage(logoImg, pad + 46, pad + 52, 64, 64);
+  }
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 40px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('BloxFi', pad + 140, pad + 86);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.font = '600 22px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.fillText('QRIS Pembayaran Otomatis · bloxfi.id', pad + 140, pad + 120);
+
+  // 4. High-Resolution QR Code Canvas (Error Correction H for center logo)
+  const qrSize = 590;
+  const qrCanvas = document.createElement('canvas');
+  await QRCode.toCanvas(qrCanvas, qrString, {
+    width: qrSize,
+    margin: 2,
+    errorCorrectionLevel: 'H',
+    color: {
+      dark: '#0A1638',
+      light: '#FFFFFF',
+    },
+  });
+
+  const qrX = Math.round((W - qrSize) / 2);
+  const qrY = pad + 206;
+
+  // Frame around QR
+  drawRoundedRect(ctx, qrX - 18, qrY - 18, qrSize + 36, qrSize + 36, 28);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#DCE6FF';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+
+  // Center BloxFi Logo Badge inside QR (safe <= 20% width for level H)
+  if (logoImg) {
+    const badgeSize = 112;
+    const bx = Math.round((W - badgeSize) / 2);
+    const by = Math.round(qrY + (qrSize - badgeSize) / 2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(10, 22, 56, 0.16)';
+    ctx.shadowBlur = 12;
+    drawRoundedRect(ctx, bx, by, badgeSize, badgeSize, 26);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.restore();
+    drawRoundedRect(ctx, bx, by, badgeSize, badgeSize, 26);
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.drawImage(logoImg, bx + 14, by + 14, badgeSize - 28, badgeSize - 28);
+  }
+
+  // 5. Total Bayar & Invoice Footer
+  const infoY = qrY + qrSize + 64;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#64748B';
+  ctx.font = '700 22px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.fillText('TOTAL PEMBAYARAN (TERKUNCI OTOMATIS)', W / 2, infoY);
+
+  ctx.fillStyle = '#003BFF';
+  ctx.font = '800 54px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.fillText(formatIDR(displayAmount), W / 2, infoY + 62);
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(`Invoice: ${invoiceCode}`, W / 2, infoY + 108);
+
+  ctx.fillStyle = '#64748B';
+  ctx.font = '500 20px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.fillText('GoPay · DANA · ShopeePay · OVO · BCA · BRI · Mandiri · SeaBank', W / 2, infoY + 150);
+
+  // Trigger clean PNG download
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/png', 1.0)
+  );
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `QRIS-BloxFi-${invoiceCode}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
 
 interface PaymentDetail {
   type: 'qris' | 'va' | 'ewallet' | 'retail' | 'sandbox';
@@ -161,32 +338,43 @@ export default function PaymentEmbed({
         </div>
       </div>
 
-      {/* ── QRIS: render dari qrString ── */}
+      {/* ── QRIS: render dari qrString dengan Logo BloxFi & Unduh PNG HD Mewah ── */}
       {detail.type === 'qris' && detail.qrString && (
-        <div className="rounded-2xl border border-[#DCE4F0] bg-white overflow-hidden shadow-sm">
-          <div className="border-b border-[#EEF2F7] bg-gradient-to-r from-[#EFF6FF] to-[#F8FAFD] px-4 py-3 flex items-center gap-2">
-            <SmartphoneNfc className="h-4 w-4 text-[#0047FF]" />
-            <span className="text-sm font-bold text-[#0F172A]">Scan QR Code</span>
-            <span className="ml-auto text-xs text-[#64748B]">QRIS Universal</span>
+        <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-b from-[#F5F8FF] via-white to-[#EEF4FF] overflow-hidden shadow-[0_8px_28px_rgba(0,59,255,0.08)]">
+          <div className="border-b border-[#DCE7FF] bg-gradient-to-r from-[#003BFF] via-[#1D4ED8] to-[#4338CA] px-4 py-3 flex items-center gap-2 text-white">
+            <SmartphoneNfc className="h-4 w-4 text-white" />
+            <span className="text-sm font-extrabold">Scan QR Code</span>
+            <span className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white">
+              QRIS Universal
+            </span>
           </div>
           <div className="p-5 flex flex-col items-center gap-4">
-            <div className="rounded-2xl bg-white p-4 shadow-[0_4px_24px_rgba(0,71,255,0.08)] border border-[#E2E8F0]">
-              <QRCodeSVG value={detail.qrString} size={200} level="M" marginSize={1} style={{ display: 'block' }} data-qr-svg="true" />
+            <div className="relative rounded-3xl bg-white p-4 shadow-[0_10px_30px_rgba(0,59,255,0.12)] border-2 border-[#DCE7FF]">
+              <QRCodeSVG
+                value={detail.qrString}
+                size={216}
+                level="H"
+                marginSize={2}
+                fgColor="#0A1638"
+                bgColor="#FFFFFF"
+                imageSettings={{
+                  src: BLOXFI_LOGO_PATH,
+                  height: 44,
+                  width: 44,
+                  excavate: true,
+                }}
+                style={{ display: 'block' }}
+              />
             </div>
-            <p className="text-center text-xs text-[#64748B] leading-relaxed">
+            <p className="text-center text-xs text-[#475569] leading-relaxed font-medium">
               GoPay · DANA · ShopeePay · OVO · m-Banking<br/>dan semua dompet digital yang mendukung QRIS
             </p>
-            <button type="button"
-              onClick={() => {
-                const svg = document.querySelector('[data-qr-svg]') as SVGElement | null;
-                if (!svg) return;
-                const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a'); a.href = url; a.download = 'qris-bloxfi.svg'; a.click();
-                URL.revokeObjectURL(url);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] px-4 py-2 text-xs font-semibold text-[#475569] hover:border-[#0047FF]/30 hover:text-[#0047FF] transition-colors cursor-pointer">
-              <Download className="h-3.5 w-3.5" /> Unduh QR Code
+            <button
+              type="button"
+              onClick={() => void downloadLuxuryQrisPng(detail.qrString!, invoiceCode, displayAmount)}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#003BFF] to-[#1D4ED8] px-5 py-2.5 text-xs font-extrabold text-white shadow-md shadow-blue-600/25 hover:brightness-105 transition cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" /> Unduh QR Code (PNG HD)
             </button>
           </div>
         </div>

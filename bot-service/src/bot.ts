@@ -740,6 +740,7 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
   sock = newSock;
 
   let pairingAsked = false;
+  let wasConnected = false;
 
   newSock.ev.on('connection.update', async (update: Partial<ConnectionState>) => {
     if (gen !== connectGen) return;
@@ -776,6 +777,7 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
     }
 
     if (connection === 'open') {
+      wasConnected = true;
       status = 'connected';
       currentQr = null;
       currentPairingCode = null;
@@ -805,7 +807,11 @@ export async function connect(opts?: { usePairingCode?: boolean; phone?: string 
         return;
       }
 
-      const isRegistered = Boolean((state.creds as any).registered);
+      const isRegistered = Boolean(
+        (newSock.authState?.creds as any)?.registered ||
+        (state.creds as any)?.registered ||
+        wasConnected
+      );
 
       // Stream restart (515) setelah scan QR / pairing code → wajib reconnect agar handshake selesai
       if (code === DisconnectReason.restartRequired || isRegistered) {
