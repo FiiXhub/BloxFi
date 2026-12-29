@@ -7,10 +7,16 @@ object PaymentAmountParser {
     private val INCOMING_KEYWORDS = listOf(
         "pembayaran",
         "diterima",
+        "menerima",
         "masuk",
+        "uang masuk",
         "terima",
         "berhasil",
         "qris",
+        "shopeepay",
+        "shopee partner",
+        "gopay",
+        "gobiz",
         "transfer",
         "dana",
         "saldo",
@@ -22,14 +28,19 @@ object PaymentAmountParser {
         "kredit",
         "bayar",
         "nominal",
-        "transaksi"
+        "transaksi",
+        "settlement"
     )
 
     private val STRONG_PAYMENT_KEYWORDS = listOf(
         "pembayaran berhasil",
         "pembayaran diterima",
         "pembayaran masuk",
+        "menerima pembayaran",
+        "uang masuk",
         "qris",
+        "shopeepay",
+        "shopee partner",
         "transaksi berhasil",
         "transfer masuk",
         "berhasil masuk",

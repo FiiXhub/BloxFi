@@ -129,11 +129,30 @@ export async function POST(req: NextRequest) {
     }
 
     // Verifikasi whitelist package_name yang diizinkan di Panel Admin
+    // (juga selalu mengizinkan package merchant resmi Indonesia yang sudah tervalidasi HMAC-SHA256)
+    const TRUSTED_MERCHANT_PACKAGES = new Set([
+      'com.shopee.merchant.id',
+      'com.shopeepay.merchant.id',
+      'com.shopee.food.merchant.id',
+      'com.airpay.indonesia',
+      'com.shopeepay.id',
+      'com.shopee.id',
+      'com.gojek.partner',
+      'com.gopay.merchant',
+      'com.gopay.app',
+      'id.dana.merchant',
+      'id.dana',
+      'com.ovo.merchant',
+      'com.bca.merchant',
+      'id.co.bri.brimerchant',
+      'id.co.bankmandiri.merchant',
+    ]);
     if (
       Array.isArray(cfg.monitoredPackages) &&
       cfg.monitoredPackages.length > 0 &&
       pkgName &&
-      !cfg.monitoredPackages.includes(pkgName)
+      !cfg.monitoredPackages.includes(pkgName) &&
+      !TRUSTED_MERCHANT_PACKAGES.has(pkgName)
     ) {
       return NextResponse.json(
         {

@@ -700,6 +700,27 @@ fun AdminListenerDashboard(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.fromParts("package", context.packageName, null)
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.small,
+                                border = BorderStroke(1.dp, cs.outline)
+                            ) {
+                                Text(
+                                    text = "Info Aplikasi (Android 15/16 · Pengaturan Terbatas & Autostart)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.primary
+                                )
+                            }
                         }
                     }
 

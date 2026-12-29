@@ -66,11 +66,11 @@ class PaymentNotificationListener : NotificationListenerService() {
         val prefs = ListenerPreferences.getInstance(applicationContext)
         if (!prefs.listenerEnabled) return
 
-        // Ultra-Battery-Saver Early-Drop (< 0.1ms):
-        // Jika Smart Auto-Detect OFF (default hemat baterai), langsung buang notifikasi dari
-        // aplikasi non-pembayaran (WA, IG, TikTok, Game, dll) sebelum menyentuh Bundle/Regex/DB!
+        // Smart Hybrid Battery-Saver Early-Drop (< 0.1ms):
+        // Langsung buang notifikasi aplikasi non-pembayaran (WA, IG, TikTok, vivo/iQOO/MIUI system, Game)
+        // sebelum menyentuh Bundle/Regex/DB. Aplikasi merchant/bank baru tetap bisa ditangkap Smart Auto-Detect!
         val isMonitored = prefs.monitoredPackages.contains(packageName)
-        if (!isMonitored && !prefs.smartAutoDetect) {
+        if (!isMonitored && (!prefs.smartAutoDetect || isExcludedNonPaymentApp(packageName))) {
             return
         }
 
@@ -224,6 +224,9 @@ class PaymentNotificationListener : NotificationListenerService() {
             "com.miui.",
             "com.coloros.",
             "com.oplus.",
+            "com.vivo.",
+            "com.iqoo.",
+            "com.bbk.",
             "com.whatsapp",
             "org.telegram",
             "com.discord",
@@ -267,6 +270,16 @@ class PaymentNotificationListener : NotificationListenerService() {
                 for (line in textLines) {
                     val s = line?.toString().orEmpty().trim()
                     if (s.isNotEmpty()) parts.add(s)
+                }
+            }
+            // Android 15/16 MessagingStyle EXTRA_MESSAGES support
+            @Suppress("DEPRECATION")
+            val msgParcelables = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            if (!msgParcelables.isNullOrEmpty()) {
+                for (item in msgParcelables) {
+                    val b = item as? Bundle ?: continue
+                    val msgText = b.getCharSequence("text")?.toString().orEmpty().trim()
+                    if (msgText.isNotEmpty()) parts.add(msgText)
                 }
             }
             if (subText.isNotEmpty()) parts.add(subText)

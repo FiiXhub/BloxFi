@@ -32,10 +32,15 @@ interface AdminDirectQrisPanelProps {
 }
 
 const PAYMENT_APP_SHORTCUTS: Array<{ label: string; pkg: string; group: string }> = [
+  { label: 'Shopee Partner', pkg: 'com.shopee.merchant.id', group: 'Merchant' },
+  { label: 'ShopeePay Merchant', pkg: 'com.shopeepay.merchant.id', group: 'Merchant' },
   { label: 'GoBiz Merchant', pkg: 'com.gojek.partner', group: 'Merchant' },
   { label: 'GoPay Merchant', pkg: 'com.gopay.merchant', group: 'Merchant' },
   { label: 'DANA Bisnis', pkg: 'id.dana.merchant', group: 'Merchant' },
   { label: 'OVO Merchant', pkg: 'com.ovo.merchant', group: 'Merchant' },
+  { label: 'Merchant BCA', pkg: 'com.bca.merchant', group: 'Merchant' },
+  { label: 'BRImerchant', pkg: 'id.co.bri.brimerchant', group: 'Merchant' },
+  { label: "Livin' Merchant", pkg: 'id.co.bankmandiri.merchant', group: 'Merchant' },
   { label: 'GoPay', pkg: 'com.gopay.app', group: 'E-Wallet' },
   { label: 'Gojek', pkg: 'com.gojek.app', group: 'E-Wallet' },
   { label: 'DANA', pkg: 'id.dana', group: 'E-Wallet' },

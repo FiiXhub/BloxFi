@@ -89,7 +89,14 @@ const ACQUIRER_MATCHERS: AcquirerMatcher[] = [
     match: /SHOPEE|AIRPAY|SPAY/i,
     code: 'shopee',
     name: 'ShopeePay / Shopee Partner',
-    packages: ['com.shopeepay.id', 'com.shopee.id'],
+    packages: [
+      'com.shopee.merchant.id',
+      'com.shopeepay.merchant.id',
+      'com.shopee.food.merchant.id',
+      'com.airpay.indonesia',
+      'com.shopeepay.id',
+      'com.shopee.id',
+    ],
   },
   {
     match: /DANA\.WWW|ID\.DANA/i,
@@ -107,19 +114,19 @@ const ACQUIRER_MATCHERS: AcquirerMatcher[] = [
     match: /\.BCA\.|CO\.BCA|BCA\.WWW/i,
     code: 'bca',
     name: 'BCA Merchant / myBCA',
-    packages: ['com.bca', 'com.bca.mybca.omni.android'],
+    packages: ['com.bca.merchant', 'com.bca', 'com.bca.mybca.omni.android'],
   },
   {
     match: /\.BRI\.|CO\.BRI|BRIMO/i,
     code: 'bri',
     name: 'BRI Merchant / BRImo',
-    packages: ['id.co.bri.brimo'],
+    packages: ['id.co.bri.brimerchant', 'id.co.bri.brimo'],
   },
   {
     match: /BANKMANDIRI|MANDIRI|LIVIN/i,
     code: 'mandiri',
     name: "Mandiri / Livin' Merchant",
-    packages: ['id.co.bankmandiri.livin'],
+    packages: ['id.co.bankmandiri.merchant', 'id.co.bankmandiri.livin'],
   },
   {
     match: /\.BNI\.|CO\.BNI|WONDR/i,
