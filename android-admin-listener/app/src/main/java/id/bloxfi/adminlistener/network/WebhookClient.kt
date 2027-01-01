@@ -2,12 +2,16 @@ package id.bloxfi.adminlistener.network
 
 import id.bloxfi.adminlistener.data.NotificationQueueEntity
 import okhttp3.ConnectionPool
+import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 import javax.crypto.Mac
@@ -25,16 +29,44 @@ sealed class WebhookSendResult {
  */
 object WebhookClient {
 
+    /**
+     * IPv4-First DNS (Anti-IPv6 Blackhole untuk WiFi/ISP Indonesia -> Cloudflare).
+     * Selalu mencoba IPv4 lebih dulu (~150ms) dan fallback ke IPv6 hanya jika jaringan IPv6-only.
+     */
+    private val ipv4FirstDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val all = Dns.SYSTEM.lookup(hostname)
+            val v4 = all.filterIsInstance<Inet4Address>()
+            val v6 = all.filterIsInstance<Inet6Address>()
+            return if (v4.isNotEmpty()) v4 + v6 else all
+        }
+    }
+
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
+            .dns(ipv4FirstDns)
+            .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(12, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
             .connectionPool(ConnectionPool(2, 25, TimeUnit.SECONDS))
-            .retryOnConnectionFailure(false) // Handled by WorkManager with network constraints
+            .retryOnConnectionFailure(true)
             .build()
+    }
+
+    /**
+     * Cek apakah respons webhook server menandakan pembayaran COCOK dengan invoice website.
+     * - matched == true -> (true, invoiceCode)
+     * - matched == false / ignored / duplicate -> (false, null) -> dibersihkan dari log lokal
+     */
+    fun parseMatchedInvoice(responseBody: String): Pair<Boolean, String?> {
+        return runCatching {
+            val json = JSONObject(responseBody)
+            val matched = json.optBoolean("matched", false)
+            val invoice = json.optString("invoiceCode", "").trim().ifEmpty { null }
+            matched to invoice
+        }.getOrDefault(false to null)
     }
 
     fun sendNotification(

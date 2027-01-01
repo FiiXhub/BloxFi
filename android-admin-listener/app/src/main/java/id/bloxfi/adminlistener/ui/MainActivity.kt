@@ -818,18 +818,58 @@ fun AdminListenerDashboard(
                                     color = cs.onBackground
                                 )
                                 Text(
-                                    text = "${logs.size} catatan terbaru di antrean lokal Room",
+                                    text = "Khusus transaksi cocok dengan invoice bloxfi.id (${logs.size})",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = cs.onSurfaceVariant
                                 )
                             }
                             OutlinedButton(
                                 onClick = {
-                                    scope.launch(Dispatchers.IO) {
-                                        dao.resetAllFailedToPending()
-                                        UploadNotificationWorker.enqueueFlush(context, forceReplace = true)
+                                    statusBanner = true to "Mengirim ulang & menyaring antrean via IPv4..."
+                                    scope.launch {
+                                        val (matchedCnt, cleanedCnt, failedCnt) = withContext(Dispatchers.IO) {
+                                            dao.resetAllFailedToPending()
+                                            val pendingItems = dao.getRetryableNotifications()
+                                            var m = 0
+                                            var c = 0
+                                            var f = 0
+                                            val url = prefs.webhookUrl
+                                            val key = prefs.apiKey
+                                            val secret = prefs.webhookSecret
+                                            for (item in pendingItems) {
+                                                when (val res = WebhookClient.sendNotification(url, key, secret, item)) {
+                                                    is WebhookSendResult.Success -> {
+                                                        val (matched, invoiceCode) = WebhookClient.parseMatchedInvoice(res.responseBody)
+                                                        if (matched) {
+                                                            dao.markSent(
+                                                                item.id,
+                                                                if (!invoiceCode.isNullOrBlank()) "Invoice $invoiceCode · PAID" else res.responseBody.take(300)
+                                                            )
+                                                            m++
+                                                        } else {
+                                                            dao.deleteById(item.id)
+                                                            c++
+                                                        }
+                                                    }
+                                                    is WebhookSendResult.PermanentFailure -> {
+                                                        dao.markFailed(item.id, res.reason.take(300))
+                                                        f++
+                                                    }
+                                                    is WebhookSendResult.RetryableFailure -> {
+                                                        dao.markFailed(item.id, res.reason.take(300))
+                                                        f++
+                                                    }
+                                                }
+                                            }
+                                            if (f > 0) UploadNotificationWorker.enqueueFlush(context, forceReplace = true)
+                                            Triple(m, c, f)
+                                        }
+                                        statusBanner = if (failedCnt == 0) {
+                                            true to "Selesai! $matchedCnt invoice website terverifikasi, $cleanedCnt transaksi non-website dibersihkan."
+                                        } else {
+                                            false to "$matchedCnt terverifikasi, $cleanedCnt dibersihkan, $failedCnt gagal jaringan (dijadwalkan ulang)."
+                                        }
                                     }
-                                    statusBanner = true to "Antrean gagal sedang dijadwalkan ulang."
                                 },
                                 shape = MaterialTheme.shapes.small
                             ) {
@@ -1273,7 +1313,7 @@ fun AdminListenerDashboard(
                                             is WebhookSendResult.PermanentFailure ->
                                                 false to "Tes Webhook Gagal: ${res.reason}"
                                             is WebhookSendResult.RetryableFailure ->
-                                                false to "Server Menolak / Belum Siap: ${res.reason} — Pastikan di Panel Admin BloxFi statusnya 'Listener Diaktifkan'."
+                                                false to "Koneksi Jaringan HP Timeout / Sibuk: ${res.reason} — Coba ketuk Tes lagi atau cek koneksi internet HP."
                                         }
                                     }
                                 },
@@ -1637,6 +1677,14 @@ private fun NotificationLogM3Card(
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant
                 )
+                if (!log.serverResponse.isNullOrBlank() && log.status == "SENT") {
+                    Text(
+                        text = log.serverResponse,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = sc.emerald
+                    )
+                }
                 if (!log.lastError.isNullOrBlank()) {
                     Text(
                         text = "Info: ${log.lastError}",

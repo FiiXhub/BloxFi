@@ -196,7 +196,18 @@ class PaymentNotificationListener : NotificationListenerService() {
                 )
             ) {
                 is WebhookSendResult.Success -> {
-                    dao.markSent(insertedId, res.responseBody.take(300))
+                    val (matched, invoiceCode) = WebhookClient.parseMatchedInvoice(res.responseBody)
+                    if (matched) {
+                        val label = if (!invoiceCode.isNullOrBlank()) {
+                            "Invoice $invoiceCode · PAID"
+                        } else {
+                            res.responseBody.take(300)
+                        }
+                        dao.markSent(insertedId, label)
+                    } else {
+                        // Bukan transaksi invoice website bloxfi.id -> hapus agar log HP tetap bersih!
+                        dao.deleteById(insertedId)
+                    }
                 }
                 is WebhookSendResult.PermanentFailure -> {
                     dao.markFailed(insertedId, res.reason.take(300))

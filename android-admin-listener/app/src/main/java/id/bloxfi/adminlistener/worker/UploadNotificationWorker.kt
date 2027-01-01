@@ -44,7 +44,18 @@ class UploadNotificationWorker(
                 )
             ) {
                 is WebhookSendResult.Success -> {
-                    dao.markSent(item.id, res.responseBody.take(300))
+                    val (matched, invoiceCode) = WebhookClient.parseMatchedInvoice(res.responseBody)
+                    if (matched) {
+                        val label = if (!invoiceCode.isNullOrBlank()) {
+                            "Invoice $invoiceCode · PAID"
+                        } else {
+                            res.responseBody.take(300)
+                        }
+                        dao.markSent(item.id, label)
+                    } else {
+                        // Pembayaran bukan dari invoice website bloxfi.id -> bersihkan dari antrean lokal
+                        dao.deleteById(item.id)
+                    }
                 }
                 is WebhookSendResult.PermanentFailure -> {
                     dao.markFailed(item.id, res.reason.take(300))

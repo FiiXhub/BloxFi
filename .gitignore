@@ -1,6 +1,9 @@
 node_modules/
 .next/
 coverage/
+# Android local archive (never push ZIP to GitHub)
+android-admin-listener.zip
+*.zip
 .DS_Store
 *.log
 .env*
